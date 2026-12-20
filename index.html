@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#11143b"><title>VoxChat</title>
+<style>
+:root{--bg:#0d102d;--panel:#171b42;--purple:#7047ff;--text:#f7f7ff;--muted:#aeb4d7;--line:#30365f}*{box-sizing:border-box}body{margin:0;background:#090c23;color:var(--text);font:15px Arial,sans-serif}.app{max-width:600px;min-height:100dvh;margin:auto;background:var(--bg);display:flex;flex-direction:column}header{padding:20px 18px 14px;background:linear-gradient(135deg,#17134c,#111a43)}.brand{display:flex;align-items:center;gap:12px}.logo{width:48px;height:48px;border-radius:16px;background:linear-gradient(135deg,#9a42ff,#00bfff);display:grid;place-items:center;font-size:25px}h1{font-size:25px;margin:0}.tag{font-size:12px;color:#c7c9ed;margin-top:4px}.search,input,textarea,select{border:1px solid #414875;border-radius:13px;background:#0d1231;color:white;padding:13px;font:inherit;width:100%;outline:none}.search{margin-top:17px;border-radius:24px;background:#252a56}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;padding:10px;background:#11143b}nav button{border:0;border-radius:13px;background:transparent;color:#c9cbea;padding:10px 2px;font-size:12px}nav button.active{background:var(--purple);color:white}nav span{display:block;font-size:20px;margin-bottom:4px}main{padding:16px;flex:1}.heading{font-weight:700;font-size:18px;margin:4px 0 14px}.chat{display:flex;align-items:center;gap:12px;padding:13px 2px;border-bottom:1px solid #292e55;cursor:pointer}.avatar{width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#744bff,#12bfff);font-weight:bold}.chatinfo{flex:1;min-width:0}.chatname{font-weight:700;margin-bottom:5px}.preview{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}.btn{border:0;border-radius:13px;padding:12px 15px;background:var(--purple);color:white;font-weight:700;font-size:14px;cursor:pointer}.btn.secondary{background:#292f5d}.btn.danger{background:#a52b48}.btn:disabled{opacity:.6}.muted{color:var(--muted);font-size:13px;line-height:1.5}.message-list{background:#0e1230;border-radius:13px;padding:12px;margin:14px 0;min-height:180px;max-height:55vh;overflow:auto}.bubble{max-width:85%;padding:10px 12px;border-radius:14px;background:#262c58;margin:9px 0;overflow-wrap:anywhere}.bubble.mine{background:#5535bd;margin-left:auto}.bubble small{display:block;color:#c6c9e6;font-size:10px;margin-top:5px}.message-row{display:flex;gap:8px;margin-top:10px}.message-row input{flex:1;min-width:0}.hidden{display:none!important}.center{text-align:center}.foot{padding:12px;text-align:center;color:#8990bb;font-size:11px;background:#11143b}.notice{padding:12px;border-radius:12px;background:#27264e;color:#d7d9f5;font-size:13px;line-height:1.5;margin:12px 0}label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}a{color:#79cfff}.setting{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid #30365f}
+</style></head><body><div class="app"><header><div class="brand"><div class="logo">〽</div><div><h1>VoxChat</h1><div class="tag">Your Voice, Your Words, Your Connection.</div></div></div><input id="search" class="search hidden" placeholder="Search conversations..." oninput="renderChats()"></header><nav id="nav" class="hidden"><button class="active" data-tab="Chats" onclick="showTab('Chats')"><span>●</span>Chats</button><button data-tab="Calls" onclick="showTab('Calls')"><span>☎</span>Calls</button><button data-tab="Contacts" onclick="showTab('Contacts')"><span>♟</span>Contacts</button><button data-tab="Settings" onclick="showTab('Settings')"><span>⚙</span>Settings</button></nav><main id="main"></main><footer class="foot">VOXCHAT • Live chat build 0.4</footer></div>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,updateProfile} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {getFirestore,doc,setDoc,getDoc,getDocs,collection,addDoc,query,where,orderBy,onSnapshot,serverTimestamp,updateDoc} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const firebaseConfig={apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',storageBucket:'voxchat-813d2.firebasestorage.app',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6',measurementId:'G-GF3CTQNH3L'};
+let auth,db,user=null,myUsername='',myPhone='',tab='Chats',activeChat=null,chatsUnsub=null,messagesUnsub=null,chats=[];
+const $=id=>document.getElementById(id);const main=$('main');
+const makeUsername=n=>(n.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,14)||'user')+Math.floor(100+Math.random()*900);
+function cleanPhone(p){let d=p.replace(/\D/g,'');if(d.startsWith('0'))d='234'+d.slice(1);return d}
+function phoneToEmail(p){return cleanPhone(p)+'@voxchat.app'}
+function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function stopMessages(){if(messagesUnsub){messagesUnsub();messagesUnsub=null}}
+function stopAll(){stopMessages();if(chatsUnsub){chatsUnsub();chatsUnsub=null}}
+
+function authScreen(){
+ $('nav').classList.add('hidden');$('search').classList.add('hidden');
+ main.innerHTML=`<div class="heading">Welcome to VoxChat</div><div class="notice">Use your phone number and password. No SMS code for now.</div><div class="card"><div id="authTitle"><b>Sign in</b></div><div id="nameWrap" class="hidden"><label>Your name</label><input id="displayName" placeholder="Your name"></div><label>Phone number</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0803 123 4567"><label>Password</label><input id="password" type="password" placeholder="At least 6 characters"><p id="authError" class="muted"></p><button class="btn" style="width:100%" id="authSubmit">Sign in</button><p class="muted center"><a href="#" id="toggleAuth">Create a new account</a></p></div>`;
+ let mode='login';
+ $('toggleAuth').onclick=e=>{e.preventDefault();mode=mode==='login'?'signup':'login';$('authTitle').innerHTML=mode==='login'?'<b>Sign in</b>':'<b>Create account</b>';$('authSubmit').textContent=mode==='login'?'Sign in':'Create account';$('toggleAuth').textContent=mode==='login'?'Create a new account':'I already have an account';$('nameWrap').classList.toggle('hidden',mode==='login')};
+ $('authSubmit').onclick=async()=>{
+  const phone=cleanPhone($('phone').value),pass=$('password').value;
+  try{
+   $('authError').textContent='Please wait...';
+   if(phone.length<10)throw Error('Enter correct phone number.');
+   if(pass.length<6)throw Error('Password must be at least 6 characters.');
+   const email=phoneToEmail(phone);
+   if(mode==='signup'){
+    const name=$('displayName').value.trim();if(!name)throw Error('Enter your name.');
+    const cred=await createUserWithEmailAndPassword(auth,email,pass);
+    await updateProfile(cred.user,{displayName:name});
+    await setDoc(doc(db,'users',cred.user.uid),{uid:cred.user.uid,displayName:name,phone:phone,username:makeUsername(name),createdAt:serverTimestamp()});
+   }else{
+    try{await signInWithEmailAndPassword(auth,email,pass)}
+    catch(e){throw Error('Phone number or password no correct. If na first time, tap Create a new account.')}
+   }
+  }catch(e){$('authError').textContent=e.message}
+ };
+}
+
+function showTab(t){tab=t;activeChat=null;stopMessages();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));render()}
+function render(){if(tab==='Chats')renderChats();else if(tab==='Calls')renderCalls();else if(tab==='Contacts')renderContacts();else renderSettings()}
+function renderChats(){
+ if(activeChat)return;$('search').classList.remove('hidden');
+ const q=($('search').value||'').toLowerCase();
+ main.innerHTML='<div class="heading">Recent conversations</div><div id="chatRows"></div><button class="btn" style="width:100%;margin-top:16px" onclick="newChat()">＋ Start a new chat</button>';
+ const rows=$('chatRows'),filtered=chats.filter(c=>(c.otherName||'').toLowerCase().includes(q)||(c.lastText||'').toLowerCase().includes(q));
+ if(!filtered.length)rows.innerHTML='<div class="muted">No conversations yet. Start a chat with a VoxChat username.</div>';
+ filtered.forEach(c=>{const el=document.createElement('div');el.className='chat';el.innerHTML=`<div class="avatar">${esc((c.otherName||'?')[0].toUpperCase())}</div><div class="chatinfo"><div class="chatname">${esc(c.otherName||'VoxChat user')}</div><div class="preview">${esc(c.lastText||'Start a conversation')}</div></div>`;el.onclick=()=>{activeChat=c;openConversation(c)};rows.appendChild(el)});
+}
+async function newChat(){
+ const name=prompt('Enter exact VoxChat username:');if(!name)return;
+ try{
+  const snap=await getDocs(query(collection(db,'users'),where('username','==',name.trim().toLowerCase())));
+  let found=null;snap.forEach(d=>{if(d.id!==user.uid)found={uid:d.id,...d.data()}});
+  if(!found){alert('No user found with that username.');return}
+  const ids=[user.uid,found.uid].sort(),cid=ids.join('_'),ref=doc(db,'chats',cid),ex=await getDoc(ref);
+  if(!ex.exists())await setDoc(ref,{members:ids,memberNames:{[user.uid]:user.displayName||'You',[found.uid]:found.displayName},createdAt:serverTimestamp(),lastText:'',updatedAt:serverTimestamp()});
+  activeChat={id:cid,otherUid:found.uid,otherName:found.displayName};openConversation(activeChat);
+ }catch(e){alert(e.message)}
+}
+function watchChats(){
+ if(chatsUnsub)chatsUnsub();
+ chatsUnsub=onSnapshot(query(collection(db,'chats'),where('members','array-contains',user.uid),orderBy('updatedAt','desc')),snap=>{
+  chats=[];snap.forEach(d=>{const x=d.data(),o=(x.members||[]).find(id=>id!==user.uid);chats.push({id:d.id,...x,otherUid:o,otherName:x.memberNames?.[o]||'VoxChat user'})});
+  if(tab==='Chats'&&!activeChat)renderChats();
+ },e=>{if(tab==='Chats'&&!activeChat)main.innerHTML='<div class="notice">'+esc(e.message)+'</div>'});
+}
+function openConversation(c){
+ stopMessages();$('search').classList.add('hidden');
+ main.innerHTML=`<button class="btn secondary" onclick="backToChats()">← Back</button><div class="heading" style="margin-top:16px">${esc(c.otherName)}</div><div id="messages" class="message-list">Loading...</div><div class="message-row"><input id="msg" placeholder="Write a message..."><button class="btn" id="send">Send</button></div>`;
+ messagesUnsub=onSnapshot(query(collection(db,'chats',c.id,'messages'),orderBy('createdAt','asc')),snap=>{
+  const box=$('messages');if(!box)return;box.innerHTML=snap.empty?'<div class="muted">No messages yet. Say hello!</div>':'';
+  snap.forEach(d=>{const m=d.data(),mine=m.senderId===user.uid,b=document.createElement('div');b.className='bubble'+(mine?' mine':'');b.innerHTML=`${esc(m.text)}<small>${mine?'You':esc(m.senderName||c.otherName)}</small>`;box.appendChild(b)});
+  box.scrollTop=box.scrollHeight;
+ });
+ const send=async()=>{const i=$('msg'),t=i.value.trim();if(!t)return;i.value='';try{await addDoc(collection(db,'chats',c.id,'messages'),{text:t,senderId:user.uid,senderName:user.displayName||'VoxChat user',createdAt:serverTimestamp()});await updateDoc(doc(db,'chats',c.id),{lastText:t,updatedAt:serverTimestamp()})}catch(e){alert(e.message)}};
+ $('send').onclick=send;$('msg').onkeydown=e=>{if(e.key==='Enter')send()};
+}
+function backToChats(){activeChat=null;stopMessages();renderChats()}
+function renderContacts(){$('search').classList.add('hidden');main.innerHTML=`<div class="heading">Contacts</div><div class="card"><b>Find someone</b><p class="muted">Ask for their VoxChat username from Settings.</p><button class="btn" onclick="newChat()">Find by username</button></div>`}
+function renderCalls(){$('search').classList.add('hidden');main.innerHTML=`<div class="heading">Calls</div><div class="card center"><div style="font-size:38px">☎</div><b>Calls coming soon</b><p class="muted">We go add voice/video call next, proper one.</p></div>`}
+async function renderSettings(){
+ $('search').classList.add('hidden');
+ main.innerHTML=`<div class="heading">Settings</div><div class="card"><b>Account</b><p class="muted" id="phoneText">${esc(myPhone)}</p><label>Your username</label><input id="uname" value="${esc(myUsername)}" readonly><label>Display name</label><input id="newName" value="${esc(user.displayName||'')}"><button class="btn" style="margin-top:10px" id="saveName">Save name</button></div><div class="card"><button class="btn danger" id="logout">Sign out</button></div>`;
+ $('saveName').onclick=async()=>{const n=$('newName').value.trim();if(!n)return;await updateProfile(user,{displayName:n});await updateDoc(doc(db,'users',user.uid),{displayName:n});alert('Saved')};
+ $('logout').onclick=()=>signOut(auth);
+ try{const ref=doc(db,'users',user.uid),s=await getDoc(ref);myUsername=s.data()?.username||'';myPhone=s.data()?.phone||'';if($('uname'))$('uname').value=myUsername;if($('phoneText'))$('phoneText').textContent='+'+myPhone}catch(e){}
+}
+function start(){$('nav').classList.remove('hidden');tab='Chats';activeChat=null;watchChats();render()}
+window.showTab=showTab;window.renderChats=renderChats;window.newChat=newChat;window.backToChats=backToChats;
+const app=initializeApp(firebaseConfig);auth=getAuth(app);db=getFirestore(app);
+onAuthStateChanged(auth,u=>{stopAll();user=u;if(u)start();else authScreen()});
+</script></body></html>

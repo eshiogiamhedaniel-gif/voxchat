@@ -227,7 +227,7 @@ async function ask(question,file,box){
  }
  const context=history.slice(-4).join('\n');
  parts.unshift({text:'You are VoxChat AI. Answer the question directly, accurately and clearly in simple English. Use concise explanations by default; expand when asked. Use examples only when helpful.\n'+(context?'Recent conversation:\n'+context+'\n':'')+(extra?extra+'\n':'')+'Question: '+question});
- const models=['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-3.6-flash'];
+ const models=['gemini-3.8-flash','gemini-3.5-flash-lite'];
  let lastError='';
  for(let m=0;m<models.length;m++){
   const model=models[m];
@@ -236,7 +236,7 @@ async function ask(question,file,box){
    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':streamGenerateContent?alt=sse',{
     method:'POST',
     headers:{'Content-Type':'application/json','x-goog-api-key':key},
-    body:JSON.stringify({contents:[{parts}],generationConfig:{temperature:0.4,maxOutputTokens:1024}})
+    body:JSON.stringify({contents:[{parts}],generationConfig:{maxOutputTokens:768,thinkingConfig:{thinkingLevel:'LOW'}}})
    });
    if(!res.ok){
     let err={};try{err=await res.json()}catch(e){}
@@ -295,7 +295,7 @@ async function send(retryQuestion=null,retryFile=null){
  isGenerating=true;const sendBtn=document.getElementById('send');sendBtn.disabled=true;sendBtn.textContent='…';
  q.value='';selected=null;fileInput.value='';q.placeholder='Ask VoxChat AI...';
  add(question,'me',file);rememberMessage('user',question);
- const box=add('Thinking deep...','ai');
+ const box=add('⚡ Connecting to VoxChat AI…','ai');
  try{const a=await ask(question,file,box);renderMarkdown(box,a);rememberMessage('ai',a)}
  catch(e){
   box.textContent='❌ '+e.message;

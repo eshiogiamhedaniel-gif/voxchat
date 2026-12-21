@@ -28,7 +28,7 @@ button{border:0;background:none;color:#fff;font:11px Arial;cursor:pointer}
 <video id="remote" autoplay playsinline></video>
 <div id="top"><div id="avatar">?</div><h1 id="name">Call</h1><div id="status">Ringing…</div></div>
 <video id="local" autoplay muted playsinline></video>
-<div id="captions"></div><section id="transcriptPanel"><h3>Call transcript</h3><div class="transcript-actions"><button id="copyTranscript">📋 Copy transcript</button><button id="closeTranscript">Close</button></div><div id="transcriptBody">No speech transcribed yet.</div></section><div id="toast"></div>
+<div id="captions"></div><section id="transcriptPanel"><h3>Call transcript</h3><div class="transcript-actions"><button id="copyTranscript">📋 Copy transcript</button><button id="closeTranscript">Close</button></div><label for="transcriptLanguage" style="display:block;color:#b7c5cc;font-size:12px;margin:4px 0 8px">Transcription language</label><select id="transcriptLanguage" style="width:100%;padding:9px;border-radius:10px;background:#263943;color:#fff;border:1px solid #ffffff33;margin-bottom:8px"><option value="en-NG">English (Nigeria)</option><option value="en-US">English (United States)</option><option value="en-GB">English (United Kingdom)</option></select><div id="transcriptBody">No speech transcribed yet.</div></section><div id="toast"></div>
 <div id="menu">
 <button id="ccBtn">💬 Live transcription: ON</button>
 <button id="transcriptBtn">📄 View full transcript</button>
@@ -143,7 +143,7 @@ function startTranscription(){
  if(!SR){ccStatus='❌ Live transcription needs a supported Chrome browser';drawLines();return}
  recognition=new SR();
  recognition.continuous=false;recognition.interimResults=true;
- recognition.lang='en-US';recognition.maxAlternatives=1;
+ recognition.lang=localStorage.getItem('vox_transcription_language')||'en-NG';recognition.maxAlternatives=1;
  recognition.onstart=()=>{recRunning=true;recognitionRetryDelay=500;ccStatus='🎙️ Listening… talk now';drawLines()};
  recognition.onresult=e=>{
   let interim='';
@@ -194,6 +194,17 @@ $('copyTranscript').onclick=async()=>{
   const area=document.createElement('textarea');area.value=text;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();
   try{document.execCommand('copy');toast('Transcript copied')}catch(err){toast('Copy not supported in this browser')}
   area.remove();
+ }
+};
+const languagePicker=$('transcriptLanguage');
+languagePicker.value=localStorage.getItem('vox_transcription_language')||'en-NG';
+languagePicker.onchange=()=>{
+ const language=languagePicker.value;
+ localStorage.setItem('vox_transcription_language',language);
+ ccStatus='Transcription language changed. Listening…';drawLines();
+ if(ccOn&&!muted&&!ended){
+  if(recognition&&recRunning){try{recognition.stop()}catch(e){scheduleTranscription(500)}}
+  else startTranscription();
  }
 };
 $('ccBtn').onclick=()=>{

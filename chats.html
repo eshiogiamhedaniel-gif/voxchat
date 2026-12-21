@@ -184,4 +184,28 @@ await setDoc(doc(db,'chats',chatId),{participants,lastFrom:me,lastText:data.text
 btn.onclick=async()=>{const t=inp.value.trim();if(t){inp.value='';btn.textContent='🎤';await sendMsg({type:'text',text:t});return}
 if(rec&&rec.state=='recording'){rec.stop();return}
 try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});rec=new MediaRecorder(stream);chunks=[];
-rec.ondataavailable=e=>chunks.push(e.data);rec.onstop
+rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=()=>{stream.getTracks().forEach(x=>x.stop());btn.textContent='🎤';
+const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});if(blob.size>700000)return alert('Voice too long');
+const r=new FileReader();r.onload=()=>sendMsg({type:'audio',media:r.result,text:'🎤 Voice'});r.readAsDataURL(blob)};
+rec.start();btn.textContent='⏹'}catch(e){alert('Allow microphone')}};
+inp.onkeydown=e=>{if(e.key=='Enter')btn.click()};if(unsub)unsub();
+unsub=onSnapshot(query(collection(db,'chats',chatId,'messages'),orderBy('time')),s=>{
+const box=$('msgs');if(!box)return;box.innerHTML='';applyWall(box);lastOwn=null;
+s.forEach(d=>{const m={id:d.id,...d.data()},div=document.createElement('div');
+div.className='msg'+(m.from==me?' me':'');
+if(m.from==me&&(!m.type||m.type=='text'))lastOwn=m;
+if(m.from!=me&&m.status!='read')updateDoc(doc(db,'chats',chatId,'messages',d.id),{status:'read'}).catch(()=>{});
+let body=esc(m.text);
+if(m.type=='image')body=`<img src="${m.media}">`;
+if(m.type=='video')body=`<video src="${m.media}" controls></video>`;
+if(m.type=='audio')body=`🎤 <audio src="${m.media}" controls></audio>`;
+const tick=m.from==me?(m.status=='read'?'<span class="blue">✓✓</span>':online||isGroup?'✓✓':'✓'):'';
+div.innerHTML=(isGroup&&m.from!=me?`<div class="sender">+${esc(m.from)}</div>`:'')+body+
+`<div class="meta">${m.edited?'edited ':''}${tm(m.time)} ${tick}</div>`;
+if(m.from==me&&(!m.type||m.type=='text')){let timer;
+div.onpointerdown=()=>timer=setTimeout(()=>editMessage(m),550);
+div.onpointerup=div.onpointerleave=()=>clearTimeout(timer)}
+box.appendChild(div)});window.scrollTo(0,document.body.scrollHeight)})}
+onAuthStateChanged(auth,u=>{if(!u){main.innerHTML='<p class="muted">Login first <a href="index.html" style="color:#00a884">Go login</a></p>';return}
+me=localStorage.getItem('voxnumber')||u.email.split('@')[0];presence(true);list()});
+</script><script src="nav.js?v=24"></script></body></html>

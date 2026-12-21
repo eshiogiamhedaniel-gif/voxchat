@@ -1,0 +1,191 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VoxChat</title><style>
+body{font-family:Arial;margin:0;background:#ece5dd}body.dark{background:#111;color:#eee}main{padding:10px 10px 80px}
+input,select{display:block;width:94%;padding:11px;margin:7px 0;font-size:16px}input[type=file]{display:none}
+input[type=checkbox]{display:inline;width:auto;transform:scale(1.4)}
+button{padding:10px;border:0;border-radius:10px;background:#00a884;color:#fff;font-size:16px;margin:4px 0}
+.top{background:#008069;color:#fff;display:flex;padding:12px;margin:-10px -10px 10px;position:relative}
+.top h2{flex:1;margin:0}.top button{background:none;font-size:23px}
+#menu{display:none;position:absolute;right:8px;top:58px;background:#fff;border-radius:12px;width:210px;padding:8px;z-index:9}
+#menu button{display:block;width:100%;text-align:left;background:none;color:#111}
+.row{display:block;width:100%;text-align:left;background:#fff;color:#111;margin:6px 0;padding:14px}
+.b{display:inline-block;max-width:78%;padding:8px 12px;border-radius:10px;margin:3px 0;color:#111;white-space:pre-wrap}
+.mine{background:#dcf8c6}.theirs{background:#fff}.b img,.b video{max-width:230px}
+#bar{position:fixed;left:8px;right:8px;bottom:10px;display:flex;gap:6px}
+#box{flex:1;display:flex;background:#fff;border-radius:28px;padding:4px}#box button{background:none;color:#555}
+#text{flex:1;border:0;outline:0;margin:0;min-width:0}#sendBtn,#mic{border-radius:50%;width:50px;height:50px}
+label{display:block;padding:12px;background:#fff;margin:6px 0;border-radius:10px;color:#111}
+.card{background:#fff;color:#111;border-radius:12px;padding:12px;margin:8px 0}.card img{max-width:100%}
+.react{background:#eee;font-size:19px}.like{background:#ffe3ec;color:#c2185b}
+#toast{position:fixed;top:14px;left:12px;right:12px;background:#111;color:#fff;padding:14px;border-radius:14px;z-index:99;display:none}
+.flower{position:fixed;top:-40px;z-index:98;font-size:30px;animation:fall 3.5s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+</style></head><body><div id="toast"></div><main id="main">Loading...</main>
+<script>window.onerror=m=>main.innerHTML='Error: '+m</script>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getFirestore,doc,getDoc,setDoc,updateDoc,collection,collectionGroup,addDoc,query,where,getDocs,orderBy,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const db=getFirestore(initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'}));
+const auth=getAuth();let user,peer,unsub,users=[],me={},msgs=[],statuses=[],rec,chunks=[],started=false,first=true;
+let seen=new Set(),seenCall=new Set(),prev={},S=JSON.parse(localStorage.voxSettings||'{}');
+const $=i=>document.getElementById(i),esc=s=>String(s||'').replace(/</g,'&lt;');
+const getS=(k,d)=>S[k]==undefined?d:S[k];
+function setS(k,v){S[k]=v;localStorage.voxSettings=JSON.stringify(S);apply()}
+function apply(){document.body.classList.toggle('dark',!!getS('dark',0));
+ document.querySelectorAll('.top').forEach(e=>e.style.background=getS('theme','#008069'))}
+function norm(s){let d=String(s||'').replace(/\D/g,'');if(d[0]=='0')return'234'+d.slice(1);if(d.length==10)return'234'+d;return d}
+const show=s=>norm(s)?'+'+norm(s):'';
+const qr=l=>'<img width="240" src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&data='+encodeURIComponent(l)+'">';
+function flowers(){['🌸','🌺','🌹','🌿','💚','❤️','🟢','🔴'].forEach(e=>{for(let j=0;j<6;j++){
+ let s=document.createElement('span');s.className='flower';s.textContent=e;s.style.left=Math.random()*96+'vw';
+ document.body.appendChild(s);setTimeout(()=>s.remove(),5000)}})}
+function notify(t,b,type){if(type&&!getS('notif_'+type,1))return;
+ toast.innerHTML='<b>'+esc(t)+'</b><br>'+esc(b);toast.style.display='block';
+ setTimeout(()=>toast.style.display='none',5000);if(navigator.vibrate)navigator.vibrate(200);
+ if(Notification.permission=='granted')new Notification(t,{body:b})}
+async function enableNotif(){await Notification.requestPermission();notify('🔔','Notifications on','message')}
+function startNotif(){if(started)return;started=true;
+ onSnapshot(query(collectionGroup(db,'messages'),where('to','==',user.uid)),s=>{
+  s.docs.forEach(d=>{if(seen.has(d.id))return;seen.add(d.id);if(first)return;let m=d.data();
+  if(!peer||peer.uid!=m.from)notify('💬 Message',(m.fromName||'')+': '+(m.text||'Media'),'message')});first=false},e=>{});
+ onSnapshot(query(collection(db,'calls'),where('to','==',user.uid)),s=>{
+  s.docs.forEach(d=>{let c=d.data();if(c.status!='ringing'||seenCall.has(d.id))return;seenCall.add(d.id);
+  notify('📞 Call',(c.fromName||'')+' dey call','call');
+  updateDoc(doc(db,'calls',d.id),{status:confirm('📞 Accept call?')?'accepted':'declined'})})},e=>{});
+ onSnapshot(query(collection(db,'statuses'),where('uid','==',user.uid)),s=>{
+  s.docs.forEach(d=>{let x=d.data(),n=(x.likes||[]).length+Object.keys(x.reactions||{}).length;
+  if(prev[d.id]!=undefined&&n>prev[d.id]){notify('❤️ Status','Person react to your status','reaction');flowers()}
+  prev[d.id]=n})},e=>{})}
+function page(t,h,backFn){if(unsub)unsub();
+ main.innerHTML='<div class="top"><button id="back">←</button><h2>'+t+'</h2></div>'+h;apply();back.onclick=backFn||home}
+const readFile=(f,cb)=>{let r=new FileReader();r.onload=()=>cb(r.result);r.readAsDataURL(f)};
+function shrink(data){return new Promise(res=>{let img=new Image();
+ img.onload=()=>{let s=Math.min(1,900/img.width),c=document.createElement('canvas');
+ c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ res(c.toDataURL('image/jpeg',.8))};img.onerror=()=>res(data);img.src=data})}
+function login(){main.innerHTML='<h2>VoxChat</h2><input id="uname" placeholder="Name (new)">'+
+ '<input id="phone" placeholder="Phone 0916... or +1..."><input id="email" placeholder="Email">'+
+ '<input id="pass" type="password" placeholder="Password"><button id="go">Login</button> <button id="reg">Create account</button><p id="err"></p>';
+ let q=new URLSearchParams(location.search),token=q.get('link');
+ if(token)getDoc(doc(db,'linkCodes',token)).then(s=>{if(s.exists())email.value=s.data().email;err.textContent='✅ QR correct, enter password'});
+ go.onclick=async()=>{try{await signInWithEmailAndPassword(auth,email.value.trim(),pass.value)}catch(e){err.textContent=e.message}};
+ reg.onclick=async()=>{try{let r=await createUserWithEmailAndPassword(auth,email.value.trim(),pass.value);
+  await setDoc(doc(db,'users',r.user.uid),{name:uname.value,phone:norm(phone.value),email:email.value.trim()});
+ }catch(e){err.textContent=e.message}}}
+function statusPage(){page('Status','<input id="stext" placeholder="Write status"><button id="postBtn">Post</button> '+
+ '<button id="photoBtn">📷 Photo</button><input id="sfile" type="file" accept="image/*"><div id="slist">Loading...</div>');
+ let post=d=>addDoc(collection(db,'statuses'),{uid:user.uid,name:me.name||user.email,phone:me.phone,likes:[],reactions:{},t:serverTimestamp(),...d});
+ postBtn.onclick=()=>stext.value.trim()&&post({text:stext.value.trim()});
+ photoBtn.onclick=()=>sfile.click();
+ sfile.onchange=e=>readFile(e.target.files[0],async d=>post({text:stext.value,image:await shrink(d)}));
+ unsub=onSnapshot(query(collection(db,'statuses'),orderBy('t','desc')),s=>{
+  statuses=s.docs.map(d=>({id:d.id,...d.data()}));
+  slist.innerHTML=statuses.map((x,i)=>'<div class="card"><b>'+esc(x.name)+'</b> '+show(x.phone)+
+   (x.text?'<p>'+esc(x.text)+'</p>':'')+(x.image?'<img src="'+x.image+'">':'')+
+   '<p>'+Object.values(x.reactions||{}).join(' ')+'</p><button class="like" data-like="'+i+'">'+
+   ((x.likes||[]).includes(user.uid)?'❤️ Liked':'🤍 Like')+' '+(x.likes||[]).length+'</button> '+
+   ['😀','❤️','😂','😮','😢','🙏'].map(e=>'<button class="react" data-r="'+i+'" data-e="'+e+'">'+e+'</button>').join('')+'</div>').join('')||'No status';
+  document.querySelectorAll('[data-like]').forEach(b=>b.onclick=()=>{let x=statuses[+b.dataset.like],l=x.likes||[];
+   updateDoc(doc(db,'statuses',x.id),{likes:l.includes(user.uid)?l.filter(v=>v!=user.uid):[...l,user.uid]})});
+  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{let x=statuses[+b.dataset.r],r={...(x.reactions||{})};
+   r[user.uid]=b.dataset.e;updateDoc(doc(db,'statuses',x.id),{reactions:r})})})}
+const SET={account:['🔑 Account',[['Security notifications','security',1],['Two-step verification','twoStep',0]]],
+privacy:['🔒 Privacy',[['Read receipts','readReceipts',1],['Silence unknown callers','silence',0],['Protect IP in calls','protectIP',0]]],
+chatsSet:['💬 Chats',[['Enter is send','enterSend',0],['Media visibility','mediaVis',1],['Voice transcripts','voiceText',1],['Sticker suggestions','sticker',1]]],
+appearance:['🎨 Appearance',[['Dark mode','dark',0]]],
+notifSet:['🔔 Notifications',[['Tones','tones',1],['Reminders','reminders',1],['Vibrate','vibrate',1],['Message','notif_message',1],['Group','notif_group',1],['Calls','notif_call',1],['Status','notif_status',1],['Reactions','notif_reaction',1]]],
+storage:['💾 Storage and data',[['Less data for calls','lessData',0],['Proxy','proxy',0]]],
+parental:['🛡️ Parental controls',[['Parental controls','parental',0]]],
+access:['♿ Accessibility',[['Increase contrast','contrast',0],['Animation','animation',1]]]};
+const SEL={privacy:[['Last seen','lastSeen',['Everyone','My contacts','Nobody']],['Profile picture','picP',['Everyone','My contacts','Nobody']],['About','aboutP',['Everyone','My contacts','Nobody']],['Status','statusP',['My contacts','Everyone','Nobody']],['Disappearing','disappear',['Off','24 hours','7 days','90 days']],['Groups','groupP',['Everyone','My contacts','Nobody']]],
+chatsSet:[['Font size','fontSize',['14','16','18','20']],['Default reaction','defReact',['❤️','😀','😂','👍']]],
+appearance:[['Chat theme','theme',['#008069','#075e54','#6a1b9a','#1565c0','#c62828']],['App icon','appIcon',['💬','🟢','🔵','❤️']]],
+storage:[['Media quality','quality',['Standard','HD']],['Auto-download','autoDl',['Photos','All','No media']]],
+language:[['App language','language',['English','Pidgin']]]};
+function settingsPage(){let rows=[['profile','👤 Profile'],['account','🔑 Account'],['privacy','🔒 Privacy'],['lists','📋 Lists'],
+ ['chatsSet','💬 Chats'],['appearance','🎨 Appearance'],['events','📅 Events'],['notifSet','🔔 Notifications'],
+ ['storage','💾 Storage and data'],['parental','🛡️ Parental controls'],['access','♿ Accessibility'],
+ ['language','🌐 App language'],['help','❓ Help'],['invite','👥 Invite a friend']];
+ page('Settings','<div style="text-align:center;font-size:60px">👤</div><h2 style="text-align:center">'+esc(me.name||user.email)+'</h2><p style="text-align:center">'+esc(me.about||'Hey! I use VoxChat')+'<br>'+show(me.phone)+'</p>'+
+ rows.map(r=>'<button class="row" data-set="'+r[0]+'"><b>'+r[1]+'</b></button>').join(''));
+ document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>settingItem(b.dataset.set))}
+function settingItem(a){
+ if(a=='profile'){page('Profile','<input id="sn" value="'+esc(me.name||'')+'"><input id="sabout" value="'+esc(me.about||'')+'" placeholder="About/mood"><input id="sp" value="'+show(me.phone)+'"><button id="saveP">Save</button>',settingsPage);
+  saveP.onclick=async()=>{me={...me,name:sn.value,about:sabout.value,phone:norm(sp.value)};
+  await setDoc(doc(db,'users',user.uid),me,{merge:true});settingsPage()};return}
+ if(a=='lists'){page('Lists','<input id="lname" placeholder="List name">'+users.map((c,i)=>'<label><input type="checkbox" class="pick" value="'+i+'"> '+esc(c.name||c.email)+'</label>').join('')+'<button id="clist">Create</button><div id="llist"></div>',settingsPage);
+  let showLists=()=>llist.innerHTML=getS('lists',[]).map(l=>'<div class="row">📋 '+esc(l.name)+': '+l.members.join(', ')+'</div>').join('');showLists();
+  clist.onclick=()=>{let lists=getS('lists',[]);lists.push({name:lname.value,members:[...document.querySelectorAll('.pick:checked')].map(x=>users[+x.value].name)});setS('lists',lists);showLists()};return}
+ if(a=='events')return menuItem('events');
+ if(a=='help'){page('Help','<div class="row">VoxChat vox8<br>'+esc(user.email)+'</div>',settingsPage);return}
+ if(a=='invite'){let l=location.origin+location.pathname+'?invite='+norm(me.phone);
+  page('Invite','<p>'+l+'</p><div class="card">'+qr(l)+'</div>',settingsPage);return}
+ let html=((SET[a]||[])[1]||[]).map(x=>'<label>'+x[0]+' <input type="checkbox" class="tog" data-k="'+x[1]+'" '+(getS(x[1],x[2])?'checked':'')+'></label>').join('');
+ html+=(SEL[a]||[]).map(x=>'<label>'+x[0]+'<select class="sel" data-k="'+x[1]+'">'+x[2].map(o=>'<option '+(getS(x[1],x[2][0])==o?'selected':'')+'>'+o+'</option>').join('')+'</select></label>').join('');
+ if(a=='account')html+='<div class="row">📧 '+esc(user.email)+'</div><button class="row" id="logout">Log out</button>';
+ if(a=='privacy')html+='<h3>Blocked</h3>'+users.map((c,i)=>'<div class="row">'+esc(c.name||c.email)+' <button data-block="'+i+'">'+(getS('blocked',[]).includes(c.uid)?'Unblock':'Block')+'</button></div>').join('');
+ if(a=='notifSet')html='<button id="allowN">🔔 Allow notifications</button>'+html;
+ page((SET[a]||['🌐 App language'])[0],html,settingsPage);
+ document.querySelectorAll('.tog').forEach(x=>x.onchange=()=>setS(x.dataset.k,x.checked));
+ document.querySelectorAll('.sel').forEach(x=>x.onchange=()=>setS(x.dataset.k,x.value));
+ if($('allowN'))allowN.onclick=enableNotif;if($('logout'))logout.onclick=()=>signOut(auth);
+ document.querySelectorAll('[data-block]').forEach(b=>b.onclick=()=>{let c=users[+b.dataset.block],bl=getS('blocked',[]);
+  setS('blocked',bl.includes(c.uid)?bl.filter(x=>x!=c.uid):[...bl,c.uid]);settingItem('privacy')})}
+function menuItem(a){
+ if(a=='status')return statusPage();if(a=='settings')return settingsPage();if(a=='notif')return enableNotif();
+ if(a=='linked'){page('Linked devices','<div class="row">📱 This device<br>'+esc(user.email)+'</div><button id="genQR">Show link QR</button><div id="qrBox" class="card"></div>');
+  genQR.onclick=async()=>{let t=Math.random().toString(36).slice(2)+Date.now();
+   await setDoc(doc(db,'linkCodes',t),{email:user.email,uid:user.uid,exp:Date.now()+300000});
+   qrBox.innerHTML=qr(location.origin+location.pathname+'?link='+t)}}
+ if(a=='events'){let ev=JSON.parse(localStorage.events||'[]');
+  page('Events','<input id="et" placeholder="Title"><input id="ed" type="datetime-local"><button id="ea">Create</button>'+
+  ev.map(e=>'<div class="row">📅 '+esc(e.title)+' '+esc(e.date)+'</div>').join(''),settingsPage);
+  ea.onclick=()=>{ev.push({title:et.value,date:ed.value});localStorage.events=JSON.stringify(ev);menuItem('events')}}}
+async function home(){apply();peer=null;me={};
+ let s=await getDoc(doc(db,'users',user.uid)).catch(()=>null);if(s&&s.exists())me=s.data();
+ if(!me.phone){let p=prompt('Your number');if(p){me={phone:norm(p),email:user.email};await setDoc(doc(db,'users',user.uid),me,{merge:true})}}
+ startNotif();
+ main.innerHTML='<div class="top"><h2>VoxChat</h2><button id="topStatus">⭕</button><button id="topAI">🤖</button><button id="dots">⋮</button>'+
+ '<div id="menu">'+[['status','Status'],['notif','🔔 Notifications'],['linked','Linked devices'],['events','Events'],['settings','Settings']]
+ .map(x=>'<button data-a="'+x[0]+'">'+x[1]+'</button>').join('')+'</div></div>'+
+ '<button class="row" id="notifBtn">🔔 Allow notifications</button><button class="row" id="statusBtn">⭕ <b>Status</b> ❤️ 🌸🌺</button>'+
+ '<button class="row" id="aiBtn">🤖 <b>VoxChat AI</b></button><div id="list">Loading...</div><p>My number <b>'+show(me.phone)+'</b></p>';apply();
+ topStatus.onclick=statusPage;statusBtn.onclick=statusPage;topAI.onclick=openAI;aiBtn.onclick=openAI;notifBtn.onclick=enableNotif;
+ dots.onclick=()=>menu.style.display=menu.style.display=='block'?'none':'block';
+ document.querySelectorAll('#menu button').forEach(b=>b.onclick=()=>menuItem(b.dataset.a));
+ let us=await getDocs(collection(db,'users')),bl=getS('blocked',[]);
+ users=us.docs.filter(d=>d.id!=user.uid&&!bl.includes(d.id)).map(d=>({uid:d.id,...d.data()}));
+ list.innerHTML=users.map((c,i)=>'<button class="row" data-i="'+i+'"><b>'+esc(c.name||c.email)+'</b><br>'+show(c.phone)+'</button>').join('')||'No users';
+ document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>openChat(users[+b.dataset.i]))}
+function bubble(t,mine){$('msgs').innerHTML+='<p style="text-align:'+(mine?'right':'left')+'"><span class="b '+(mine?'mine':'theirs')+'">'+esc(t)+'</span></p>'}
+async function askAI(q){try{let r=await fetch('https://text.pollinations.ai/'+encodeURIComponent('Answer simply: '+q.slice(0,1200)));
+ let t=(await r.text()).trim();if(t.length>10)return t}catch(e){}return'I no fit answer'}
+function openAI(){if(unsub)unsub();
+ main.innerHTML='<div class="top"><button id="back">←</button><h2>🤖 AI</h2></div><div id="msgs"></div>'+
+ '<div id="bar"><div id="box"><button id="attach">📎</button><input id="text" placeholder="Ask / document"></div><button id="sendBtn">➤</button></div><input id="file" type="file" accept="image/*">';
+ apply();back.onclick=home;bubble('Send document/picture, I go explain',false);attach.onclick=()=>file.click();
+ file.onchange=e=>readFile(e.target.files[0],async d=>{bubble('📷 Document',true);
+  let f=new FormData();f.append('apikey','helloworld');f.append('base64Image',await shrink(d));f.append('OCREngine','2');
+  let r=await fetch('https://api.ocr.space/parse/image',{method:'POST',body:f}),j=await r.json();
+  let t=j.ParsedResults?.[0]?.ParsedText;bubble(t?await askAI('Explain document: '+t):'I no fit read am',false)});
+ sendBtn.onclick=async()=>{let q=text.value.trim();if(!q)return;text.value='';bubble(q,true);bubble(await askAI(q),false)}}
+const chatId=()=>[user.uid,peer.uid].sort().join('_');
+let sendMsg=d=>addDoc(collection(db,'chats',chatId(),'messages'),{from:user.uid,to:peer.uid,fromName:me.name||user.email,t:serverTimestamp(),...d});
+function openChat(c){peer=c;
+ main.innerHTML='<div class="top"><button id="back">←</button><h2>'+esc(c.name||show(c.phone))+'</h2><button id="callBtn">📞</button></div><div id="msgs"></div>'+
+ '<div id="bar"><div id="box"><button id="emoji">😊</button><input id="text" placeholder="Message"><button id="attach">📎</button></div>'+
+ '<button id="sendBtn">➤</button><button id="mic">🎤</button></div><input id="file" type="file">';apply();
+ back.onclick=()=>{if(unsub)unsub();home()};
+ callBtn.onclick=async()=>{await addDoc(collection(db,'calls'),{from:user.uid,to:c.uid,fromName:me.name,status:'ringing',t:serverTimestamp()});notify('📞 Calling',c.name,'call')};
+ unsub=onSnapshot(query(collection(db,'chats',chatId(),'messages'),orderBy('t')),s=>{
+  msgs=s.docs.map(d=>({id:d.id,...d.data()}));
+  $('msgs').innerHTML=msgs.map((m,i)=>{let mine=m.from==user.uid,body=esc(m.text);
+   if(m.image)body='<img src="'+m.image+'">';else if(m.video)body='<video controls src="'+m.video+'"></video>';
+   else if(m.audio)body='<audio controls src="'+m.audio+'"></audio>';
+   else if(m.file)body='📄 <a href="'+m.file+'" download="'+esc(m.name)+'">'+esc(m.name)+'</a>';
+   return'<p style="text-align:'+(mine?'right':'left')+'"><span class="b '+(mine?'mine':'theirs')+'">'+body+'<br>'+
+   Object.values(m.reactions||{}).join(' ')+(mine?' ✓✓':'')+'</span><button data-r="'+i+'">😊</button></p>'}).join('');
+  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{let e=prompt('React 😀❤️😂😮😢🙏',getS('defReact','❤️'));
+   if(e){let m=msgs[+b.dataset.r],r={...(m.reactions||{})};r[user.uid]=e;
+   updateDoc(doc(db,'chats',chatId(),'messages',m.id),{reactions:r})}});
+  scrollTo(0,document.bo

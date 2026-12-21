@@ -8,6 +8,11 @@
 h1{margin:12px 0 4px;font-size:26px}#status{color:#cfd8dc}
 #local{position:fixed;right:12px;top:12px;width:92px;height:128px;object-fit:cover;border-radius:14px;border:2px solid #fff;display:none;background:#000;z-index:3}
 #captions{position:fixed;left:12px;right:12px;bottom:122px;z-index:4;max-height:118px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;pointer-events:none}
+#transcriptPanel{display:none;position:fixed;left:12px;right:12px;bottom:126px;max-height:48vh;overflow:auto;z-index:45;background:#17232b;border:1px solid #ffffff22;border-radius:16px;padding:12px;box-shadow:0 8px 30px #0009}
+#transcriptPanel.open{display:block}#transcriptPanel h3{margin:0 0 8px;font-size:15px}
+.transcript-line{padding:8px 4px;border-bottom:1px solid #ffffff15;line-height:1.4;overflow-wrap:anywhere}
+.transcript-line b{color:#25d366}.transcript-line.me b{color:#b39dff}
+.transcript-actions{display:flex;gap:8px;margin-bottom:8px}.transcript-actions button{background:#31434c;border-radius:16px;padding:8px 12px;font-size:12px}
 .line{background:rgba(0,0,0,.68);padding:7px 11px;border-radius:11px;line-height:1.35;font-size:14px;width:fit-content;max-width:100%}
 .line b{color:#25d366}.line.me b{color:#b39dff}
 #sheet{position:fixed;left:10px;right:10px;bottom:14px;background:rgba(24,31,36,.98);border-radius:30px;padding:13px 8px;z-index:50}
@@ -23,9 +28,10 @@ button{border:0;background:none;color:#fff;font:11px Arial;cursor:pointer}
 <video id="remote" autoplay playsinline></video>
 <div id="top"><div id="avatar">?</div><h1 id="name">Call</h1><div id="status">Ringing…</div></div>
 <video id="local" autoplay muted playsinline></video>
-<div id="captions"></div><div id="toast"></div>
+<div id="captions"></div><section id="transcriptPanel"><h3>Call transcript</h3><div class="transcript-actions"><button id="copyTranscript">📋 Copy transcript</button><button id="closeTranscript">Close</button></div><div id="transcriptBody">No speech transcribed yet.</div></section><div id="toast"></div>
 <div id="menu">
 <button id="ccBtn">💬 Live transcription: ON</button>
+<button id="transcriptBtn">📄 View full transcript</button>
 <button id="switchBtn">🔄 Switch camera</button>
 <button id="screenBtn">🖥️ Share screen</button>
 <button id="chatBtn">✉️ Open chat</button>
@@ -87,6 +93,18 @@ function startRingTimeout(){
   if(!connected&&!ended){$('status').textContent='No answer';finish(true,'missed')}
  },60000);
 }
+function drawTranscript(){
+ const body=$('transcriptBody');
+ const arr=[...lines.values()].filter(x=>x.text).sort((a,b)=>a.t-b.t);
+ body.replaceChildren();
+ if(!arr.length){body.textContent='No speech transcribed yet. Make sure microphone permission is allowed.';return}
+ arr.forEach(x=>{
+  const row=document.createElement('div');row.className='transcript-line '+(x.from==my?'me':'');
+  const who=document.createElement('b');who.textContent=(x.from==my?myName:contactName(x.from,x.fromName))+': ';
+  const words=document.createElement('span');words.textContent=x.text;
+  row.append(who,words);body.appendChild(row);
+ });
+}
 function drawLines(){
  const arr=[...lines.values()].filter(x=>x.text).sort((a,b)=>a.t-b.t).slice(-4);
  $('captions').innerHTML=arr.length?arr.map(x=>{
@@ -95,7 +113,7 @@ function drawLines(){
  :`<div class="line">${esc(ccStatus)}</div>`;
 }
 async function sendLive(text){
- lines.set('live_'+my,{from:my,fromName:myName,text,t:Date.now()});drawLines();
+ lines.set('live_'+my,{from:my,fromName:myName,text,t:Date.now()});drawLines();drawTranscript();
  const now=Date.now();if(now-lastInterimSent<350||!room)return;lastInterimSent=now;
  try{await setDoc(doc(db,'calls',room,'captions','live_'+my),
   {from:my,fromName:myName,text,t:now,live:true})}
@@ -103,7 +121,7 @@ async function sendLive(text){
 }
 async function sendFinal(text){
  lines.set('final_'+Date.now(),{from:my,fromName:myName,text,t:Date.now()});
- lines.delete('live_'+my);drawLines();
+ lines.delete('live_'+my);drawLines();drawTranscript();
  if(!room)return;
  try{
   await addDoc(collection(db,'calls',room,'captions'),
@@ -145,6 +163,9 @@ document.body.addEventListener('click',()=>{
  if(audioCtx&&audioCtx.state=='suspended')audioCtx.resume();
  startTranscription();
 });
+$('transcriptBtn').onclick=()=>{$('transcriptPanel').classList.toggle('open');$('menu').style.display='none';drawTranscript()};
+$('closeTranscript').onclick=()=>$('transcriptPanel').classList.remove('open');
+$('copyTranscript').onclick=async()=>{const arr=[...lines.values()].filter(x=>x.text).sort((a,b)=>a.t-b.t);const text=arr.map(x=>(x.from==my?myName:contactName(x.from,x.fromName))+': '+x.text).join('\\n');if(!text)return toast('No transcript to copy yet');try{await navigator.clipboard.writeText(text);toast('Transcript copied')}catch(e){toast('Copy not supported in this browser')}};
 $('ccBtn').onclick=()=>{
  ccOn=!ccOn;
  $('ccBtn').textContent='💬 Live transcription: '+(ccOn?'ON':'OFF');
@@ -216,8 +237,8 @@ async function start(user){
   s.docChanges().forEach(c=>{
    if(c.type=='removed')lines.delete(c.doc.id);
    else if(c.doc.data().from!=my)lines.set(c.doc.id,c.doc.data())});
-  drawLines();
- },e=>{ccStatus='❌ Caption listen error: '+e.message;drawLines()});
+  drawLines();drawTranscript();
+ },e=>{ccStatus='❌ Caption listen error: '+e.message;drawLines();drawTranscript()});
  drawLines();startTranscription();
  if(!incoming){
   $('status').textContent='Ringing…';startRing(false);startRingTimeout();

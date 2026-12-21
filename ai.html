@@ -24,10 +24,10 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 <button class="round" id="send">➤</button></div>
 <script>
 const chat=document.getElementById('chat'),q=document.getElementById('q'),fileInput=document.getElementById('file');
-let selected=null,history=[];
+let selected=null,history=[];\n// API keys are stored only in this browser; never commit a private key to GitHub.
 document.getElementById('keyBtn').onclick=()=>{
  const key=prompt('Paste your Gemini API key here',localStorage.getItem('vox_gemini_key')||'');
- if(key!==null){localStorage.setItem('vox_gemini_key',key.trim());alert('AI Key saved ✅')}
+ if(key!==null){if(key.trim()){localStorage.setItem('vox_gemini_key',key.trim());alert('AI key saved on this device. Do not share it.')}else{localStorage.removeItem('vox_gemini_key');alert('AI key cleared.')}}
 };
 document.getElementById('attach').onclick=()=>fileInput.click();
 fileInput.onchange=()=>{selected=fileInput.files[0]||null;if(selected)q.placeholder='File ready: '+selected.name};
@@ -54,7 +54,7 @@ async function ask(question,file,box){
   extra='User sent file '+file.name+'. Content:\n'+(await file.text()).slice(0,30000);
  }
  parts.unshift({text:'You are VoxChat AI, brilliant teacher. Answer accurate, deep and clear with full explanation, examples and conclusion. Simple English. Current facts must be correct. Conversation:\n'+history.slice(-6).join('\n')+'\n'+extra+'\nQuestion: '+question});
- const models=['gemini-3.8-flash','gemini-flash-latest','gemini-3.8-flash-lite','gemini-2.5-flash','gemini-2.5-flash-lite'];
+ const models=['gemini-2.5-flash','gemini-2.5-flash-lite'];
  let lastError='';
  for(const model of models){
   for(let attempt=1;attempt<=2;attempt++){

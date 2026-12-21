@@ -101,7 +101,7 @@ function renderInline(parent,text){
 }
 function renderMarkdown(container,source){
  container.replaceChildren();
- const lines=String(source).replace(/\\r/g,'').split('\\n');
+ const lines=String(source).replace(/\r/g,'').split('\n');
  let i=0,paragraph=[];
  const flush=()=>{
   if(!paragraph.length)return;
@@ -114,22 +114,22 @@ function renderMarkdown(container,source){
    flush();i++;const code=[];
    while(i<lines.length&&!lines[i].trim().startsWith('```'))code.push(lines[i++]);
    if(i<lines.length)i++;
-   const pre=document.createElement('pre'),c=document.createElement('code');c.textContent=code.join('\\n');pre.appendChild(c);container.appendChild(pre);continue;
+   const pre=document.createElement('pre'),c=document.createElement('code');c.textContent=code.join('\n');pre.appendChild(c);container.appendChild(pre);continue;
   }
-  const heading=trim.match(/^(#{1,3})\\s+(.+)$/);
+  const heading=trim.match(/^(#{1,3})\s+(.+)$/);
   if(heading){flush();const h=document.createElement('h'+heading[1].length);renderInline(h,heading[2]);container.appendChild(h);i++;continue;}
-  if(/^[-*+]\\s+/.test(trim)){
+  if(/^[-*+]\s+/.test(trim)){
    flush();const list=document.createElement('ul');
-   while(i<lines.length&&/^\\s*[-*+]\\s+/.test(lines[i])){const li=document.createElement('li');renderInline(li,lines[i].trim().replace(/^[-*+]\\s+/,''));list.appendChild(li);i++;}
+   while(i<lines.length&&/^\s*[-*+]\s+/.test(lines[i])){const li=document.createElement('li');renderInline(li,lines[i].trim().replace(/^[-*+]\s+/,''));list.appendChild(li);i++;}
    container.appendChild(list);continue;
   }
-  if(/^\\d+[.)]\\s+/.test(trim)){
+  if(/^\d+[.)]\s+/.test(trim)){
    flush();const list=document.createElement('ol');
-   while(i<lines.length&&/^\\s*\\d+[.)]\\s+/.test(lines[i])){const li=document.createElement('li');renderInline(li,lines[i].trim().replace(/^\\d+[.)]\\s+/,''));list.appendChild(li);i++;}
+   while(i<lines.length&&/^\s*\d+[.)]\s+/.test(lines[i])){const li=document.createElement('li');renderInline(li,lines[i].trim().replace(/^\d+[.)]\s+/,''));list.appendChild(li);i++;}
    container.appendChild(list);continue;
   }
   if(trim.startsWith('>')){
-   flush();const b=document.createElement('blockquote');renderInline(b,trim.replace(/^>\\s?/,''));container.appendChild(b);i++;continue;
+   flush();const b=document.createElement('blockquote');renderInline(b,trim.replace(/^>\s?/,''));container.appendChild(b);i++;continue;
   }
   paragraph.push(trim);i++;
  }

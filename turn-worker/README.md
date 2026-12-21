@@ -12,12 +12,12 @@ Official guide: https://developers.cloudflare.com/realtime/turn/generate-credent
 
 ## 2. Deploy the Worker
 
-1. Create a Cloudflare Worker and deploy `turn-worker/worker.js`.
+1. Install the Cloudflare Wrangler CLI, then from the repository root run `cd turn-worker` followed by `npx wrangler deploy`. The included `wrangler.toml` supplies the Worker name and entry point.
 2. Add these Worker secrets:
    - `CF_TURN_KEY_ID`: the TURN key ID.
    - `CF_TURN_KEY_SECRET`: the TURN key secret (the secret returned when creating the TURN key).
    - `FIREBASE_WEB_API_KEY`: VoxChat's Firebase Web API key, available in the Firebase project configuration.
-3. Deploy the Worker and copy its public URL.
+3. Set the three secrets with `npx wrangler secret put CF_TURN_KEY_ID`, `npx wrangler secret put CF_TURN_KEY_SECRET`, and `npx wrangler secret put FIREBASE_WEB_API_KEY` (paste each value only into the secure CLI prompt). Then run `npx wrangler deploy` and copy the Worker URL.
 
 The Worker checks the request's Origin and verifies the Firebase ID token against Firebase Authentication before issuing credentials. CORS alone is not treated as authentication. TURN credentials are generated with a 24-hour lifetime and returned with no-store caching.
 
@@ -26,7 +26,7 @@ The Worker checks the request's Origin and verifies the Firebase ID token agains
 In `call.html`, replace the empty value below with the deployed Worker URL:
 
 ```js
-const TURN_CREDENTIALS_URL='https://your-worker.your-subdomain.workers.dev';
+const TURN_CREDENTIALS_URL='https://your-worker.your-subdomain.workers.dev/turn-credentials';
 ```
 
 Commit the change. VoxChat will send the signed-in user's Firebase ID token to the Worker and add the returned ICE servers to the WebRTC connection. If the Worker is unavailable, the app falls back to STUN.
@@ -37,4 +37,4 @@ Sign in to VoxChat on two devices and test a voice call and a video call, includ
 
 ## Important
 
-The Worker source is committed, but it is not deployed by GitHub Pages. TURN will not be active until you deploy the Worker, add all three Worker secrets, and set `TURN_CREDENTIALS_URL` in `call.html`.
+The Worker source and Wrangler configuration are committed, but GitHub Pages does not deploy Cloudflare Workers. TURN will not be active until you deploy the Worker, add all three Worker secrets, and set `TURN_CREDENTIALS_URL` in `call.html`.

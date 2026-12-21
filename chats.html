@@ -5,27 +5,29 @@ body{margin:0;background:#0d102d;color:#fff;font:15px Arial}
 .app{max-width:600px;margin:auto;padding:16px}
 .card{background:#171b42;border:1px solid #30365f;border-radius:16px;padding:16px;margin:12px 0}
 input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
-.btn{border:0;border-radius:12px;padding:12px 15px;background:#7047ff;color:#fff;font-weight:700}
-.grey{background:#292f5d}.muted{color:#aeb4d7;font-size:13px}
+.btn{border:0;border-radius:12px;padding:12px 15px;background:#7047ff;color:#fff;font-weight:700;margin:4px}
+.grey{background:#292f5d}.red{background:#e53935}.green{background:#1faa59}
+.muted{color:#aeb4d7;font-size:13px}
 .contact{display:flex;align-items:center;gap:12px;padding:13px 4px;border-bottom:1px solid #2b3160;cursor:pointer}
 .avatar{width:50px;height:50px;border-radius:50%;background:#7047ff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;flex:none}
 .contact b{display:block;font-size:17px}.contact span{color:#aeb4d7;font-size:13px}
-.icons{margin-left:auto;font-size:21px;white-space:nowrap}
-#msgs{display:flex;flex-direction:column;gap:8px;min-height:40vh}
+#msgs{display:flex;flex-direction:column;gap:8px;min-height:35vh}
 .msg{max-width:78%;padding:10px 13px;border-radius:16px;background:#252a56;align-self:flex-start;word-break:break-word}
 .msg.me{background:#7047ff;align-self:flex-end}
 .msg small{display:block;opacity:.75;font-size:11px}
 .row{display:flex;gap:8px}.row input{flex:1}
 .warn{background:#3a2b12;border:1px solid #8a6a1f;border-radius:14px;padding:12px;font-size:13px}
+#incoming{display:none;background:#123a24;border:1px solid #1faa59;border-radius:16px;padding:16px;margin:12px 0}
+.menuBtn{display:block;width:100%;text-align:left;margin:7px 0}
 </style></head><body><div class="app">
-<h1>💬 Chats</h1><main id="main">Loading...</main></div>
+<h1>💬 Chats</h1><div id="incoming"></div><main id="main">Loading...</main></div>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,collection,addDoc,query,orderBy,onSnapshot,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getFirestore,collection,addDoc,query,where,orderBy,onSnapshot,serverTimestamp,doc,updateDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
-let user,myPhone='',room='',friend='',stop=null,contacts=[];
+let user,myPhone='',room='',friend='',stop=null,contacts=[],selected=null;
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 const key=()=>'voxcontacts_'+myPhone;
@@ -41,19 +43,28 @@ catch(e){$('err').textContent=e.message}};}
 function drawContacts(){
  contacts.sort((a,b)=>a.name.localeCompare(b.name));
  $('list').innerHTML=contacts.length?contacts.map((c,i)=>`
- <div class="contact" onclick="openChat(${i})">
+ <div class="contact" onclick="showMenu(${i})">
   <div class="avatar">${esc(c.name[0]||'?').toUpperCase()}</div>
   <div><b>${esc(c.name)}</b><span>+${esc(c.phone)}</span></div>
-  <div class="icons">
-   <span onclick="event.stopPropagation();callPerson('${c.phone}','voice')">📞</span>
-   <span onclick="event.stopPropagation();callPerson('${c.phone}','video')">🎥</span>
-  </div></div>`).join('')
+ </div>`).join('')
  :'<p class="muted">No contact yet. Add number above.</p>';}
-window.callPerson=(phone,type)=>{
- location.href='./?to='+phone+'&call='+type;};
-window.openChat=i=>{const c=contacts[i];friend=c.phone;
+window.showMenu=i=>{selected=contacts[i];
+ $('menu').style.display='block';
+ $('menu').innerHTML=`<h3>${esc(selected.name)}<br><span class="muted">+${esc(selected.phone)}</span></h3>
+ <button class="btn menuBtn" onclick="openChat()">💬 Chat</button>
+ <button class="btn menuBtn green" onclick="callPerson('voice')">📞 Voice call + live transcription</button>
+ <button class="btn menuBtn" onclick="callPerson('video')">🎥 Video call + live transcription</button>
+ <button class="btn menuBtn red" onclick="deleteContact()">🗑 Delete number</button>`;
+ $('menu').scrollIntoView({behavior:'smooth'});};
+window.callPerson=type=>{
+ location.href='call.html?to='+selected.phone+'&type='+type;};
+window.deleteContact=()=>{
+ if(!confirm('Delete '+selected.name+'?'))return;
+ contacts=contacts.filter(c=>c.phone!=selected.phone);
+ save();drawContacts();$('menu').style.display='none';};
+window.openChat=()=>{friend=selected.phone;
  room=[myPhone,friend].sort().join('_');
- $('title').textContent=c.name+'  +'+friend;
+ $('title').textContent=selected.name+'  +'+friend;
  $('chatCard').style.display='block';
  if(stop)stop();
  stop=onSnapshot(query(collection(db,'chats',room,'messages'),orderBy('createdAt')),
@@ -61,33 +72,4 @@ window.openChat=i=>{const c=contacts[i];friend=c.phone;
   $('msgs').innerHTML+=`<div class="msg ${m.from==myPhone?'me':''}">
   <small>${esc(m.name||m.from)}</small>${esc(m.text)}</div>`;});},
  e=>{$('msg').textContent=e.message});
- $('chatCard').scrollIntoView({behavior:'smooth'});};
-function home(){myPhone=user.email.split('@')[0];load();
-main.innerHTML=`
-<div class="warn">🔒 No share password, OTP or bank code with anybody, even if e claim say na VoxChat staff.</div>
-<div class="card"><h3>➕ Save number</h3>
-<input id="cname" placeholder="Person name">
-<input id="cphone" type="tel" placeholder="Phone number e.g. 0803...">
-<button class="btn" id="add">Save contact</button>
-<p class="muted">Your number: +${myPhone}</p></div>
-<div class="card"><h3>Contacts</h3><div id="list"></div></div>
-<div class="card" id="chatCard" style="display:none">
-<h3 id="title"></h3><div id="msgs"></div>
-<div class="row"><input id="text" placeholder="Type message...">
-<button class="btn" id="send">Send</button></div>
-<p id="msg" class="muted"></p></div>`;
-drawContacts();
-$('add').onclick=()=>{const name=$('cname').value.trim();
- const phone=clean($('cphone').value);
- if(!name||phone.length<10)return alert('Write name and correct number');
- if(contacts.some(c=>c.phone==phone))return alert('Number don already save');
- contacts.push({name,phone});save();drawContacts();
- $('cname').value='';$('cphone').value='';};
-$('send').onclick=async()=>{const t=$('text').value.trim();
- if(!room||!t)return;
- try{await addDoc(collection(db,'chats',room,'messages'),
- {from:myPhone,name:user.displayName||myPhone,text:t,createdAt:serverTimestamp()});
- $('text').value='';}catch(e){$('msg').textContent=e.message}};}
-onAuthStateChanged(auth,u=>{user=u;u?home():login()});
-setTimeout(()=>{if(!user)login()},5000);
-</script><script src="nav.js"></script></body></html>
+ $('chatCard').scroll

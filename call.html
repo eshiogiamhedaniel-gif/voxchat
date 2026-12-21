@@ -76,12 +76,13 @@ $('enableAudio').onclick=async()=>{try{if(audioCtx&&audioCtx.state==='suspended'
 function startRing(inc){stopRing();try{
  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
  ringOsc=audioCtx.createOscillator();ringGain=audioCtx.createGain();
- ringOsc.frequency.value=inc?880:425;ringGain.gain.value=0;
+ ringOsc.type='sine';ringGain.gain.value=0;
  ringOsc.connect(ringGain).connect(audioCtx.destination);ringOsc.start();
- let on=false;const beep=()=>{on=!on;
-  ringGain.gain.setTargetAtTime(on?.25:0,audioCtx.currentTime,.02);
-  if(inc)ringOsc.frequency.value=on?880:660};
- beep();ringTimer=setInterval(beep,inc?650:1100);
+ const notes=inc?[659.25,783.99,0,0]:[523.25,659.25,0,0];let step=0;
+ const beep=()=>{const hz=notes[step%notes.length];step++;
+  ringOsc.frequency.setTargetAtTime(hz||523.25,audioCtx.currentTime,.025);
+  ringGain.gain.setTargetAtTime(hz?.065:0,audioCtx.currentTime,.025)};
+ beep();ringTimer=setInterval(beep,420);
 }catch(e){}}
 function stopRing(){clearInterval(ringTimer);try{ringOsc&&ringOsc.stop()}catch(e){}ringOsc=null}
 function setConnected(){

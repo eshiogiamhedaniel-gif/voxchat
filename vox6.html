@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoxChat</title><style>
+body{font-family:Arial;margin:0;background:#ece5dd}
+body.dark{background:#111;color:#eee}
+body.contrast{filter:contrast(1.25)}
+main{padding:10px 10px 80px}
+input,select{display:block;width:94%;padding:11px;margin:7px 0;font-size:16px}
+input[type=file]{display:none}input[type=checkbox]{display:inline;width:auto;transform:scale(1.4)}
+button{padding:10px 14px;border:none;border-radius:10px;background:#00a884;color:#fff;font-size:16px;margin:4px 0}
+.top{background:#008069;color:#fff;display:flex;align-items:center;padding:12px;margin:-10px -10px 10px;position:relative}
+.top h2{flex:1;margin:0}.top button{background:none;font-size:24px}
+#menu{display:none;position:absolute;right:8px;top:58px;background:#fff;color:#111;border-radius:12px;box-shadow:0 2px 12px #0005;z-index:30;width:220px;padding:8px}
+#menu button{display:block;width:100%;text-align:left;background:none;color:#111;padding:13px}
+#addPanel{display:none;background:#fff;padding:10px;border-radius:12px}
+.row{display:block;width:100%;text-align:left;background:#fff;color:#111;margin:6px 0;padding:14px}
+.b{display:inline-block;max-width:78%;padding:8px 12px;border-radius:10px;margin:3px 0;white-space:pre-wrap;word-break:break-word;color:#111}
+.mine{background:#dcf8c6}.theirs{background:#fff}.b img,.b video{max-width:230px;border-radius:8px}
+.star{background:none;padding:2px;font-size:13px}
+#bar{position:fixed;left:8px;right:8px;bottom:10px;display:flex;gap:6px}
+#box{flex:1;display:flex;background:#fff;border-radius:28px;padding:4px}
+#box button{background:none;color:#555;font-size:20px;padding:4px}
+#text{flex:1;border:none;outline:none;margin:0;padding:8px;min-width:0}
+#send,#mic{border-radius:50%;width:50px;height:50px}
+label{display:block;padding:12px;background:#fff;margin:6px 0;border-radius:10px;color:#111}
+#qrBox{text-align:center;background:#fff;padding:16px;border-radius:12px;color:#111}
+#scanVideo{width:100%;border-radius:12px;background:#000}
+.statusCard{background:#fff;color:#111;border-radius:12px;padding:12px;margin:8px 0}
+.statusCard img{max-width:100%;border-radius:10px}
+.reactBtn{background:#eee;padding:6px 9px;font-size:19px}
+.likeBtn{background:#ffe3ec;color:#c2185b;padding:7px 12px}
+#toast{position:fixed;top:14px;left:12px;right:12px;background:#111;color:#fff;padding:14px;border-radius:14px;z-index:99;display:none}
+.flower{position:fixed;top:-40px;z-index:98;font-size:30px;pointer-events:none;animation:fall 3.5s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+.avatar{width:74px;height:74px;border-radius:50%;object-fit:cover;background:#00a884}
+</style></head><body><div id="toast"></div><main id="main">Loading...</main>
+<script>window.onerror=m=>main.innerHTML='Error: '+m</script>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getFirestore,doc,getDoc,setDoc,updateDoc,deleteDoc,collection,collectionGroup,addDoc,query,where,getDocs,orderBy,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
+const auth=getAuth(app),db=getFirestore(app);
+let user,peer,unsub,users=[],rec,chunks=[],lastDoc='',me={},msgs=[],linkChecked=false,statuses=[],lockChecked=false;
+let notifStarted=false,seenMsgs=new Set(),seenCalls=new Set(),statusPrev={},firstMsgLoad=true;
+let S=JSON.parse(localStorage.voxSettings||'{}');
+const $=id=>document.getElementById(id),esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const getS=(k,d)=>S[k]==undefined?d:S[k];
+function setS(k,v){S[k]=v;localStorage.voxSettings=JSON.stringify(S);applySettings()}
+function applySettings(){
+ document.body.classList.toggle('dark',!!getS('dark',false));
+ document.body.classList.toggle('contrast',!!getS('contrast',false));
+ document.body.style.fontSize=getS('fontSize','16')+'px';
+ document.querySelectorAll('.top').forEach(e=>e.style.background=getS('themeColor','#008069'));
+}
+const countries=[['Nigeria','234'],['USA','1'],['UK','44'],['Ghana','233'],['South Africa','27'],['Kenya','254'],['India','91'],['Canada','1'],['Cameroon','237'],['Benin','229'],['Togo','228'],['Egypt','20'],['France','33'],['Germany','49'],['China','86'],['Australia','61'],['Brazil','55'],['Pakistan','92']];
+const countryHtml=id=>'<select id="'+id+'">'+countries.map(c=>'<option value="'+c[1]+'"'+(c[1]=='234'?' selected':'')+'>'+c[0]+' +'+c[1]+'</option>').join('')+'</select>';
+function norm(s){const r=String(s||'').trim();let d=r.replace(/\D/g,'');
+ if(r[0]=='+')return d;if(d.startsWith('00'))return d.slice(2);
+ if(d[0]=='0')return'234'+d.slice(1);
+ if(d.length==10&&/^[789]/.test(d))return'234'+d;return d}
+function phoneFrom(p,c){const r=$(p).value.trim();
+ if(r[0]=='+'||r.startsWith('00'))return norm(r);
+ let d=r.replace(/\D/g,''),code=$(c).value;if(d[0]=='0')d=d.slice(1);
+ return d.startsWith(code)&&d.length>10?d:code+d}
+const valid=s=>norm(s).length>=7&&norm(s).length<=15,show=s=>norm(s)?'+'+norm(s):'';
+const qrImg=link=>'<img width="240" height="240" src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&data='+encodeURIComponent(link)+'">';
+function flowers(){if(!getS('animation',true))return;
+ const items=['🌸','🌺','🌹','🌿','💚','❤️','🟢','🔴','🌷','🍀'];
+ for(let i=0;i<45;i++){const s=document.createElement('span');s.className='flower';
+  s.textContent=items[i%items.length];s.style.left=Math.random()*96+'vw';
+  s.style.animationDelay=(Math.random()*1.2)+'s';s.style.fontSize=(24+Math.random()*22)+'px';
+  document.body.appendChild(s);setTimeout(()=>s.remove(),5200)}}
+function notify(title,body,type){
+ if(type=='message'&&!getS('notifMessage',true))return;
+ if(type=='call'&&!getS('notifCall',true))return;
+ if(type=='status'&&!getS('notifStatus',true))return;
+ if(type=='reaction'&&!getS('notifReaction',true))return;
+ const t=$('toast');t.innerHTML='<b>'+esc(title)+'</b><br>'+esc(body);t.style.display='block';
+ setTimeout(()=>t.style.display='none',5000);
+ if(getS('vibrate',true)&&navigator.vibrate)navigator.vibrate([200,100,200]);
+ if(getS('tones',true))try{const ctx=new(window.AudioContext||window.webkitAudioContext)(),o=ctx.createOscillator(),g=ctx.createGain();
+  o.frequency.value=type=='call'?660:880;o.connect(g);g.connect(ctx.destination);o.start();
+  g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.5);o.stop(ctx.currentTime+.5)}catch(e){}
+ if(getS('highPriority',true)&&'Notification' in window&&Notification.permission=='granted')
+  new Notification(title,{body});
+}
+async function enableNotif(){
+ if(!('Notification' in window))return alert('Browser no support notification');
+ const p=await Notification.requestPermission();
+ notify('🔔 VoxChat notification',p=='granted'?'Notification don on':'Allow notification for browser settings','message');
+}
+function startNotifications(){
+ if(notifStarted||!user)return;notifStarted=true;
+ onSnapshot(query(collectionGroup(db,'messages'),where('to','==',user.uid)),snap=>{
+  snap.docs.forEach(d=>{if(seenMsgs.has(d.id))return;seenMsgs.add(d.id);
+   if(firstMsgLoad)return;const m=d.data();if(peer&&peer.uid==m.from)return;
+   notify('💬 New message',(m.fromName||'Person')+': '+(m.text||'📎 Media'),'message')});
+  firstMsgLoad=false},e=>console.log(e));
+ onSnapshot(query(collection(db,'calls'),where('to','==',user.uid)),snap=>{
+  snap.docs.forEach(d=>{const c=d.data();
+   if(c.status!='ringing'||seenCalls.has(d.id))return;seenCalls.add(d.id);
+   if(getS('silenceUnknown',false)&&!users.find(x=>x.uid==c.from))return;
+   notify('📞 Incoming call',(c.fromName||'Person')+' dey call you','call');
+   if(confirm('📞 '+(c.fromName||'Person')+' dey call you. Accept?')){
+    updateDoc(doc(db,'calls',d.id),{status:'accepted'}).catch(()=>{});
+    const p=users.find(x=>x.uid==c.from);if(p)openChat(p);
+   }else updateDoc(doc(db,'calls',d.id),{status:'declined'}).catch(()=>{})})},e=>console.log(e));
+ onSnapshot(query(collection(db,'statuses'),where('uid','==',user.uid)),snap=>{
+  snap.docs.forEach(d=>{const s=d.data(),count=(s.likes||[]).length+Object.keys(s.reactions||{}).length;
+   if(statusPrev[d.id]!=undefined&&count>statusPrev[d.id]){
+    const reacts=Object.values(s.reactions||{});
+    notify('❤️ Status reaction','Person react to your status '+(reacts[reacts.length-1]||'❤️'),'reaction');flowers()}
+   statusPrev[d.id]=count})},e=>console.log(e));
+}
+async function scanQR(backFn){
+ main.innerHTML='<h2>📷 Scan QR</h2><video id="scanVideo" playsinline></video><p id="err"></p><button id="cancel">Cancel</button>';
+ cancel.onclick=backFn||login;
+ if(!('BarcodeDetector' in window)){err.textContent='Use Chrome to scan, or phone camera.';return}
+ try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+  scanVideo.srcObject=stream;await scanVideo.play();
+  const det=new BarcodeDetector({formats:['qr_code']});
+  const tick=async()=>{if(!document.body.contains(scanVideo)){stream.getTracks().forEach(t=>t.stop());return}
+   try{const codes=await det.detect(scanVideo);
+    if(codes.length){stream.getTracks().forEach(t=>t.stop());location.href=codes[0].rawValue;return}}catch(e){}
+   requestAnimationFrame(tick)};tick();
+ }catch(e){err.textContent=e.message}
+}
+async function login(){
+ main.innerHTML='<h2>VoxChat</h2><button id="scanBtn">📷 Link / receive by scanning</button><h3>Create account or login</h3><input id="uname" placeholder="Name (new users)">'+countryHtml('country')+
+ '<input id="phone" placeholder="Phone"><input id="email" type="email" placeholder="Email">'+
+ '<input id="pass" type="password" placeholder="Password"><button id="go">Login</button> <button id="reg">Create account</button><p id="err"></p>';
+ scanBtn.onclick=()=>scanQR(login);
+ const q=new URLSearchParams(location.search),token=q.get('link'),invite=q.get('invite');
+ if(invite)err.textContent='👋 Create account, then message +'+invite;
+ if(token){try{const s=await getDoc(doc(db,'linkCodes',token));
+   if(s.exists()&&s.data().exp>Date.now()){email.value=s.data().email;err.textContent='✅ QR correct. Enter password.'}
+   else err.textContent='QR don expire.'}catch(e){err.textContent=e.message}}
+ go.onclick=async()=>{try{await signInWithEmailAndPassword(auth,email.value.trim(),pass.value);
+  if(token)deleteDoc(doc(db,'linkCodes',token)).catch(()=>{})}catch(e){err.textContent=e.message}};
+ reg.onclick=async()=>{try{const phone=phoneFrom('phone','country');
+  if(!valid(phone)){err.textContent='Enter correct phone';return}
+  const r=await createUserWithEmailAndPassword(auth,email.value.trim(),pass.value);
+  await updateProfile(r.user,{displayName:uname.value.trim()});
+  await setDoc(doc(db,'users',r.user.uid),{name:uname.value.trim(),phone,email:email.value.trim()});
+ }catch(e){err.textContent=e.message}};
+}
+function page(t,h,backFn){if(unsub)unsub();
+ main.innerHTML='<div class="top"><button id="back">←</button><h2>'+t+'</h2></div>'+h;
+ applySettings();back.onclick=backFn||home}
+const checks=()=>users.map((c,i)=>'<label><input type="checkbox" class="pick" value="'+i+'"> '+esc(c.name||c.email)+' '+show(c.phone)+'</label>').join('')||'No users';
+const picked=()=>[...document.querySelectorAll('.pick:checked')].map(x=>users[+x.value]);
+const tog=(label,key,def=true)=>'<label>'+label+' <input type="checkbox" class="setToggle" data-k="'+key+'" '+(getS(key,def)?'checked':'')+'></label>';
+const sel=(label,key,opts,def)=>'<label>'+label+'<select class="setSelect" data-k="'+key+'">'+
+ opts.map(o=>'<option value="'+o+'" '+(getS(key,def)==o?'selected':'')+'>'+o+'</option>').join('')+'</select></label>';
+function bindSettings(){
+ document.querySelectorAll('.setToggle').forEach(x=>x.onchange=()=>setS(x.dataset.k,x.checked));
+ document.querySelectorAll('.setSelect').forEach(x=>x.onchange=()=>setS(x.dataset.k,x.value));
+}
+function subPage(title,html){page(title,html,settingsPage);bindSettings()}
+function settingsPage(){
+ const rows=[['profile','👤 Profile','Name, about, photo'],['account','🔑 Account','Security, change number'],
+ ['privacy','🔒 Privacy','Blocked, disappearing messages'],['lists','📋 Lists','Manage people and groups'],
+ ['chatsSet','💬 Chats','Chat history, backup'],['appearance','🎨 Appearance','Theme, app icon'],
+ ['events','📅 Events','View and manage events'],['notifSet','🔔 Notifications','Message, group & call tones'],
+ ['storage','💾 Storage and data','Network usage, auto-download'],['parental','🛡️ Parental controls','Settings for your family'],
+ ['access','♿ Accessibility','Increase contrast, animation'],['language','🌐 App language',getS('language','English')],
+ ['help','❓ Help and feedback','Help center, contact us'],['invite','👥 Invite a friend','Share VoxChat']];
+ page('Settings','<div style="text-align:center;padding:10px">'+
+  (me.photo?'<img class="avatar" src="'+me.photo+'">':'<div style="font-size:64px">👤</div>')+
+  '<h2>'+esc(me.name||user.email)+'</h2><p>'+esc(me.about||'Hey there! I am using VoxChat')+'<br>'+show(me.phone)+'</p></div>'+
+  rows.map(r=>'<button class="row" data-set="'+r[0]+'"><b>'+r[1]+'</b><br><small>'+r[2]+'</small></button>').join(''));
+ document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>settingItem(b.dataset.set));
+}
+function settingItem(a){
+ if(a=='profile'){subPage('Profile','<input id="sn" value="'+esc(me.name||'')+'" placeholder="Name">'+
+  '<input id="sabout" value="'+esc(me.about||'')+'" placeholder="About / Current mood">'+countryHtml('sc')+
+  '<input id="sp" value="'+show(me.phone)+'"><button id="photoBtn">📷 Change profile photo</button>'+
+  '<input id="photoFile" type="file" accept="image/*"><br><button id="ss">Save profile</button>');
+  photoBtn.onclick=()=>photoFile.click();
+  photoFile.onchange=e=>{const f=e.target.files[0];if(f)readFile(f,async d=>{me.photo=await shrink(d);
+   await setDoc(doc(db,'users',user.uid),{photo:me.photo},{merge:true});settingsPage()})};
+  ss.onclick=async()=>{me={...me,name:sn.value.trim(),about:sabout.value.trim(),phone:phoneFrom('sp','sc'),email:user.email};
+   await setDoc(doc(db,'users',user.uid),me,{merge:true});alert('Saved');settingsPage()};}
+ if(a=='account'){subPage('Account','<div class="row">📧 Email<br>'+esc(user.email)+'</div>'+
+  '<button class="row" id="addAccount">➕ Add account</button><button class="row" id="passkey">🔑 Passkeys</button>'+
+  '<button class="row" id="twoStep">🔐 Two-step verification</button>'+
+  tog('Security notifications','securityNotif')+'<button class="row" id="scam">⚠️ Scam Alert</button>'+
+  '<button class="row" id="changeNum">📱 Change phone number</button><button class="row" id="logout">🚪 Log out</button>');
+  addAccount.onclick=async()=>{await signOut(auth)};
+  passkey.onclick=()=>alert('Passkey: use your phone fingerprint/PIN when browser ask.');
+  twoStep.onclick=()=>{const pin=prompt('Set 4-digit two-step PIN');if(pin)setS('twoStepPin',pin),alert('Two-step PIN saved')};
+  scam.onclick=()=>alert('No share code/password with anybody.');
+  changeNum.onclick=async()=>{const p=prompt('New number');if(p&&valid(p)){me.phone=norm(p);
+   await setDoc(doc(db,'users',user.uid),{phone:me.phone},{merge:true});alert('Number changed')}};
+  logout.onclick=()=>signOut(auth);}
+ if(a=='privacy'){const blocked=getS('blocked',[]);
+  subPage('Privacy',sel('Last seen and online','lastSeen',['Everyone','My contacts','Nobody'],'My contacts')+
+  sel('Profile picture','profilePrivacy',['Everyone','My contacts','Nobody'],'Everyone')+
+  sel('About','aboutPrivacy',['Everyone','My contacts','Nobody'],'My contacts')+
+  sel('Status','statusPrivacy',['My contacts','Everyone','Nobody'],'My contacts')+
+  tog('Read receipts','readReceipts')+
+  sel('Disappearing messages timer','disappearing',['Off','24 hours','7 days','90 days'],'Off')+
+  sel('Groups: who can add me','groupPrivacy',['Everyone','My contacts','Nobody'],'My contacts')+
+  sel('Live location','liveLocation',['Nobody','My contacts'],'Nobody')+
+  tog('Calls: silence unknown callers','silenceUnknown',false)+
+  '<h3>Blocked contacts</h3>'+users.map((c,i)=>'<div class="row">'+esc(c.name||c.email)+' '+
+   '<button data-block="'+i+'">'+(blocked.includes(c.uid)?'Unblock':'Block')+'</button></div>').join('')+
+  '<button class="row" id="appLock">🔒 App lock PIN</button>'+tog('Allow camera effects','cameraEffects',false)+
+  tog('Advanced: protect IP in calls','protectIP',false));
+  document.querySelectorAll('[data-block]').forEach(b=>b.onclick=()=>{
+   const c=users[+b.dataset.block];let bl=getS('blocked',[]);
+   bl=bl.includes(c.uid)?bl.filter(x=>x!=c.uid):[...bl,c.uid];setS('blocked',bl);settingItem('privacy')});
+  appLock.onclick=()=>{const pin=prompt('Set app lock PIN, leave empty to remove');setS('appLockPin',pin||'');alert(pin?'App lock on':'App lock off')};}
+ if(a=='lists'){const lists=getS('lists',[]);
+  subPage('Lists','<input id="listName" placeholder="List name e.g. Family">'+checks()+
+  '<button id="createList">Create list</button>'+lists.map((l,i)=>'<div class="row">📋 <b>'+esc(l.name)+'</b><br>'+l.members.join(', ')+'</div>').join(''));
+  createList.onclick=()=>{const m=picked();if(!listName.value.trim()||!m.length)return alert('Name + people');
+   lists.push({name:listName.value.trim(),members:m.map(x=>x.name||x.email)});setS('lists',lists);settingItem('lists')};}
+ if(a=='chatsSet'){subPage('Chats',tog('Enter is send','enterSend',false)+tog('Media visibility','mediaVisibility')+
+  sel('Font size','fontSize',['14','16','18','20'],'16')+
+  sel('Default reaction','defaultReaction',['❤️','😀','😂','👍'],'❤️')+
+  tog('Voice message transcripts','voiceTranscript')+tog('Sticker suggestions','stickerSuggest')+
+  tog('Recent media suggestions','mediaSuggest')+tog('Keep chats archived','keepArchived',false)+
+  '<button class="row" id="backup">☁️ Chat backup / export</button><button class="row" id="transfer">🔄 Transfer chats</button>');
+  const exp=()=>{const blob=new Blob([JSON.stringify({me,settings:S},null,2)],{type:'application/json'});
+   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='voxchat-backup.json';a.click()};
+  backup.onclick=exp;transfer.onclick=exp;}
+ if(a=='appearance'){subPage('Appearance',tog('Dark mode','dark',false)+
+  sel('Chat theme color','themeColor',['#008069','#075e54','#128c7e','#6a1b9a','#1565c0','#c62828'],'#008069')+
+  sel('App icon','appIcon',['💬','🟢','🔵','🟣','❤️'],'💬')+'<p>Theme go apply immediately.</p>');}
+ if(a=='events')return menuItem('events');
+ if(a=='notifSet'){subPage('Notifications','<button id="allowNotif">🔔 Allow notifications</button>'+
+  tog('Conversation tones','tones')+tog('Reminders','reminders')+
+  sel('Message notification tone','msgTone',['Default','Pop','Bell','Silent'],'Default')+
+  tog('Vibrate','vibrate')+tog('Use high priority notifications','highPriority')+
+  tog('Reaction notifications','notifReaction')+tog('Message notifications','notifMessage')+
+  tog('Group notifications','notifGroup')+tog('Call notifications / ringtone','notifCall')+
+  tog('Status notifications','notifStatus')+tog('Status likes/reactions','notifReaction')+
+  tog('App icon badge','appBadge')+tog('Email reminders','emailReminders',false));
+  allowNotif.onclick=enableNotif;}
+ if(a=='storage'){const used=Math.round(JSON.stringify(localStorage).length/1024);
+  subPage('Storage and data','<div class="row">💾 Storage used by settings: '+used+' KB</div>'+
+  '<div class="row">☁️ Chat backup: export for Chats settings</div><div class="row">📊 Network usage: depends on browser</div>'+
+  tog('Use less data for calls','lessDataCalls',false)+tog('Proxy','proxy',fal

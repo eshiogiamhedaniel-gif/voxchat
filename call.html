@@ -165,7 +165,7 @@ async function start(user){
   const matches=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));
   if(!matches.empty)profile={...profile,...matches.docs[0].data()};
  }
- my=clean(profile.number||profile.phone||profile.phoneNumber||user.phoneNumber||localStorage.getItem('voxnumber')||'');
+ my=clean(profile.number||profile.phone||profile.phoneNumber||user.phoneNumber||(localStorage.getItem('voxuid')===user.uid?localStorage.getItem('voxnumber'):'')||'');
  if(my&&!profile.number){
   await setDoc(doc(db,'users',user.uid),{uid:user.uid,number:my},{merge:true});
  }
@@ -175,7 +175,7 @@ async function start(user){
  }
  if(!my){toast('Your phone number is missing. Please sign in again.');location.href='index.html';return}
  myName=profile.name||localStorage.getItem('voxname')||user.displayName||'You';
- localStorage.setItem('voxnumber',my);
+ localStorage.setItem('voxnumber',my);localStorage.setItem('voxuid',user.uid);
  peerName=contactName(peer,peerName);
  $('name').textContent=peerName;
  $('avatar').textContent=(peerName[0]||'?').toUpperCase();

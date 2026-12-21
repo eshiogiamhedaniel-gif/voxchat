@@ -33,8 +33,10 @@
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import{getFirestore,collection,doc,setDoc,addDoc,updateDoc,query,where,onSnapshot,orderBy,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getMessaging,getToken,onMessage,isSupported}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),main=document.getElementById('main');
+const VAPID='BNXmds9BaB0HF0vGOnrXGfLQPVeN7qaH61WJmVTA9Mptl-MjgPS_Uw2m8jlYeof2YQAjquvv09S1YQV0sQDhx8k';
 const $=i=>document.getElementById(i),esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 const tm=t=>t?.toDate?t.toDate().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
@@ -45,6 +47,22 @@ document.addEventListener('visibilitychange',()=>presence(!document.hidden));
 window.addEventListener('beforeunload',()=>presence(false));
 function notify(title,body){if('Notification'in window&&Notification.permission=='granted'&&document.hidden){
  try{new Notification(title,{body,icon:'icon.png',tag:'voxchat',renotify:true})}catch(e){}}}
+async function registerPush(show){
+ try{
+  if(!('Notification'in window)||!('serviceWorker'in navigator))throw Error('Browser no support push');
+  const p=await Notification.requestPermission();
+  if(p!='granted')throw Error('Notification no allow. Allow am for browser settings.');
+  if(!(await isSupported()))throw Error('Push no support for this browser');
+  const reg=await navigator.serviceWorker.register('firebase-messaging-sw.js');
+  const messaging=getMessaging(app);
+  const token=await getToken(messaging,{vapidKey:VAPID,serviceWorkerRegistration:reg});
+  if(!token)throw Error('No push token. Try again.');
+  await setDoc(doc(db,'users',me),{fcmToken:token,pushOn:true,lastSeen:serverTimestamp()},{merge:true});
+  onMessage(messaging,payload=>notify(payload.notification?.title||'VoxChat',payload.notification?.body||payload.data?.body||'New message'));
+  if(show)alert('✅ Push notification don ON for this phone.');
+  return true;
+ }catch(e){if(show)alert('❌ '+e.message);return false}
+}
 async function handleFile(f){if(!f||!sendMsg)return;
  try{if(f.type.startsWith('image/')){const img=new Image();img.src=URL.createObjectURL(f);await img.decode();
   const sc=Math.min(1,800/img.width),cv=document.createElement('canvas');cv.width=img.width*sc;cv.height=img.height*sc;
@@ -59,9 +77,7 @@ function list(){if(unsub)unsub();if(unsubP)unsubP();sendMsg=null;isGroup=false;p
  main.innerHTML=`<div class="top"><h1>VoxChat</h1><span class="icon" id="bell">🔔</span><span class="icon" id="topcam">📷</span><span class="icon">⋮</span></div>
  <div class="search">🔍&nbsp; Ask VoxChat AI or Search</div><div id="recent"><p class="muted">Loading chats...</p></div>
  <div id="menu"></div><button class="fab" id="new">＋</button>`;
- $('bell').onclick=async()=>{if(!('Notification'in window))return alert('This browser no support notification');
-  const p=await Notification.requestPermission();
-  alert(p=='granted'?'✅ Notification don ON. New message go show for top screen.':'❌ Notification no allow. Open browser settings allow am.')};
+ $('bell').onclick=()=>registerPush(true);
  const ask=()=>{const n=prompt('Enter person number e.g. 0803...');if(!n)return false;
   other=clean(n);if(other.length<10||other==me){alert('Enter correct number');return false}
   isGroup=false;participants=[me,other];chatId=[me,other].sort().join('_');return true};
@@ -157,6 +173,7 @@ async function openChat(){
 let done=false;
 onAuthStateChanged(auth,u=>{if(done)return;done=true;
  if(!u){main.innerHTML='<p class="muted">You never login. <a href="index.html" style="color:#00a884">Go login</a></p>';return}
- me=localStorage.getItem('voxnumber')||u.email.split('@')[0];presence(true);list()});
+ me=localStorage.getItem('voxnumber')||u.email.split('@')[0];presence(true);list();
+ if('Notification'in window&&Notification.permission=='granted')registerPush(false);});
 setTimeout(()=>{if(!done){done=true;main.innerHTML='<p class="muted">Network slow. Refresh.</p>'}},8000);
 </script><script src="nav.js?v=24"></script></body></html>

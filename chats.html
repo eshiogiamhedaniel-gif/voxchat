@@ -135,7 +135,7 @@ try{await addDoc(collection(db,'chats',room,'messages'),
 $('text').value=''}catch(e){$('msg').textContent=e.message}};
 $('send').onclick=sendText;
 $('text').onkeydown=e=>e.key=='Enter'&&sendText();
-</script><script src="nav.js?v=2"></script></body></html>
+$('mic').onclick=()=>rec&&rec.state=='recording'?rec.stop():startRec();
 $('sendRec').onclick=()=>rec?.state=='recording'&&rec.stop();
 $('cancelRec').onclick=()=>{cancel=true;rec?.state=='recording'&&rec.stop()};
 const q=new URLSearchParams(location.search),to=q.get('to');
@@ -143,4 +143,4 @@ if(to)openPhone(to,q.get('name')||'+'+to)}
 let done=false;
 onAuthStateChanged(auth,u=>{if(done)return;done=true;user=u;u?home():login()});
 setTimeout(()=>{if(!done){done=true;login()}},4000);
-<script src="nav.js?v=2"></script>
+</script><script src="nav.js?v=2"></script></body></html>

@@ -5,6 +5,10 @@ const ALLOWED_ORIGIN = "https://eshiogiamhedaniel-gif.github.io";
 
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname !== "/turn-credentials") {
+      return new Response("Not found", { status: 404 });
+    }
     const origin = request.headers.get("Origin") || "";
     if (origin !== ALLOWED_ORIGIN) {
       return new Response("Forbidden", { status: 403 });

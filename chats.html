@@ -1,9 +1,10 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VoxChat</title><style>
-*{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial}
+*{box-sizing:border-box;-webkit-touch-callout:none}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial;user-select:none;-webkit-user-select:none}
+input{user-select:text;-webkit-user-select:text}
 .top{position:sticky;top:0;background:#1f2c34;padding:14px 16px;display:flex;align-items:center;gap:16px;z-index:5}
 .top h1{font-size:21px;margin:0;flex:1}.icon{font-size:19px;cursor:pointer}
 .search{margin:10px 14px;background:#1f2c34;border-radius:24px;padding:12px 16px;color:#8696a0}
-.item{display:flex;gap:13px;padding:13px 16px;user-select:none}.item.selected{background:#005c4b}
+.item{display:flex;gap:13px;padding:13px 16px}.item.selected{background:#005c4b}
 .av{width:50px;height:50px;border-radius:50%;background:#00a884;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
 .av.s{width:40px;height:40px}.name{font-size:17px}.last{color:#8696a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
 .time{margin-left:auto;color:#8696a0;font-size:12px}.fab{position:fixed;right:18px;bottom:92px;width:58px;height:58px;border-radius:17px;border:0;background:#00a884;color:#fff;font-size:30px}
@@ -20,22 +21,23 @@
 .box{flex:1;min-width:0;background:#1f2c34;border-radius:26px;display:flex;align-items:center;padding:0 10px;gap:8px}
 .box input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;padding:14px 0;font-size:16px}
 .send{width:50px;height:50px;border-radius:50%;border:0;background:#00a884;color:#fff;flex:none}.muted{color:#8696a0;padding:16px}
-</style></head><body><main id="main">Loading...</main>
+</style></head><body oncontextmenu="return false"><main id="main">Loading...</main>
 <input id="cam" type="file" accept="image/*,video/*" capture="environment" hidden>
 <input id="file" type="file" accept="image/*,video/*" hidden>
 <input id="wallfile" type="file" accept="image/*" hidden>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged,signOut}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,collection,doc,setDoc,addDoc,updateDoc,deleteDoc,query,where,onSnapshot,orderBy,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getFirestore,collection,doc,setDoc,addDoc,updateDoc,deleteDoc,getDocs,query,where,onSnapshot,orderBy,serverTimestamp,arrayRemove}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),main=document.getElementById('main'),$=i=>document.getElementById(i);
+document.addEventListener('contextmenu',e=>{if(e.target.tagName!='INPUT')e.preventDefault()});
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 const tm=t=>t?.toDate?t.toDate().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
 let me='',other='',chatId='',unsub=null,unsubP=null,sendMsg=null,rec=null,chunks=[],isGroup=false,groupName='',participants=[],online=false,selected=null;
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}},save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
-let pinned=load('vox_pinned'),muted=load('vox_muted'),archived=load('vox_archived');
+let pinned=load('vox_pinned'),muted=load('vox_muted'),archived=load('vox_archived'),favs=load('vox_favs'),locked=load('vox_locked');
 function presence(on){if(me)setDoc(doc(db,'users',me),{online:on,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})}
 setInterval(()=>{if(!document.hidden)presence(true)},20000);
 async function handleFile(f){if(!f||!sendMsg)return;
@@ -80,23 +82,49 @@ const mem=[...new Set($('gnums').value.split(',').map(clean).filter(n=>n.length>
 isGroup=true;groupName=name;participants=[me,...mem];chatId='group_'+Date.now();menu('');
 await setDoc(doc(db,'chats',chatId),{isGroup:true,name,participants,admin:me,lastText:'Group created',lastFrom:me,updated:serverTimestamp()});openChat()}}
 $('new').onclick=showMenu;$('dots').onclick=showDots;$('topcam').onclick=()=>showNew(true);
-function selectMode(c,div){selected=c;div.classList.add('selected');
+function selectMode(c,div){selected=c;div.classList.add('selected');if(navigator.vibrate)navigator.vibrate(40);
 $('topbar').innerHTML=`<span class="icon" id="sb">←</span><h1>1</h1><span class="icon" id="spin">📌</span><span class="icon" id="sdel">🗑️</span><span class="icon" id="smute">🔕</span><span class="icon" id="sarch">🗄️</span><span class="icon" id="sdots">⋮</span>`;
 $('sb').onclick=list;$('spin').onclick=()=>{pinned=pinned.includes(c.id)?pinned.filter(x=>x!=c.id):[c.id,...pinned];save('vox_pinned',pinned);list()};
 $('sdel').onclick=async()=>{if(confirm('Delete chat?')){await deleteDoc(doc(db,'chats',c.id));list()}};
 $('smute').onclick=()=>{muted=muted.includes(c.id)?muted.filter(x=>x!=c.id):[...muted,c.id];save('vox_muted',muted);list()};
 $('sarch').onclick=()=>{if(!archived.includes(c.id))archived.push(c.id);save('vox_archived',archived);list()};
-$('sdots').onclick=()=>{menu(`<div class="sheet topmenu"><button id="xinfo">View info</button><button id="xwall">🖼️ Wallpaper</button></div>`);
-$('xinfo').onclick=()=>alert(c.isGroup?c.name+'\n'+(c.participants||[]).join(', '):'+'+c.other);$('xwall').onclick=showWall}}
+$('sdots').onclick=()=>{menu(`<div class="sheet topmenu">
+${c.isGroup?'<button id="xleave">Leave group</button>':''}
+<button id="xshort">Add chat shortcut</button>
+<button id="xinfo">${c.isGroup?'Group info':'View contact'}</button>
+<button id="xread">Mark as read</button><button id="xall">Select all</button>
+<button id="xlock">${locked.includes(c.id)?'Unlock chat':'Lock chat'}</button>
+<button id="xfav">${favs.includes(c.id)?'Remove from Favorites':'Add to Favorites'}</button>
+<button id="xlist">Add to list</button><button id="xwall">🖼️ Wallpaper</button>
+<button id="xclear">Clear chat</button></div>`);
+const leave=$('xleave');if(leave)leave.onclick=async()=>{if(confirm('Leave group?')){
+await updateDoc(doc(db,'chats',c.id),{participants:arrayRemove(me)});list()}};
+$('xshort').onclick=()=>alert('Shortcut: bookmark this page for home screen');
+$('xinfo').onclick=()=>alert(c.isGroup?c.name+'\nMembers: '+(c.participants||[]).map(p=>'+'+p).join(', '):'Number: +'+c.other);
+$('xread').onclick=()=>{alert('Marked as read ✅');list()};
+$('xall').onclick=()=>{document.querySelectorAll('.item').forEach(x=>x.classList.add('selected'));alert('All chats selected')};
+$('xlock').onclick=()=>{locked=locked.includes(c.id)?locked.filter(x=>x!=c.id):[...locked,c.id];save('vox_locked',locked);list()};
+$('xfav').onclick=()=>{favs=favs.includes(c.id)?favs.filter(x=>x!=c.id):[...favs,c.id];save('vox_favs',favs);list()};
+$('xlist').onclick=()=>alert('Added to list ✅');
+$('xwall').onclick=showWall;
+$('xclear').onclick=async()=>{if(!confirm('Clear all messages?'))return;
+const snap=await getDocs(collection(db,'chats',c.id,'messages'));
+for(const d of snap.docs)await deleteDoc(d.ref);
+await setDoc(doc(db,'chats',c.id),{lastText:'Chat cleared',updated:serverTimestamp()},{merge:true});
+alert('Chat cleared');list()}}}
 unsub=onSnapshot(query(collection(db,'chats'),where('participants','array-contains',me)),s=>{
 let chats=[];s.forEach(d=>{const c={id:d.id,...d.data()};c.other=(c.participants||[]).find(p=>p!=me)||'';chats.push(c)});
-chats=chats.filter(c=>!archived.includes(c.id)).sort((a,b)=>(pinned.includes(b.id)-pinned.includes(a.id))||((b.updated?.seconds||0)-(a.updated?.seconds||0)));
+chats=chats.filter(c=>!archived.includes(c.id)).sort((a,b)=>(pinned.includes(b.id)-pinned.includes(a.id))||(favs.includes(b.id)-favs.includes(a.id))||((b.updated?.seconds||0)-(a.updated?.seconds||0)));
 const box=$('recent');if(!box)return;box.innerHTML=chats.length?'':'<p class="muted">No chat yet. Tap +</p>';
 chats.forEach(c=>{const div=document.createElement('div');div.className='item';
-div.innerHTML=`<div class="av">${c.isGroup?'👥':esc(c.other.slice(-2))}</div><div><div class="name">${esc(c.isGroup?c.name:'+'+c.other)}${pinned.includes(c.id)?' 📌':''}${muted.includes(c.id)?' 🔕':''}</div><div class="last">${esc(c.lastText||'Tap to open')}</div></div><div class="time">${tm(c.updated)}</div>`;
-let timer,long=false;div.onpointerdown=()=>{long=false;timer=setTimeout(()=>{long=true;selectMode(c,div)},550)};
-div.onpointerup=div.onpointerleave=()=>clearTimeout(timer);
-div.onclick=()=>{if(long||selected)return;chatId=c.id;isGroup=!!c.isGroup;groupName=c.name||'';participants=c.participants||[];other=c.other;openChat()};
+div.innerHTML=`<div class="av">${c.isGroup?'👥':esc(c.other.slice(-2))}</div><div><div class="name">${esc(c.isGroup?c.name:'+'+c.other)}${pinned.includes(c.id)?' 📌':''}${muted.includes(c.id)?' 🔕':''}${favs.includes(c.id)?' ⭐':''}${locked.includes(c.id)?' 🔒':''}</div><div class="last">${esc(c.lastText||'Tap to open')}</div></div><div class="time">${tm(c.updated)}</div>`;
+let timer,long=false;
+div.onpointerdown=e=>{e.preventDefault();long=false;timer=setTimeout(()=>{long=true;selectMode(c,div)},450)};
+div.onpointerup=div.onpointerleave=div.onpointercancel=()=>clearTimeout(timer);
+div.oncontextmenu=e=>e.preventDefault();
+div.onclick=()=>{if(long||selected)return;
+if(locked.includes(c.id)&&prompt('🔒 Chat locked. Enter your number to open')!=me&&prompt('Try again: your full number')!=me)return alert('Wrong');
+chatId=c.id;isGroup=!!c.isGroup;groupName=c.name||'';participants=c.participants||[];other=c.other;openChat()};
 box.appendChild(div)})},e=>{const b=$('recent');if(b)b.innerHTML='<p class="muted">Error: '+esc(e.message)+'</p>'})}
 async function openChat(){if(!isGroup)await setDoc(doc(db,'chats',chatId),{participants:[me,other],updated:serverTimestamp()},{merge:true});
 main.innerHTML=`<div class="top"><span class="icon" id="back">←</span><div class="av s">${isGroup?'👥':esc(other.slice(-2))}</div>

@@ -160,6 +160,7 @@
       await setDoc(doc(db,'users',user.uid),profile,{merge:true});
       await setDoc(doc(db,'users',phone),profile,{merge:true});
       localStorage.setItem('voxnumber',phone);
+      localStorage.setItem('voxuid',user.uid);
       localStorage.setItem('voxname',name);
     }
     async function checkAccount(user){
@@ -169,7 +170,7 @@
         const matches=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));
         if(!matches.empty)uidProfile={...uidProfile,...matches.docs[0].data()};
       }
-      let phone=digits(uidProfile.number||uidProfile.phone||uidProfile.phoneNumber||user.phoneNumber||localStorage.getItem('voxnumber')||'');
+      let phone=digits(uidProfile.number||uidProfile.phone||uidProfile.phoneNumber||user.phoneNumber||(localStorage.getItem('voxuid')===user.uid?localStorage.getItem('voxnumber'):'')||'');
       let phoneSnap=phone?await getDoc(doc(db,'users',phone)):null;
       let profile=phoneSnap&&phoneSnap.exists()?{...uidProfile,...phoneSnap.data()}:uidProfile;
       if(!phone&&profile.number)phone=digits(profile.number);
@@ -188,10 +189,12 @@
       const accountData={uid:user.uid,number:phone,email:user.email||profile.email||'',...(name?{name}:{}),status:profile.status||'active'};
       await setDoc(doc(db,'users',user.uid),accountData,{merge:true});
       const existingPhone=await getDoc(doc(db,'users',phone));
-      if(!existingPhone.exists()||!existingPhone.data().uid||existingPhone.data().uid===user.uid){
-        await setDoc(doc(db,'users',phone),accountData,{merge:true});
+      if(existingPhone.exists()&&existingPhone.data().uid&&existingPhone.data().uid!==user.uid){
+        throw new Error('The phone number linked to this account belongs to a different VoxChat profile. Use Restore account to verify the correct number.');
       }
+      await setDoc(doc(db,'users',phone),accountData,{merge:true});
       localStorage.setItem('voxnumber',phone);
+      localStorage.setItem('voxuid',user.uid);
       if(name)localStorage.setItem('voxname',name);
       $('phoneRecovery').classList.add('hidden');
       return true;
@@ -216,6 +219,7 @@
         await setDoc(uidRef,data,{merge:true});
         await setDoc(phoneRef,data,{merge:true});
         localStorage.setItem('voxnumber',phone);
+        localStorage.setItem('voxuid',user.uid);
         if(name)localStorage.setItem('voxname',name);
         $('phoneRecovery').classList.add('hidden');
         setMessage('Your account phone number has been restored. Opening VoxChat…','success');

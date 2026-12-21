@@ -1,0 +1,56 @@
+// VoxChat TURN credential broker for Cloudflare Calls.
+// Deploy as a Cloudflare Worker. Store CF_TURN_API_TOKEN and CF_TURN_KEY_ID
+// as Worker secrets/vars; never put either value in this repository.
+const ALLOWED_ORIGIN = "https://eshiogiamhedaniel-gif.github.io";
+
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get("Origin") || "";
+    if (origin !== ALLOWED_ORIGIN) {
+      return new Response("Forbidden", { status: 403 });
+    }
+    const headers = {
+      "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+      "Access-Control-Allow-Methods": "GET, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Vary": "Origin"
+    };
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers });
+    }
+    if (request.method !== "GET") {
+      return new Response("Method not allowed", { status: 405, headers });
+    }
+    if (!env.CF_TURN_API_TOKEN || !env.CF_TURN_KEY_ID) {
+      return Response.json({ error: "TURN service is not configured" }, { status: 503, headers });
+    }
+    try {
+      const upstream = await fetch(
+        `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.CF_TURN_KEY_ID)}/credentials/generate-ice-servers`,
+        {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${env.CF_TURN_API_TOKEN}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ ttl: 86400 })
+        }
+      );
+      const body = await upstream.text();
+      if (!upstream.ok) {
+        return new Response(JSON.stringify({ error: "TURN provider rejected the request" }), {
+          status: 502, headers: { ...headers, "Content-Type": "application/json", "Cache-Control": "no-store" }
+        });
+      }
+      const data = JSON.parse(body);
+      if (!Array.isArray(data.iceServers) || !data.iceServers.length) {
+        return Response.json({ error: "TURN provider returned no ICE servers" }, { status: 502, headers });
+      }
+      return Response.json({ iceServers: data.iceServers }, {
+        headers: { ...headers, "Cache-Control": "no-store" }
+      });
+    } catch (error) {
+      return Response.json({ error: "Unable to obtain TURN credentials" }, { status: 502, headers });
+    }
+  }
+};

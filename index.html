@@ -1,132 +1,63 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#11143b"><title>VoxChat</title>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VoxChat</title>
 <style>
-:root{--bg:#0d102d;--panel:#171b42;--purple:#7047ff;--text:#f7f7ff;--muted:#aeb4d7;--line:#30365f}*{box-sizing:border-box}body{margin:0;background:#090c23;color:var(--text);font:15px Arial,sans-serif}.app{max-width:600px;min-height:100dvh;margin:auto;background:var(--bg);display:flex;flex-direction:column}header{padding:20px 18px 14px;background:linear-gradient(135deg,#17134c,#111a43)}.brand{display:flex;align-items:center;gap:12px}.logo{width:48px;height:48px;border-radius:16px;background:linear-gradient(135deg,#9a42ff,#00bfff);display:grid;place-items:center;font-size:25px}h1{font-size:25px;margin:0}.tag{font-size:12px;color:#c7c9ed;margin-top:4px}.search,input{border:1px solid #414875;border-radius:13px;background:#0d1231;color:white;padding:13px;font:inherit;width:100%;outline:none}.search{margin-top:17px;border-radius:24px;background:#252a56}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;padding:10px;background:#11143b}nav button{border:0;border-radius:13px;background:transparent;color:#c9cbea;padding:10px 2px;font-size:12px}nav button.active{background:var(--purple);color:white}nav span{display:block;font-size:20px;margin-bottom:4px}main{padding:16px;flex:1}.heading{font-weight:700;font-size:18px;margin:4px 0 14px}.chat{display:flex;align-items:center;gap:12px;padding:13px 2px;border-bottom:1px solid #292e55;cursor:pointer}.avatar{width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#744bff,#12bfff);font-weight:bold}.chatinfo{flex:1;min-width:0}.chatname{font-weight:700;margin-bottom:5px}.preview{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}.btn{border:0;border-radius:13px;padding:12px 15px;background:var(--purple);color:white;font-weight:700;font-size:14px;cursor:pointer}.btn.secondary{background:#292f5d}.btn.danger{background:#a52b48}.muted{color:var(--muted);font-size:13px;line-height:1.5}.message-list{background:#0e1230;border-radius:13px;padding:12px;margin:14px 0;min-height:180px;max-height:55vh;overflow:auto}.bubble{max-width:85%;padding:10px 12px;border-radius:14px;background:#262c58;margin:9px 0;overflow-wrap:anywhere}.bubble.mine{background:#5535bd;margin-left:auto}.bubble small{display:block;color:#c6c9e6;font-size:10px;margin-top:5px}.message-row{display:flex;gap:8px;margin-top:10px}.message-row input{flex:1;min-width:0}.hidden{display:none!important}.center{text-align:center}.foot{padding:12px;text-align:center;color:#8990bb;font-size:11px;background:#11143b}.notice{padding:12px;border-radius:12px;background:#27264e;color:#d7d9f5;font-size:13px;line-height:1.5;margin:12px 0}label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}a{color:#79cfff}
-#transcript{position:sticky;top:8px;z-index:5;background:#000;border:3px solid #7047ff;border-radius:16px;padding:16px;margin-bottom:12px;min-height:190px;max-height:320px;overflow-y:auto;text-align:left;font-size:24px;line-height:1.5}
-#transcript b{color:#b79cff;font-size:13px;display:block;margin-bottom:8px}
-#words div{margin-bottom:10px}
+body{margin:0;background:#0d102d;color:#fff;font:15px Arial}
+.app{max-width:600px;margin:auto;min-height:100dvh;display:flex;flex-direction:column}
+header{padding:18px;background:#17134c}h1{margin:0}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;padding:10px;background:#11143b}
+nav button{border:0;border-radius:12px;background:transparent;color:#c9cbea;padding:10px 2px}
+nav button.on{background:#7047ff;color:#fff}main{padding:16px;flex:1}
+.card{background:#171b42;border:1px solid #30365f;border-radius:16px;padding:16px;margin:12px 0}
+input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
+.btn{border:0;border-radius:12px;padding:12px 15px;background:#7047ff;color:#fff;font-weight:700}
+.red{background:#a52b48}.grey{background:#292f5d}.muted{color:#aeb4d7;font-size:13px}
+.hidden{display:none}.foot{text-align:center;padding:12px;color:#8990bb;font-size:11px}
+.chat{padding:13px 2px;border-bottom:1px solid #292e55;cursor:pointer}
+.bubble{background:#262c58;border-radius:14px;padding:10px;margin:8px 0;max-width:85%}
+.mine{background:#5535bd;margin-left:auto}
+#transcript{background:#000;border:3px solid #7047ff;border-radius:16px;padding:16px;min-height:190px;max-height:320px;overflow:auto;font-size:24px;line-height:1.5;text-align:left}
+#transcript b{color:#b79cff;font-size:13px;display:block}
 #liveWords{color:#ffe66d;font-style:italic}
-</style></head><body><div class="app"><header><div class="brand"><div class="logo">〽</div><div><h1>VoxChat</h1><div class="tag">Your Voice, Your Words, Your Connection.</div></div></div><input id="search" class="search hidden" placeholder="Search conversations..." oninput="renderChats()"></header><nav id="nav" class="hidden"><button class="active" data-tab="Chats" onclick="showTab('Chats')"><span>●</span>Chats</button><button data-tab="Calls" onclick="showTab('Calls')"><span>☎</span>Calls</button><button data-tab="Contacts" onclick="showTab('Contacts')"><span>♟</span>Contacts</button><button data-tab="Settings" onclick="showTab('Settings')"><span>⚙</span>Settings</button></nav><main id="main"><div class="notice">Loading VoxChat... If this message stay long, network slow or code error. Refresh once.</div></main><footer class="foot">VOXCHAT • Live call build 0.8</footer></div>
-<script>
-window.addEventListener('error',function(e){var m=document.getElementById('main');if(m)m.innerHTML='<div class="notice">Code error: '+(e.message||'unknown')+'</div>'});
-</script>
+video{width:100%;border-radius:14px;background:#000}
+</style></head><body><div class="app">
+<header><h1>〽 VoxChat</h1><div class="muted">Your Voice, Your Words, Your Connection.</div></header>
+<nav id="nav" class="hidden">
+<button data-t="Chats" class="on" onclick="showTab('Chats')">Chats</button>
+<button data-t="Calls" onclick="showTab('Calls')">Calls</button>
+<button data-t="Contacts" onclick="showTab('Contacts')">Contacts</button>
+<button data-t="Settings" onclick="showTab('Settings')">Settings</button></nav>
+<main id="main">Loading VoxChat...</main>
+<div class="foot">VOXCHAT build 0.9</div></div>
 <script type="module">
-import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,updateProfile} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import {getFirestore,doc,setDoc,getDoc,getDocs,collection,addDoc,query,where,orderBy,onSnapshot,serverTimestamp,updateDoc} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-const firebaseConfig={apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',storageBucket:'voxchat-813d2.firebasestorage.app',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6',measurementId:'G-GF3CTQNH3L'};
-let auth,db,user=null,myUsername='',myPhone='',tab='Chats',activeChat=null,chatsUnsub=null,messagesUnsub=null,chats=[];
-const $=id=>document.getElementById(id);const main=$('main');
-const makeUsername=n=>(n.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,14)||'user')+Math.floor(100+Math.random()*900);
-function cleanPhone(p){let d=p.replace(/\D/g,'');if(d.startsWith('0'))d='234'+d.slice(1);return d}
-function phoneToEmail(p){return cleanPhone(p)+'@voxchat.app'}
-function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function stopMessages(){if(messagesUnsub){messagesUnsub();messagesUnsub=null}}
-function stopAll(){stopMessages();if(chatsUnsub){chatsUnsub();chatsUnsub=null}}
+import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import{getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,updateProfile}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getFirestore,doc,setDoc,getDoc,getDocs,collection,addDoc,query,where,orderBy,onSnapshot,serverTimestamp,updateDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',storageBucket:'voxchat-813d2.firebasestorage.app',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
+const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
+let user,tab='Chats',chats=[],active=null,msgUnsub,chatUnsub;
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clean=p=>{let d=p.replace(/\D/g,'');return d.startsWith('0')?'234'+d.slice(1):d};
 function authScreen(){
- $('nav').classList.add('hidden');$('search').classList.add('hidden');
- main.innerHTML=`<div class="heading">Welcome to VoxChat</div><div class="notice">Use your phone number and password. No SMS code for now.</div><div class="card"><div id="authTitle"><b>Sign in</b></div><div id="nameWrap" class="hidden"><label>Your name</label><input id="displayName" placeholder="Your name"></div><label>Phone number</label><input id="phone" type="tel" inputmode="tel" placeholder="0803 123 4567"><label>Password</label><input id="password" type="password" placeholder="At least 6 characters"><p id="authError" class="muted"></p><button class="btn" style="width:100%" id="authSubmit">Sign in</button><p class="muted center"><a href="#" id="toggleAuth">Create a new account</a></p></div>`;
- let mode='login';
- $('toggleAuth').onclick=e=>{e.preventDefault();mode=mode==='login'?'signup':'login';$('authTitle').innerHTML=mode==='login'?'<b>Sign in</b>':'<b>Create account</b>';$('authSubmit').textContent=mode==='login'?'Sign in':'Create account';$('toggleAuth').textContent=mode==='login'?'Create a new account':'I already have an account';$('nameWrap').classList.toggle('hidden',mode==='login')};
- $('authSubmit').onclick=async()=>{
-  const phone=cleanPhone($('phone').value),pass=$('password').value;
-  try{
-   $('authError').textContent='Please wait...';
-   if(phone.length<10)throw Error('Enter correct phone number.');
-   if(pass.length<6)throw Error('Password must be at least 6 characters.');
-   const email=phoneToEmail(phone);
-   if(mode==='signup'){
-    const name=$('displayName').value.trim();if(!name)throw Error('Enter your name.');
-    const cred=await createUserWithEmailAndPassword(auth,email,pass);
-    await updateProfile(cred.user,{displayName:name});
-    await setDoc(doc(db,'users',cred.user.uid),{uid:cred.user.uid,displayName:name,phone:phone,username:makeUsername(name),createdAt:serverTimestamp()});
-   }else{
-    try{await signInWithEmailAndPassword(auth,email,pass)}
-    catch(e){throw Error('Phone number or password no correct. If na first time, tap Create a new account.')}
-   }
-  }catch(e){$('authError').textContent=e.message}
- };
+ $('nav').classList.add('hidden');let mode='login';
+ main.innerHTML=`<h3>Welcome to VoxChat</h3><div class="card">
+ <div id="nameBox" class="hidden"><input id="name" placeholder="Your name"></div>
+ <input id="phone" type="tel" placeholder="Phone number">
+ <input id="pass" type="password" placeholder="Password">
+ <p id="err" class="muted"></p>
+ <button class="btn" style="width:100%" id="go">Sign in</button>
+ <p class="muted"><a href="#" id="tog" style="color:#79cfff">Create a new account</a></p></div>`;
+ $('tog').onclick=e=>{e.preventDefault();mode=mode=='login'?'signup':'login';
+  $('nameBox').classList.toggle('hidden',mode=='login');
+  $('go').textContent=mode=='login'?'Sign in':'Create account'};
+ $('go').onclick=async()=>{try{
+  const phone=clean($('phone').value),pass=$('pass').value,email=phone+'@voxchat.app';
+  if(phone.length<10||pass.length<6)throw Error('Check phone and password, at least 6 characters.');
+  if(mode=='signup'){const name=$('name').value.trim();if(!name)throw Error('Enter your name.');
+   const c=await createUserWithEmailAndPassword(auth,email,pass);
+   await updateProfile(c.user,{displayName:name});
+   const uname=name.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,14)+Math.floor(100+Math.random()*900);
+   await setDoc(doc(db,'users',c.user.uid),{uid:c.user.uid,displayName:name,phone,username:uname});
+  }else await signInWithEmailAndPassword(auth,email,pass);
+ }catch(e){$('err').textContent=e.message}};
 }
-function showTab(t){tab=t;activeChat=null;stopMessages();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));render()}
-function render(){if(tab==='Chats')renderChats();else if(tab==='Calls')renderCalls();else if(tab==='Contacts')renderContacts();else renderSettings()}
-function renderChats(){
- if(activeChat)return;$('search').classList.remove('hidden');
- const q=($('search').value||'').toLowerCase();
- main.innerHTML='<div class="heading">Recent conversations</div><div id="chatRows"></div><button class="btn" style="width:100%;margin-top:16px" onclick="newChat()">＋ Start a new chat</button>';
- const rows=$('chatRows'),filtered=chats.filter(c=>(c.otherName||'').toLowerCase().includes(q)||(c.lastText||'').toLowerCase().includes(q));
- if(!filtered.length)rows.innerHTML='<div class="muted">No conversations yet. Start a chat with a VoxChat username.</div>';
- filtered.forEach(c=>{const el=document.createElement('div');el.className='chat';el.innerHTML=`<div class="avatar">${esc((c.otherName||'?')[0].toUpperCase())}</div><div class="chatinfo"><div class="chatname">${esc(c.otherName||'VoxChat user')}</div><div class="preview">${esc(c.lastText||'Start a conversation')}</div></div>`;el.onclick=()=>{activeChat=c;openConversation(c)};rows.appendChild(el)});
-}
-async function newChat(){
- const name=prompt('Enter exact VoxChat username:');if(!name)return;
- try{
-  const snap=await getDocs(query(collection(db,'users'),where('username','==',name.trim().toLowerCase())));
-  let found=null;snap.forEach(d=>{if(d.id!==user.uid)found={uid:d.id,...d.data()}});
-  if(!found){alert('No user found with that username.');return}
-  const ids=[user.uid,found.uid].sort(),cid=ids.join('_'),ref=doc(db,'chats',cid),ex=await getDoc(ref);
-  if(!ex.exists())await setDoc(ref,{members:ids,memberNames:{[user.uid]:user.displayName||'You',[found.uid]:found.displayName},createdAt:serverTimestamp(),lastText:'',updatedAt:serverTimestamp()});
-  activeChat={id:cid,otherUid:found.uid,otherName:found.displayName};openConversation(activeChat);
- }catch(e){alert(e.message)}
-}
-function watchChats(){
- if(chatsUnsub)chatsUnsub();
- chatsUnsub=onSnapshot(query(collection(db,'chats'),where('members','array-contains',user.uid),orderBy('updatedAt','desc')),snap=>{
-  chats=[];snap.forEach(d=>{const x=d.data(),o=(x.members||[]).find(id=>id!==user.uid);chats.push({id:d.id,...x,otherUid:o,otherName:x.memberNames?.[o]||'VoxChat user'})});
-  if(tab==='Chats'&&!activeChat)renderChats();
- },e=>{if(tab==='Chats'&&!activeChat)main.innerHTML='<div class="notice">'+esc(e.message)+'</div>'});
-}
-function openConversation(c){
- stopMessages();$('search').classList.add('hidden');
- main.innerHTML=`<button class="btn secondary" onclick="backToChats()">← Back</button><div class="heading" style="margin-top:16px">${esc(c.otherName)}</div><div id="messages" class="message-list">Loading...</div><div class="message-row"><input id="msg" placeholder="Write a message..."><button class="btn" id="send">Send</button></div>`;
- messagesUnsub=onSnapshot(query(collection(db,'chats',c.id,'messages'),orderBy('createdAt','asc')),snap=>{
-  const box=$('messages');if(!box)return;box.innerHTML=snap.empty?'<div class="muted">No messages yet. Say hello!</div>':'';
-  snap.forEach(d=>{const m=d.data(),mine=m.senderId===user.uid,b=document.createElement('div');b.className='bubble'+(mine?' mine':'');b.innerHTML=`${esc(m.text)}<small>${mine?'You':esc(m.senderName||c.otherName)}</small>`;box.appendChild(b)});
-  box.scrollTop=box.scrollHeight;
- });
- const send=async()=>{const i=$('msg'),t=i.value.trim();if(!t)return;i.value='';try{await addDoc(collection(db,'chats',c.id,'messages'),{text:t,senderId:user.uid,senderName:user.displayName||'VoxChat user',createdAt:serverTimestamp()});await updateDoc(doc(db,'chats',c.id),{lastText:t,updatedAt:serverTimestamp()})}catch(e){alert(e.message)}};
- $('send').onclick=send;$('msg').onkeydown=e=>{if(e.key==='Enter')send()};
-}
-function backToChats(){activeChat=null;stopMessages();renderChats()}
-function renderContacts(){$('search').classList.add('hidden');main.innerHTML=`<div class="heading">Contacts</div><div class="card"><b>Find someone</b><p class="muted">Ask for their VoxChat username from Settings.</p><button class="btn" onclick="newChat()">Find by username</button></div>`}
-let pc=null,localStream=null,remoteStream=null,currentCallId=null,callRole=null,callBusy=false,incomingUnsub=null,callUnsub=null,candUnsub=null,recognition=null,transcriptUnsub=null;
-function renderCalls(){$('search').classList.add('hidden');main.innerHTML=`<div class="heading">Calls</div><div class="card"><p class="muted">Enter username of person wey you wan call.</p><input id="callUsername" placeholder="Username"><div style="display:flex;gap:9px;margin-top:12px"><button class="btn" style="flex:1" onclick="startCall('audio')">☎ Voice call</button><button class="btn" style="flex:1" onclick="startCall('video')">▣ Video call</button></div></div><div id="callArea"></div>`;watchIncoming()}
-function watchIncoming(){if(incomingUnsub)incomingUnsub();incomingUnsub=onSnapshot(query(collection(db,'calls'),where('calleeId','==',user.uid),where('status','==','ringing')),s=>{if(s.empty||callBusy)return;const d=s.docs[0],c=d.data();if(tab!=='Calls'){showTab('Calls');return}const a=$('callArea');if(!a)return;a.innerHTML=`<div class="card center"><b>Incoming ${c.type} call</b><p>${esc(c.callerName)} dey call you</p><button class="btn" id="acc">Accept</button> <button class="btn danger" id="rej">Reject</button></div>`;$('acc').onclick=()=>acceptCall(d.id,c);$('rej').onclick=()=>updateDoc(doc(db,'calls',d.id),{status:'rejected'})})}
-async function prepareMedia(type){
- pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
- localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:type==='video'?{width:{ideal:640},height:{ideal:480},facingMode:'user'}:false});
- remoteStream=new MediaStream();
- localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
- pc.ontrack=e=>{e.streams[0].getTracks().forEach(t=>remoteStream.addTrack(t));const v=$('remoteVideo');if(v)v.srcObject=remoteStream};
- pc.onicecandidate=e=>{if(e.candidate&&currentCallId)addDoc(collection(db,'calls',currentCallId,callRole==='caller'?'callerCandidates':'calleeCandidates'),e.candidate.toJSON())};
-}
-async function startCall(type){const name=$('callUsername').value.trim().toLowerCase();if(!name)return alert('Enter username');if(callBusy)return;try{const s=await getDocs(query(collection(db,'users'),where('username','==',name)));let target=null;s.forEach(d=>{if(d.id!==user.uid)target={uid:d.id,...d.data()}});if(!target)return alert('User not found');callRole='caller';callBusy=true;currentCallId=doc(collection(db,'calls')).id;await prepareMedia(type);const offer=await pc.createOffer();await pc.setLocalDescription(offer);await setDoc(doc(db,'calls',currentCallId),{callerId:user.uid,callerName:user.displayName||'User',calleeId:target.uid,type,status:'ringing',offer:{type:offer.type,sdp:offer.sdp},createdAt:serverTimestamp()});showCall(type,target.displayName);listenCandidates('calleeCandidates');callUnsub=onSnapshot(doc(db,'calls',currentCallId),x=>{const d=x.data();if(d?.answer&&pc&&!pc.currentRemoteDescription)pc.setRemoteDescription(d.answer);if(['ended','rejected'].includes(d?.status))cleanupCall()})}catch(e){alert('Call no start: '+e.message);cleanupCall()}}
-async function acceptCall(id,c){try{currentCallId=id;callRole='callee';callBusy=true;await prepareMedia(c.type);await pc.setRemoteDescription(c.offer);const ans=await pc.createAnswer();await pc.setLocalDescription(ans);await updateDoc(doc(db,'calls',id),{answer:{type:ans.type,sdp:ans.sdp},status:'active'});showCall(c.type,c.callerName);listenCandidates('callerCandidates');callUnsub=onSnapshot(doc(db,'calls',id),x=>{if(x.data()?.status==='ended')cleanupCall()})}catch(e){alert('No fit accept: '+e.message);cleanupCall()}}
-function listenCandidates(side){if(candUnsub)candUnsub();candUnsub=onSnapshot(collection(db,'calls',currentCallId,side),s=>s.docChanges().forEach(ch=>{if(ch.type==='added'&&pc)pc.addIceCandidate(ch.doc.data()).catch(()=>{})}))}
-function addWords(name,text){const w=$('words');if(!w)return;const d=document.createElement('div');d.textContent=name+': '+text;w.appendChild(d);const box=$('transcript');if(box)box.scrollTop=box.scrollHeight}
-function setLive(text){const w=$('liveWords');if(w)w.textContent=text}
-function startTranscription(){
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){setLive('Transcription no support. Use Chrome browser.');return}
- recognition=new SR();recognition.lang='en-US';recognition.continuous=true;recognition.interimResults=true;
- recognition.onstart=()=>setLive('Listening... Talk now.');
- recognition.onresult=e=>{
-  let live='',final='';
-  for(let i=e.resultIndex;i<e.results.length;i++){live+=e.results[i][0].transcript;if(e.results[i].isFinal)final+=e.results[i][0].transcript}
-  if(live.trim())setLive((user.displayName||'You')+': '+live);
-  if(final.trim()){addWords(user.displayName||'You',final.trim());setLive('Listening... Talk now.');
-   if(currentCallId)addDoc(collection(db,'calls',currentCallId,'transcripts'),{text:final.trim(),senderId:user.uid,senderName:user.displayName||'User',createdAt:serverTimestamp()}).catch(()=>{});}
- };
- recognition.onend=()=>{if(callBusy)setTimeout(()=>{try{recognition.start()}catch(e){}},500)};
- recognition.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted')setLive('Transcription error: '+e.error)};
- try{recognition.start()}catch(e){setLive('Transcription error: '+e.message)}
- if(transcriptUnsub)transcriptUnsub();
- transcriptUnsub=onSnapshot(query(collection(db,'calls',currentCallId,'transcripts'),orderBy('createdAt','asc')),s=>{
-  s.docChanges().forEach(ch=>{if(ch.type==='added'){const d=ch.doc.data();if(d.senderId!==user.uid)addWords(d.senderName,d.text)}});
- });
-}
-function showCall(type,name){$('callArea').innerHTML=`<div class="card center"><div id="transcript"><b>LIVE TRANSCRIPTION</b><div id="words"></div><div id="liveWords">Starting transcription...</div></div><b>${esc(name||'User')}</b><p class="muted">${type} call...</p><video id="remoteVideo" autoplay playsinline style="width:100%;border-radius:14px;background:#000"></video><video id="localVideo" autoplay muted playsinline style="width:40%;border-radius:12px;margin-top:8px"></video><div style="margin-top:12px"><button class="btn secondary" id="muteBtn">Mute</button> <button class="btn danger" id="endBtn">End call</button></div></div>`;$('remoteVideo').srcObject=remoteStream;if(localStream.getVideoTracks().length)$('localVideo').srcObject=localStream;$('muteBtn').onclick=()=>{const t=localStream.getAudioTracks()[0];t.enabled=!t.enabled;$('muteBtn').textContent=t.enabled?'Mute':'Unmute'};$('endBtn').onclick=async()=>{await updateDoc(doc(db,'calls',currentCallId),{status:'ended'}).catch(()=>{});cleanupCall()};startTranscription()}
-function cleanupCall(){if(recognition){try{recognition.stop()}catch(e){}recognition=null}if(transcriptUnsub)transcriptUnsub();transcriptUnsub=null;if(callUnsub)callUnsub();if(candUnsub)candUnsub();callUnsub=candUnsub=null;if(pc)pc.close();pc=null;if(localStream)localStream.getTracks().forEach(t=>t.stop());localStream=remoteStream=null;currentCallId=null;callRole=null;callBusy=false;if(tab==='Calls')renderCalls()}
-window.startCall=startCall;
-async function renderSettings(){
- $('search').classList.add('hidden');
- main.innerHTML=`<div class="heading">Settings</div><div class="card"><b>Account</b><p class="muted" id="phoneText">${esc(myPhone)}</p><label>Your username</label><input id="uname
+window.showTab=t=>{tab=t;active=null;if(msgUn

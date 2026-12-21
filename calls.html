@@ -54,12 +54,13 @@ function startRing(){
  stopRing();unlockAudio();
  try{
   osc=audioCtx.createOscillator();gain=audioCtx.createGain();
-  osc.frequency.value=880;gain.gain.value=0;
+  osc.type='sine';osc.frequency.value=587.33;gain.gain.value=0;
   osc.connect(gain).connect(audioCtx.destination);osc.start();
-  let on=false;
-  const beep=()=>{on=!on;osc.frequency.value=on?880:660;
-   gain.gain.setTargetAtTime(on?.4:0,audioCtx.currentTime,.02)};
-  beep();ringTimer=setInterval(beep,700);
+  const notes=[587.33,739.99,0,0];let step=0;
+  const beep=()=>{const hz=notes[step%notes.length];step++;
+   osc.frequency.setTargetAtTime(hz||523.25,audioCtx.currentTime,.04);
+   gain.gain.setTargetAtTime(hz?.10:0,audioCtx.currentTime,.04)};
+  beep();ringTimer=setInterval(beep,420);
  }catch(e){}
  document.title='📞 Incoming call...';
 }

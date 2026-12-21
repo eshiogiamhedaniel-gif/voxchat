@@ -38,10 +38,11 @@
 <main id="main"><p>Loading...</p></main>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getAuth,setPersistence,browserLocalPersistence,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import{getFirestore,doc,getDoc,setDoc,collection,addDoc,query,getDocs,orderBy,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app);
+setPersistence(auth,browserLocalPersistence).catch(()=>{});
 let user=null,peer=null,unsub=null,rec=null,chunks=[],allUsers=[],camStream=null,vidRec=null,vidChunks=[],myProfile={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -80,18 +81,16 @@ async function home(){
   <button id="topAI" title="VoxChat AI">🤖</button>
   <button id="topAdd" title="Add contact">➕</button>
  </div>
- <div id="addPanel">
-  <h3>Add contact</h3>
+ <div id="addPanel"><h3>Add contact</h3>
   <input id="addName" placeholder="Contact name (optional)">
   <input id="addPhone" placeholder="Phone number e.g. 0916...">
   <button id="add">Add / Message</button>
  </div>
- <button id="aiBtn">🤖 <b>VoxChat AI</b><br><small>Ask me anything</small></button>
+ <button id="aiBtn">🤖 <b>VoxChat AI</b><br><small>Ask me anything, send picture/video</small></button>
  <div id="list"><p>Loading users...</p></div>
  <div class="card"><b>My VoxChat number:</b> ${esc(myNum||'No number yet')}
  <button id="shareNum">Share my number</button></div>`;
- $('topAI').onclick=openAI;
- $('aiBtn').onclick=openAI;
+ $('topAI').onclick=openAI;$('aiBtn').onclick=openAI;
  $('topAdd').onclick=()=>{
   const p=$('addPanel');
   p.style.display=p.style.display==='block'?'none':'block';
@@ -124,13 +123,16 @@ async function home(){
  };
  const wanted=new URLSearchParams(location.search).get('phone');
  if(wanted&&digits(wanted)!==digits(myNum)){
-  $('addPanel').style.display='block';
-  $('addPhone').value=wanted;
+  $('addPanel').style.display='block';$('addPhone').value=wanted;
   if(!addByPhone(wanted))alert('That number never register yet, or na wrong number.');
  }
 }
 function addBubble(text,mine){
  $('msgs').innerHTML+=`<p style="text-align:${mine?'right':'left'}"><span class="bubble ${mine?'mine':'theirs'}">${esc(text)}</span></p>`;
+ window.scrollTo(0,document.body.scrollHeight);
+}
+function addMediaBubble(html){
+ $('msgs').innerHTML+=`<p style="text-align:right"><span class="bubble mine">${html}</span></p>`;
  window.scrollTo(0,document.body.scrollHeight);
 }
 async function askAI(q){
@@ -169,21 +171,104 @@ async function askAI(q){
  }catch(e){}
  return'I no fit get answer for that one now. Try ask am another way, e.g. "What is computer?"';
 }
+function shrinkImage(dataUrl){
+ return new Promise(resolve=>{
+  const img=new Image();
+  img.onload=()=>{
+   const scale=Math.min(1,800/img.width),cv=document.createElement('canvas');
+   cv.width=img.width*scale;cv.height=img.height*scale;
+   cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+   resolve(cv.toDataURL('image/jpeg',0.75));
+  };
+  img.onerror=()=>resolve(dataUrl);
+  img.src=dataUrl;
+ });
+}
+async function askAIImage(dataUrl,question){
+ const small=await shrinkImage(dataUrl);
+ try{
+  const res=await fetch('https://text.pollinations.ai/openai',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({
+    model:'openai',
+    messages:[{role:'user',content:[
+     {type:'text',text:'You are VoxChat AI. Look at this image/video frame and answer: '+question},
+     {type:'image_url',image_url:{url:small}}
+    ]}]
+   })
+  });
+  if(res.ok){
+   const data=await res.json();
+   const t=data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content;
+   if(t)return t;
+  }
+ }catch(e){}
+ return'I don receive the picture/video, but AI vision server no answer now. Try again small time, or ask me question about am with text.';
+}
+function videoFrame(file){
+ return new Promise((resolve,reject)=>{
+  const v=document.createElement('video'),url=URL.createObjectURL(file);
+  v.muted=true;v.playsInline=true;v.src=url;
+  v.onloadedmetadata=()=>{v.currentTime=Math.min(1,(v.duration||2)/2)};
+  v.onseeked=()=>{
+   const scale=Math.min(1,800/v.videoWidth),cv=document.createElement('canvas');
+   cv.width=v.videoWidth*scale;cv.height=v.videoHeight*scale;
+   cv.getContext('2d').drawImage(v,0,0,cv.width,cv.height);
+   URL.revokeObjectURL(url);
+   resolve(cv.toDataURL('image/jpeg',0.75));
+  };
+  v.onerror=reject;
+ });
+}
 function openAI(){
  if(unsub)unsub();
  $('main').innerHTML=`
  <div class="chatHead"><button id="back">←</button><h2>🤖 VoxChat AI</h2></div>
  <div id="msgs"></div>
- <div id="bar"><div id="box"><input id="text" placeholder="Ask VoxChat AI anything"></div>
- <button id="send">➤</button></div>`;
+ <div id="bar"><div id="box">
+  <button id="aiAttach">📎</button>
+  <input id="text" placeholder="Ask, or send picture/video">
+  <button id="aiCam">📷</button>
+ </div><button id="send">➤</button></div>
+ <input id="aiFile" type="file" accept="image/*,video/*" hidden>
+ <input id="aiCamFile" type="file" accept="image/*,video/*" capture="environment" hidden>`;
  $('back').onclick=home;
- addBubble('Hello! I be VoxChat AI. Ask me anything.',false);
+ addBubble('Hello! I be VoxChat AI. Ask me anything, or send picture/video make I look am.',false);
+ const answerWith=async(promise)=>{
+  addBubble('Looking... 👀',false);
+  const typing=$('msgs').lastElementChild;
+  typing.innerHTML=`<span class="bubble theirs">${esc(await promise)}</span>`;
+  window.scrollTo(0,document.body.scrollHeight);
+ };
+ const handleFile=async file=>{
+  if(!file)return;
+  const question=$('text').value.trim()||'Describe wetin dey this picture/video, and any text wey you see.';
+  $('text').value='';
+  if(file.type.startsWith('image/')){
+   readFile(file,data=>{
+    addMediaBubble(`<img src="${data}">`);
+    if(question)addBubble(question,true);
+    answerWith(askAIImage(data,question));
+   });
+  }else if(file.type.startsWith('video/')){
+   const url=URL.createObjectURL(file);
+   addMediaBubble(`<video controls src="${url}"></video>`);
+   if(question)addBubble(question,true);
+   try{
+    const frame=await videoFrame(file);
+    answerWith(askAIImage(frame,question+' This na frame from video.'));
+   }catch(e){addBubble('I no fit open that video. Try another one.',false)}
+  }else alert('Send picture or video only for AI.');
+ };
+ $('aiAttach').onclick=()=>$('aiFile').click();
+ $('aiCam').onclick=()=>$('aiCamFile').click();
+ $('aiFile').onchange=e=>handleFile(e.target.files[0]);
+ $('aiCamFile').onchange=e=>handleFile(e.target.files[0]);
  const ask=async()=>{
   const q=$('text').value.trim();if(!q)return;
-  $('text').value='';addBubble(q,true);addBubble('Typing...',false);
-  const typing=$('msgs').lastElementChild;
-  typing.innerHTML=`<span class="bubble theirs">${esc(await askAI(q))}</span>`;
-  window.scrollTo(0,document.body.scrollHeight);
+  $('text').value='';addBubble(q,true);
+  answerWith(askAI(q));
  };
  $('send').onclick=ask;
  $('text').onkeydown=e=>{if(e.key==='Enter')ask()};
@@ -313,37 +398,3 @@ function openChat(c){
   vidRec.onstop=()=>{
    $('recBtn').textContent='⏺ Record';
    const blob=new Blob(vidChunks,{type:vidRec.mimeType});
-   closeCamera();
-   if(blob.size>650000){alert('Video too long. Record shorter one.');return}
-   readFile(blob,data=>sendMsg({video:data}));
-  };
-  vidRec.start();$('recBtn').textContent='⏹ Stop';
-  setTimeout(()=>{if(vidRec&&vidRec.state==='recording')vidRec.stop()},15000);
- };
- $('gallery').onchange=e=>sendAny(e.target.files[0]);
- $('cam').onchange=e=>sendAny(e.target.files[0]);
- $('docFile').onchange=e=>sendAny(e.target.files[0]);
- $('mic').onclick=async()=>{
-  if(rec&&rec.state==='recording'){rec.stop();return}
-  try{
-   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-   rec=new MediaRecorder(stream);chunks=[];
-   rec.ondataavailable=e=>chunks.push(e.data);
-   rec.onstop=()=>{
-    stream.getTracks().forEach(t=>t.stop());$('mic').textContent='🎤';
-    const blob=new Blob(chunks,{type:rec.mimeType});
-    if(blob.size>650000){alert('Voice note too long');return}
-    readFile(blob,data=>sendMsg({audio:data}));
-   };
-   rec.start();$('mic').textContent='⏹';
-  }catch(e){alert('Mic error: '+e.message)}
- };
-}
-onAuthStateChanged(auth,u=>{
- user=u;
- try{u?home():login()}catch(e){$('main').innerHTML='<p>'+esc(e.message)+'</p>'}
-});
-</script>
-<script src="nav.js?v=2"></script>
-</body>
-</html>

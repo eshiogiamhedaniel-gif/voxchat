@@ -2,114 +2,95 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VoxChat Call</title><style>
 body{margin:0;background:#07091f;color:#fff;font:15px Arial}
-.app{max-width:600px;margin:auto;padding:16px 16px 170px}
-video{width:100%;height:46vh;object-fit:cover;background:#000;border-radius:18px;pointer-events:none}
-#me{width:110px;height:150px;position:fixed;right:16px;top:76px;border:2px solid #7047ff;z-index:5}
-.btn{border:0;border-radius:999px;padding:14px 16px;background:#7047ff;color:#fff;font-weight:700;margin:5px}
-.red{background:#e53935}.grey{background:#292f5d}
+.app{max-width:600px;margin:auto;padding:16px 16px 120px}
+video{width:100%;height:42vh;object-fit:cover;background:#000;border-radius:18px}
+#me{width:105px;height:145px;position:fixed;right:14px;top:70px;border:2px solid #7047ff;z-index:5}
+.btn{border:0;border-radius:999px;padding:14px 15px;background:#7047ff;color:#fff;font-weight:700;margin:4px}
+.red{background:#e53935}.grey{background:#292f5d}.muted{color:#aeb4d7}
 .card{background:#171b42;border-radius:16px;padding:14px;margin:12px 0}
-input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
-.muted{color:#aeb4d7;font-size:13px}
-#transcript{max-height:180px;overflow:auto;line-height:1.5}
-#controls{position:fixed;left:0;right:0;bottom:74px;z-index:9999;text-align:center;pointer-events:auto}
-#controls button{pointer-events:auto;box-shadow:0 4px 18px #000}
+input{width:100%;box-sizing:border-box;border-radius:12px;padding:13px;margin:7px 0;background:#0d1231;color:#fff;border:1px solid #414875}
+#controls{position:fixed;left:0;right:0;bottom:18px;z-index:99999;text-align:center}
 </style></head><body><div class="app">
 <h2 id="title">📞 Call</h2>
 <video id="remote" autoplay playsinline></video>
 <video id="me" autoplay muted playsinline></video>
-<p id="status" class="muted">Loading...</p>
-<div class="card"><b>📝 Live transcription</b>
-<div id="transcript"><p class="muted">Wetin una talk go write here...</p></div></div>
+<p id="status" class="muted">Starting...</p>
+<div class="card"><b>📝 Live transcription</b><div id="transcript"></div></div>
 <main id="main"></main></div>
 <div id="controls">
-<button class="btn grey" id="mute">🎤 Mute</button>
-<button class="btn" id="switchBtn">🎥 Switch video</button>
-<button class="btn red" id="end">🔴 End call</button>
+<button class="btn grey" onclick="muteCall()">🎤 Mute</button>
+<button class="btn" id="switchBtn" onclick="switchCall()">🎥 Video</button>
+<button class="btn red" onclick="endCall()">🔴 End call</button>
 </div>
+<script>
+var q=new URLSearchParams(location.search);
+var other=q.get('to')||q.get('from')||'';
+var videoOn=(q.get('type')=='video');
+var stream=null,callRef=null,dbRef=null,updateDocFn=null,recog=null;
+document.getElementById('title').textContent=
+ (videoOn?'🎥 Video call ':'📞 Voice call ')+(other?'+'+other:'');
+function showVideo(){
+ document.getElementById('me').style.display=videoOn?'block':'none';
+ document.getElementById('remote').style.display=videoOn?'block':'none';
+ document.getElementById('switchBtn').textContent=videoOn?'📞 Voice':'🎥 Video';
+ if(stream)stream.getVideoTracks().forEach(function(t){t.enabled=videoOn});
+}
+function switchCall(){
+ videoOn=!videoOn;showVideo();
+ document.getElementById('status').textContent=
+  'You switch to '+(videoOn?'video':'voice')+' call';
+ if(callRef&&updateDocFn){
+  updateDocFn(callRef,{type:videoOn?'video':'voice',
+   switchRequest:{from:window.myPhone||'',to:videoOn?'video':'voice',done:false}})
+   .catch(function(){});
+ }
+}
+function muteCall(){
+ if(!stream)return;
+ var t=stream.getAudioTracks()[0];
+ if(t)t.enabled=!t.enabled;
+}
+function endCall(){
+ try{if(recog){recog.onend=null;recog.stop()}}catch(e){}
+ try{if(stream)stream.getTracks().forEach(function(t){t.stop()})}catch(e){}
+ if(callRef&&updateDocFn){
+  updateDocFn(callRef,{status:'ended'}).finally(function(){
+   location.href='calls.html';});
+  setTimeout(function(){location.href='calls.html'},1200);
+ }else location.href='calls.html';
+}
+showVideo();
+window.onerror=function(m){
+ document.getElementById('status').textContent='Error: '+m;};
+</script>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import{getFirestore,doc,getDoc,setDoc,updateDoc,collection,addDoc,onSnapshot,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i);
-const q=new URLSearchParams(location.search);
-let user,myPhone='',other=q.get('to')||q.get('from')||'';
-let type=q.get('type')||'voice',isCaller=!!q.get('to');
-let pc,stream,room='',callRef,videoOn=type=='video',recog=null;
+updateDocFn=updateDoc;
+let user,isCaller=!!q.get('to'),pc,room='';
 const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
-$('end').onclick=async()=>{
- try{if(callRef)await updateDoc(callRef,{status:'ended'});}catch(e){}
- try{if(recog){recog.onend=null;recog.stop();}}catch(e){}
- try{if(stream)stream.getTracks().forEach(t=>t.stop());}catch(e){}
- location.href='calls.html';};
-function login(){$('main').innerHTML=`<div class="card"><h3>Sign in</h3>
+function login(){$('status').textContent='Sign in first';
+$('main').innerHTML=`<div class="card"><h3>Sign in</h3>
 <input id="phone" type="tel" placeholder="Your phone number">
 <input id="pass" type="password" placeholder="Password">
 <button class="btn" id="go">Sign in</button><p id="err" class="muted"></p></div>`;
 $('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,clean($('phone').value)+'@voxchat.app',$('pass').value)}
 catch(e){$('err').textContent=e.message}};}
-function addTranscript(name,text){
- const box=$('transcript');
- if(box.querySelector('.muted'))box.innerHTML='';
- box.innerHTML+='<p><b>'+name+':</b> '+text+'</p>';
- box.scrollTop=box.scrollHeight;}
-function startTranscription(){
+function addT(name,text){$('transcript').innerHTML+='<p><b>'+name+':</b> '+text+'</p>';}
+function transcribe(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){addTranscript('System','Use Chrome for live transcription.');return;}
- recog=new SR();recog.continuous=true;recog.interimResults=false;recog.lang='en-NG';
+ if(!SR){addT('System','Use Chrome for transcription');return;}
+ recog=new SR();recog.continuous=true;recog.lang='en-NG';
  recog.onresult=async e=>{
   const text=e.results[e.results.length-1][0].transcript.trim();
-  if(!text)return;addTranscript('Me',text);
+  if(!text)return;addT('Me',text);
   try{await addDoc(collection(db,'calls',room,'transcript'),
-   {from:myPhone,name:user.displayName||myPhone,text,createdAt:serverTimestamp()});}catch(err){}};
+  {from:window.myPhone,name:user.displayName||window.myPhone,text,createdAt:serverTimestamp()});}catch(err){}};
  recog.onend=()=>{try{recog.start()}catch(e){}};
  try{recog.start()}catch(e){}}
-function setVideo(on){videoOn=on;
- if(stream)stream.getVideoTracks().forEach(t=>t.enabled=on);
- $('me').style.display=on?'block':'none';
- $('remote').style.display=on?'block':'none';
- $('switchBtn').textContent=on?'📞 Voice':'🎥 Video';
- $('title').textContent=(on?'🎥 Video call':'📞 Voice call')+' +'+other;}
 async function start(){
- myPhone=user.email.split('@')[0];
- if(!other){$('status').textContent='No number selected. Go Calls press number.';return;}
- room=[myPhone,other].sort().join('_');
- callRef=doc(db,'calls',room);
- setVideo(videoOn);
- stream=await navigator.mediaDevices.getUserMedia({audio:true,video:true});
- stream.getVideoTracks().forEach(t=>t.enabled=videoOn);
- $('me').srcObject=stream;
- pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
- stream.getTracks().forEach(t=>pc.addTrack(t,stream));
- pc.ontrack=e=>{$('remote').srcObject=e.streams[0]};
- const myCand=isCaller?'callerCandidates':'calleeCandidates';
- const otherCand=isCaller?'calleeCandidates':'callerCandidates';
- pc.onicecandidate=async e=>{if(e.candidate)
-  await addDoc(collection(db,'calls',room,myCand),e.candidate.toJSON());};
- onSnapshot(collection(db,'calls',room,otherCand),s=>{
-  s.docChanges().forEach(async c=>{if(c.type=='added')
-   try{await pc.addIceCandidate(c.doc.data())}catch(e){}});});
- onSnapshot(collection(db,'calls',room,'transcript'),s=>{
-  s.docChanges().forEach(c=>{if(c.type=='added'){const m=c.doc.data();
-   if(m.from!=myPhone)addTranscript(m.name,m.text);}});});
- onSnapshot(callRef,async s=>{const d=s.data();if(!d)return;
-  if(d.status=='ended')$('status').textContent='Call ended';
-  if(d.switchRequest&&d.switchRequest.from!=myPhone&&!d.switchRequest.done){
-   const want=d.switchRequest.to;
-   if(confirm(other+' wan switch to '+want+' call. Accept?')){
-    setVideo(want=='video');
-    await updateDoc(callRef,{'switchRequest.done':true,type:want});
-   }else await updateDoc(callRef,{'switchRequest.done':true});}
-  if(isCaller&&d.answer&&!pc.currentRemoteDescription){
-   await pc.setRemoteDescription(d.answer);
-   $('status').textContent='Connected ✅';}});
- if(isCaller){
-  $('status').textContent='Calling +'+other+'...';
-  const offer=await pc.createOffer();
-  await pc.setLocalDescription(offer);
-  await setDoc(callRef,{caller:myPhone,callee:other,type,status:'ringing',
-   offer:{type:offer.type,sdp:offer.sdp},createdAt:serverTimestamp()});
- }else{
-  const snap=await getDoc(callRef);const d=snap.data();
-  if(!d||!d.offer){$('status').textContent='Call no dey again';return;}
-  await pc.set
+ window.myPhone=user.email.split('@')[0];
+ if(!other){$('status').

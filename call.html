@@ -273,7 +273,11 @@ async function start(user){
  ];
  if(TURN_CREDENTIALS_URL){
   try{
-   const turnResponse=await fetch(TURN_CREDENTIALS_URL,{cache:'no-store'});
+   const idToken=await auth.currentUser?.getIdToken();
+   if(!idToken)throw new Error('Sign in required for TURN credentials');
+   const turnResponse=await fetch(TURN_CREDENTIALS_URL,{
+    cache:'no-store',headers:{Authorization:'Bearer '+idToken}
+   });
    const turnData=await turnResponse.json();
    if(turnResponse.ok&&Array.isArray(turnData.iceServers)&&turnData.iceServers.length){
     iceServers.push(...turnData.iceServers);

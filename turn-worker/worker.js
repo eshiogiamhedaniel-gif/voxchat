@@ -1,5 +1,5 @@
 // VoxChat TURN credential broker for Cloudflare Calls.
-// Deploy as a Cloudflare Worker. Store CF_TURN_API_TOKEN, CF_TURN_KEY_ID,
+// Deploy as a Cloudflare Worker. Store CF_TURN_KEY_SECRET, CF_TURN_KEY_ID,
 // and FIREBASE_WEB_API_KEY as Worker secrets/vars; never commit them.
 const ALLOWED_ORIGIN = "https://eshiogiamhedaniel-gif.github.io";
 
@@ -21,7 +21,7 @@ export default {
     if (request.method !== "GET") {
       return new Response("Method not allowed", { status: 405, headers });
     }
-    if (!env.CF_TURN_API_TOKEN || !env.CF_TURN_KEY_ID || !env.FIREBASE_WEB_API_KEY) {
+    if (!env.CF_TURN_KEY_SECRET || !env.CF_TURN_KEY_ID || !env.FIREBASE_WEB_API_KEY) {
       return Response.json({ error: "TURN service is not configured" }, { status: 503, headers });
     }
     // CORS is not authentication: require a valid signed-in VoxChat Firebase user.
@@ -50,7 +50,7 @@ export default {
         {
           method: "POST",
           headers: {
-            "Authorization": `Bearer ${env.CF_TURN_API_TOKEN}`,
+            "Authorization": `Bearer ${env.CF_TURN_KEY_SECRET}`,
             "Content-Type": "application/json"
           },
           body: JSON.stringify({ ttl: 86400 })

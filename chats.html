@@ -211,12 +211,13 @@ onAuthStateChanged(auth,async u=>{
  try{
   const uidSnap=await getDoc(doc(db,'users',u.uid));
   let profile=uidSnap.exists()?uidSnap.data():{};
-  if(!profile.number){
+  if(!profile.number&&!profile.phone&&!profile.phoneNumber){
    const matches=await getDocs(query(collection(db,'users'),where('uid','==',u.uid)));
-   if(!matches.empty)profile=matches.docs[0].data();
+   if(!matches.empty)profile={...profile,...matches.docs[0].data()};
   }
-  me=clean(profile.number||localStorage.getItem('voxnumber')||'');
-  if(!me)throw new Error('Phone number missing from your account. Please sign in again.');
+  me=clean(profile.number||profile.phone||profile.phoneNumber||u.phoneNumber||localStorage.getItem('voxnumber')||'');
+  if(!me)throw new Error('Your phone number is not saved. Return to the login page and use Restore account to add it.');
+  await setDoc(doc(db,'users',u.uid),{uid:u.uid,number:me},{merge:true});
   localStorage.setItem('voxnumber',me);
   if(profile.name)localStorage.setItem('voxname',profile.name);
   presence(true);list();

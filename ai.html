@@ -1,64 +1,97 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VoxChat AI</title>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-<style>body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial}.top{background:#1f2c34;padding:14px 16px;font-weight:700;position:sticky;top:0}
-.tools{display:flex;gap:6px;padding:8px;background:#111b21;overflow-x:auto}.tools button,.tools select{background:#1f2c34;color:#fff;border:0;border-radius:18px;padding:9px 12px;white-space:nowrap}
-#m{padding:14px 12px 92px}.msg{max-width:88%;width:fit-content;padding:9px 11px;border-radius:9px;margin:6px 0;background:#1f2c34;white-space:pre-wrap;word-break:break-word}.me{margin-left:auto;background:#005c4b}
-.msg img,.msg video{max-width:260px;width:100%;border-radius:8px}
-.bar{position:fixed;left:0;right:0;bottom:64px;display:flex;gap:6px;padding:7px;background:#0b141a}
-input{flex:1;min-width:0;background:#1f2c34;border:0;border-radius:26px;color:#fff;padding:14px;font-size:16px;outline:0}
-.send{width:50px;height:50px;border-radius:50%;border:0;background:#00a884;color:#fff;font-size:20px}</style></head><body>
-<div class="top">🤖 VoxChat AI Assistant</div>
-<div class="tools">
-<button onclick="cam.click()">📷 Camera</button>
-<button onclick="file.click()">📎 File</button>
-<button id="mic">🎤 Voice</button>
-<select id="lang"><option value="en">English</option><option value="yo">Yoruba</option><option value="ha">Hausa</option><option value="ig">Igbo</option><option value="fr">French</option><option value="es">Spanish</option><option value="ar">Arabic</option><option value="pt">Portuguese</option><option value="de">German</option><option value="zh">Chinese</option></select>
-<button id="trans">🌐 Translate</button>
-<button onclick="t.value='Explain for assignment: ';t.focus()">📚 Assignment</button>
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoxChat AI</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial}
+header{position:fixed;top:0;left:0;right:0;background:#202c33;padding:15px 18px;z-index:5}
+header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
+#chat{max-width:700px;margin:auto;padding:86px 12px 96px;display:flex;flex-direction:column;gap:9px}
+.msg{max-width:86%;padding:11px 14px;border-radius:14px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word}
+.me{align-self:flex-end;background:#005c4b;border-bottom-right-radius:4px}
+.ai{align-self:flex-start;background:#202c33;border-bottom-left-radius:4px}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#0b141a;padding:10px;display:flex;gap:8px;max-width:700px;margin:auto}
+#q{flex:1;border:0;border-radius:26px;background:#202c33;color:#fff;padding:15px 17px;font-size:15px;outline:0}
+#send{width:52px;height:52px;border:0;border-radius:50%;background:#00a884;color:#fff;font-size:22px;flex:none}
+#send:disabled{opacity:.5}
+</style></head><body>
+<header><b>🤖 VoxChat AI</b><small>Ask me anything in the world</small></header>
+<div id="chat">
+<div class="msg ai">Hello! Ask me any question: school work, religion, science, maths, history, coding, health, business, or anything. I go explain am clear.</div>
 </div>
-<div id="m"><div class="msg">Hello 👋 Send picture/file, record voice, ask research question, or type text choose language tap Translate.</div></div>
-<div class="bar"><input id="t" placeholder="Ask VoxChat AI..."><button class="send" id="s">➤</button></div>
-<input id="cam" type="file" accept="image/*,video/*" capture="environment" hidden>
-<input id="file" type="file" accept="image/*,video/*,.txt,.md,.csv" hidden>
+<div id="bar">
+<input id="q" placeholder="Ask VoxChat AI..." autocomplete="off">
+<button id="send">➤</button>
+</div>
 <script>
-const m=document.getElementById('m'),t=document.getElementById('t'),lang=document.getElementById('lang');
-function add(x,me){let d=document.createElement('div');d.className='msg'+(me?' me':'');d.innerHTML=x;m.appendChild(d);scrollTo(0,9e9);return d}
-function txt(x,me){let d=add('',me);d.textContent=x;return d}
-async function wiki(q){let topic=q.replace(/^(explain for assignment:|explain|what is|who is|define|meaning of)\s+(a\s+|an\s+|the\s+)?/i,'').replace(/\?+$/,'').trim();
-let s=await(await fetch('https://en.wikipedia.org/w/api.php?action=opensearch&limit=1&format=json&origin=*&search='+encodeURIComponent(topic))).json();
-if(!s[1][0])return'';let p=await(await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(s[1][0]))).json();return p.extract||''}
-async function explain(q,w){
- let l=q.toLowerCase();
- if(/^(hi|hello|hey)\b/.test(l))return w.textContent='Hello 👋 How body? Send picture, voice, file or assignment question.';
- if(l.includes('order')&&l.length<40)return w.textContent='Open chat, tap 🛒, enter item, quantity, price and address.';
- try{let a=await wiki(q);
-  if(a)return w.textContent=(l.includes('assignment')?'📚 ASSIGNMENT EXPLANATION\n\n📌 Meaning:\n':'')+a.slice(0,1400)+(l.includes('assignment')?'\n\n✅ Conclusion:\nNa the main point be that. You fit write am with your own words for assignment.':'');
- }catch(e){}
- try{let r=await fetch('https://text.pollinations.ai/'+encodeURIComponent('Explain clearly for research/assignment, with headings and examples: '+q)+'?model=openai'),x=await r.text();
-  w.textContent=(!r.ok||x.trim().startsWith('{'))?'Server busy. Try: Explain for assignment: occupation':x.slice(0,1800);
- }catch(e){w.textContent='Network slow, try again.'}
+const chat=document.getElementById('chat'),q=document.getElementById('q'),sendBtn=document.getElementById('send');
+let history=[];
+function add(text,who){
+ const d=document.createElement('div');
+ d.className='msg '+who;d.textContent=text;
+ chat.appendChild(d);window.scrollTo(0,document.body.scrollHeight);
+ return d;
 }
-async function ask(){let q=t.value.trim();if(!q)return;t.value='';txt(q,1);explain(q,txt('Typing...'))}
-document.getElementById('s').onclick=ask;t.onkeydown=e=>{if(e.key=='Enter')ask()};
-document.getElementById('trans').onclick=async()=>{let q=t.value.trim();if(!q)return alert('Type text first');txt('🌐 '+q,1);let w=txt('Translating...');
- try{let r=await(await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(q)+'&langpair=autodetect|'+lang.value)).json();
- w.textContent=r.responseData.translatedText||'Translation no work';}catch(e){w.textContent='Network slow'}};
-document.getElementById('mic').onclick=()=>{
- let R=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!R)return alert('Voice transcription no support for this browser. Use Chrome.');
- let r=new R();r.lang={en:'en-NG',yo:'yo-NG',ha:'ha-NG',ig:'ig-NG',fr:'fr-FR',es:'es-ES',ar:'ar-SA'}[lang.value]||'en-NG';
- txt('🎤 Dey listen... talk now');r.start();
- r.onresult=e=>{let q=e.results[0][0].transcript;txt('🎤 '+q,1);explain(q,txt('Explaining voice...'))};
- r.onerror=e=>txt('Mic error: '+e.error+'. Allow microphone.')};
-async function handle(f){if(!f)return;let url=URL.createObjectURL(f);
- if(f.type.startsWith('image/')){add('<img src="'+url+'">',1);let w=txt('🖼️ Dey read picture...');
-  try{let r=await Tesseract.recognize(f,'eng'),x=r.data.text.trim();
-   w.textContent=x?'📄 Text for picture:\n'+x:'I see picture, but no clear text inside. Ask me question about am.';
-   if(x)explain(x,txt('Explaining picture text...'));
-  }catch(e){w.textContent='Picture received ✅ OCR network slow.'}}
- else if(f.type.startsWith('video/')){add('<video src="'+url+'" controls playsinline></video>',1);
-  txt('🎥 Video received ✅ Play am. For explanation, tap 🎤 talk wetin dey inside, or send screenshot from the video make I read am.')}
- else{let x=await f.text();txt('📎 '+f.name,1);explain(x.slice(0,500),txt('📄 File text:\n'+x.slice(0,1200)+'\n\nDey explain...'))}
+async function askAI(question){
+ const context=history.slice(-6).map(x=>x.role+': '+x.text).join('\n');
+ const prompt=
+`You are VoxChat AI, a friendly and intelligent assistant.
+Answer every kind of question clearly and accurately.
+Explain in simple English, but give enough detail.
+If the question is for assignment or school, explain it like a teacher with headings and examples.
+If the question is religious, explain respectfully according to that religion.
+If you are not sure, say so instead of inventing facts.
+Use the conversation context if it helps.
+
+Conversation:
+${context}
+
+User question: ${question}
+
+Answer:`;
+ const url='https://text.pollinations.ai/'+encodeURIComponent(prompt)+'?model=openai';
+ const res=await fetch(url);
+ if(!res.ok)throw new Error('AI server '+res.status);
+ const text=(await res.text()).trim();
+ if(!text)throw new Error('Empty answer');
+ return text;
 }
-cam.onchange=e=>handle(e.target.files[0]);file.onchange=e=>handle(e.target.files[0]);
-</script><script src="nav.js?v=23"></script></body></html>
+async function wikiFallback(question){
+ const topic=question
+  .replace(/^(what is|who is|explain|define|tell me about)\s+/i,'')
+  .replace(/[?.,]/g,'').trim();
+ const search=await fetch('https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=1&srsearch='+encodeURIComponent(topic));
+ const data=await search.json();
+ const title=data.query?.search?.[0]?.title;
+ if(!title)throw new Error('No result');
+ const page=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(title));
+ const info=await page.json();
+ if(!info.extract)throw new Error('No summary');
+ return info.extract;
+}
+async function send(){
+ const question=q.value.trim();
+ if(!question)return;
+ q.value='';sendBtn.disabled=true;
+ add(question,'me');
+ const wait=add('Thinking…','ai');
+ try{
+  let answer;
+  try{answer=await askAI(question)}
+  catch(e){
+   await new Promise(r=>setTimeout(r,1500));
+   try{answer=await askAI(question)}
+   catch(e2){answer=await wikiFallback(question)}
+  }
+  wait.textContent=answer;
+  history.push({role:'User',text:question});
+  history.push({role:'VoxChat AI',text:answer});
+ }catch(e){
+  wait.textContent='Sorry, network/server busy. Check your internet and try again.';
+ }
+ sendBtn.disabled=false;q.focus();
+ window.scrollTo(0,document.body.scrollHeight);
+}
+sendBtn.onclick=send;
+q.addEventListener('keydown',e=>{if(e.key=='Enter')send()});
+</script>
+<script src="nav.js"></script>
+</body></html>

@@ -23,6 +23,7 @@
 #cameraView button{font-size:17px;padding:12px 16px;margin:6px;border:none;border-radius:24px}
 #snapBtn{background:#fff}#recBtn{background:red;color:#fff}
 #aiBtn{width:100%;padding:14px;font-size:18px;border:none;border-radius:12px;background:#00a884;color:#fff;margin:10px 0}
+.card{background:#e7f6f1;padding:12px;border-radius:12px;margin:10px 0}
 </style>
 </head>
 <body>
@@ -30,41 +31,83 @@
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import{getFirestore,doc,setDoc,collection,addDoc,query,getDocs,orderBy,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{getFirestore,doc,getDoc,setDoc,collection,addDoc,query,getDocs,orderBy,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app);
-let user=null,peer=null,unsub=null,rec=null,chunks=[],allUsers=[],camStream=null,vidRec=null,vidChunks=[];
+let user=null,peer=null,unsub=null,rec=null,chunks=[],allUsers=[],camStream=null,vidRec=null,vidChunks=[],myProfile={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const digits=s=>String(s||'').replace(/\D/g,'').slice(-10);
+const fullPhone=s=>{const d=digits(s);return d?'234'+d:''};
 function login(){
  $('main').innerHTML=`<h2>Login</h2>
- <input id="name" placeholder="Name (new users)"><input id="phone" placeholder="Phone (new users)">
+ <input id="name" placeholder="Name (new users)"><input id="phone" placeholder="Phone e.g. 0916...">
  <input id="email" type="email" placeholder="Email"><input id="pass" type="password" placeholder="Password">
  <button id="go">Login</button><button id="reg">Register</button><p id="err"></p>`;
  $('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,$('email').value.trim(),$('pass').value)}catch(e){$('err').textContent=e.message}};
  $('reg').onclick=async()=>{try{
+  if(digits($('phone').value).length!==10){$('err').textContent='Enter correct phone number';return}
   const r=await createUserWithEmailAndPassword(auth,$('email').value.trim(),$('pass').value);
   await updateProfile(r.user,{displayName:$('name').value.trim()});
-  await setDoc(doc(db,'users',r.user.uid),{name:$('name').value.trim(),phone:$('phone').value.trim(),email:$('email').value.trim()});
+  await setDoc(doc(db,'users',r.user.uid),{name:$('name').value.trim(),phone:fullPhone($('phone').value),email:$('email').value.trim()});
  }catch(e){$('err').textContent=e.message}};
 }
+async function ensureProfile(){
+ const ref=doc(db,'users',user.uid),snap=await getDoc(ref);
+ myProfile=snap.exists()?snap.data():{};
+ if(!digits(myProfile.phone)){
+  const phone=prompt('Enter your phone number so people fit add you for VoxChat');
+  if(phone&&digits(phone).length===10){
+   myProfile={name:user.displayName||myProfile.name||'',phone:fullPhone(phone),email:user.email||''};
+   await setDoc(ref,myProfile,{merge:true});
+  }
+ }
+}
 async function home(){
+ await ensureProfile();
+ const myNum=myProfile.phone||'';
+ const inviteLink=location.origin+location.pathname+'?phone='+encodeURIComponent(myNum);
  $('main').innerHTML=`<h2>Chats</h2>
+ <div class="card"><b>My VoxChat number:</b><br>${esc(myNum||'No number yet')}<br>
+ <button id="shareNum">Share my number</button></div>
  <button id="aiBtn">🤖 VoxChat AI</button>
- <input id="addPhone" placeholder="Add by phone number">
- <button id="add">Add</button><div id="list"><p>Loading users...</p></div>`;
+ <h3>Add contact</h3>
+ <input id="addName" placeholder="Contact name (optional)">
+ <input id="addPhone" placeholder="Phone number e.g. 0916...">
+ <button id="add">Add / Message</button>
+ <div id="list"><p>Loading users...</p></div>`;
  $('aiBtn').onclick=openAI;
+ $('shareNum').onclick=async()=>{
+  const text='Add me for VoxChat with my number '+myNum+' or tap: '+inviteLink;
+  if(navigator.share){try{await navigator.share({title:'VoxChat',text,url:inviteLink});return}catch(e){}}
+  window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
+ };
  try{
   const snap=await getDocs(collection(db,'users'));
   allUsers=snap.docs.filter(d=>d.id!==user.uid).map(d=>({uid:d.id,...d.data()}));
   $('list').innerHTML=allUsers.length?allUsers.map((c,i)=>`<p><button data-i="${i}">${esc(c.name||c.email||c.phone||'User')} ${esc(c.phone||'')}</button></p>`).join(''):'<p>No other registered users found.</p>';
   document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>openChat(allUsers[+b.dataset.i]));
  }catch(e){$('list').innerHTML='<p>'+esc(e.message)+'</p>'}
- $('add').onclick=()=>{
-  const c=allUsers.find(x=>digits(x.phone)===digits($('addPhone').value));
-  c?openChat(c):alert('No user with that phone. Tap name from list below.');
+ const addByPhone=phone=>{
+  const c=allUsers.find(x=>digits(x.phone)===digits(phone));
+  if(c){openChat({...c,name:$('addName').value.trim()||c.name});return true}
+  return false;
  };
+ $('add').onclick=()=>{
+  const phone=$('addPhone').value.trim();
+  if(digits(phone).length!==10){alert('Enter correct phone number');return}
+  if(addByPhone(phone))return;
+  const link=location.origin+location.pathname;
+  const text='Join VoxChat make we chat: '+link+' Register with your number '+fullPhone(phone);
+  if(confirm('This number never register for VoxChat. Invite am for WhatsApp?')){
+   window.open('https://wa.me/'+fullPhone(phone)+'?text='+encodeURIComponent(text),'_blank');
+  }
+ };
+ const wanted=new URLSearchParams(location.search).get('phone');
+ if(wanted&&digits(wanted)!==digits(myNum)){
+  $('addPhone').value=wanted;
+  if(!addByPhone(wanted))alert('That number never register yet, or na wrong number.');
+ }
 }
 function addBubble(text,mine){
  $('msgs').innerHTML+=`<p style="text-align:${mine?'right':'left'}"><span class="bubble ${mine?'mine':'theirs'}">${esc(text)}</span></p>`;

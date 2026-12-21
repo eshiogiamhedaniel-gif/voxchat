@@ -97,8 +97,7 @@ async function home(){
   const phone=$('addPhone').value.trim();
   if(digits(phone).length!==10){alert('Enter correct phone number');return}
   if(addByPhone(phone))return;
-  const link=location.origin+location.pathname;
-  const text='Join VoxChat make we chat: '+link+' Register with your number '+fullPhone(phone);
+  const text='Join VoxChat make we chat: '+location.origin+location.pathname+' Register with your number '+fullPhone(phone);
   if(confirm('This number never register for VoxChat. Invite am for WhatsApp?')){
    window.open('https://wa.me/'+fullPhone(phone)+'?text='+encodeURIComponent(text),'_blank');
   }
@@ -113,6 +112,44 @@ function addBubble(text,mine){
  $('msgs').innerHTML+=`<p style="text-align:${mine?'right':'left'}"><span class="bubble ${mine?'mine':'theirs'}">${esc(text)}</span></p>`;
  window.scrollTo(0,document.body.scrollHeight);
 }
+async function askAI(q){
+ const clean=q.trim();
+ const low=clean.toLowerCase();
+ if(/^(hi|hello|hey)\b/.test(low))return'Hello! How I fit help you today?';
+ if(low.includes('your name'))return'I be VoxChat AI, your assistant inside VoxChat.';
+ try{
+  const prompt='You are VoxChat AI. Answer clearly and briefly: '+clean;
+  const res=await fetch('https://text.pollinations.ai/'+encodeURIComponent(prompt)+'?model=openai');
+  if(res.ok){
+   const t=(await res.text()).trim();
+   if(t&&t.length>2&&!t.toLowerCase().includes('error'))return t;
+  }
+ }catch(e){}
+ const topic=clean.replace(/^(what is|what are|who is|who was|define|meaning of|explain)\s+/i,'').replace(/\?+$/,'').trim();
+ try{
+  const r=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(topic));
+  if(r.ok){
+   const data=await r.json();
+   const def=data[0].meanings[0].definitions[0].definition;
+   const ex=data[0].meanings[0].definitions[0].example;
+   return topic+': '+def+(ex?'\nExample: '+ex:'');
+  }
+ }catch(e){}
+ try{
+  const s=await fetch('https://en.wikipedia.org/w/api.php?action=opensearch&limit=1&namespace=0&format=json&origin=*&search='+encodeURIComponent(topic));
+  const data=await s.json();
+  if(data[1]&&data[1][0]){
+   const title=data[1][0];
+   const r=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(title));
+   if(r.ok){
+    const page=await r.json();
+    if(page.extract)return page.extract;
+   }
+   if(data[2]&&data[2][0])return data[2][0];
+  }
+ }catch(e){}
+ return'I no fit get answer for that one now. Try ask am another way, e.g. "What is computer?"';
+}
 function openAI(){
  if(unsub)unsub();
  $('main').innerHTML=`<button id="back">Back</button><h2>🤖 VoxChat AI</h2>
@@ -125,15 +162,8 @@ function openAI(){
   const q=$('text').value.trim();if(!q)return;
   $('text').value='';addBubble(q,true);addBubble('Typing...',false);
   const typing=$('msgs').lastElementChild;
-  try{
-   const prompt='You are VoxChat AI, a helpful assistant. Answer clearly and briefly. User: '+q;
-   const res=await fetch('https://text.pollinations.ai/'+encodeURIComponent(prompt));
-   if(!res.ok)throw new Error('AI busy');
-   const answer=await res.text();
-   typing.innerHTML=`<span class="bubble theirs">${esc(answer||'I no get answer, try again.')}</span>`;
-  }catch(e){
-   typing.innerHTML=`<span class="bubble theirs">Sorry, AI network error. Check internet and try again.</span>`;
-  }
+  const answer=await askAI(q);
+  typing.innerHTML=`<span class="bubble theirs">${esc(answer)}</span>`;
   window.scrollTo(0,document.body.scrollHeight);
  };
  $('send').onclick=ask;

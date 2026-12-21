@@ -16,7 +16,7 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 </style></head><body>
 <header><div><b>🤖 VoxChat AI</b><small>Ask anything</small></div>
 <button id="keyBtn">🔑 AI Key</button></header>
-<div id="chat"><div class="msg ai">Tap 🔑 AI Key for top right, paste your new Gemini key there. No paste am for question box.</div></div>
+<div id="chat"><div class="msg ai">Ask me anything. If one AI model busy, I go try backup automatically.</div></div>
 <div id="bar">
 <button class="round" id="attach">📎</button>
 <input id="file" type="file" accept="image/*,.txt,.md,.csv,.json,.html,.css,.js,.py" hidden>
@@ -38,27 +38,44 @@ function add(text,who,file){
  chat.appendChild(d);scrollTo(0,document.body.scrollHeight);return d;
 }
 function readFile(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)})}
-async function ask(question,file){
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function ask(question,file,box){
  const key=localStorage.getItem('vox_gemini_key');
  if(!key)throw new Error('Tap 🔑 AI Key first and paste your key there.');
- let extra='';
- const parts=[];
+ let extra='';const parts=[];
  if(file&&file.type.startsWith('image/')){
   const data=await readFile(file);
-  parts.push({inlineData:{mimeType:file.type,data:data.split(',')[1]}});
+  parts.push({inlineData:{mimeType:file.type,data:data.split(',[STRIPPED]
   extra='User sent this picture. Explain am full.';
  }else if(file){
   extra='User sent file '+file.name+'. Content:\n'+(await file.text()).slice(0,30000);
  }
- const promptText='You are VoxChat AI, brilliant teacher. Answer accurate, deep and clear with full explanation, examples and conclusion. Simple English. Current facts must be correct. Conversation:\n'+history.slice(-6).join('\n')+'\n'+extra+'\nQuestion: '+question;
- parts.unshift({text:promptText});
- const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key='+encodeURIComponent(key),{
-  method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({contents:[{parts}]})
- });
- const data=await res.json();
- if(!res.ok)throw new Error(data.error?.message||'Gemini error '+res.status);
- return data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim()||'No answer';
+ parts.unshift({text:'You are VoxChat AI, brilliant teacher. Answer accurate, deep and clear with full explanation, examples and conclusion. Simple English. Current facts must be correct. Conversation:\n'+history.slice(-6).join('\n')+'\n'+extra+'\nQuestion: '+question});
+ const models=['gemini-3.8-flash','gemini-flash-latest','gemini-3.8-flash-lite','gemini-2.5-flash','gemini-2.5-flash-lite'];
+ let lastError='';
+ for(const model of models){
+  for(let attempt=1;attempt<=2;attempt++){
+   box.textContent='Thinking deep... ('+model+')';
+   try{
+    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent?key='+encodeURIComponent(key),{
+     method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({contents:[{parts}]})
+    });
+    const data=await res.json();
+    if(res.ok){
+     const text=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim();
+     if(text)return text;
+    }
+    lastError=data.error?.message||'Gemini error '+res.status;
+    if(res.status==400&&lastError.includes('API key'))throw new Error(lastError);
+   }catch(e){
+    if(e.message.includes('API key'))throw e;
+    lastError=e.message;
+   }
+   await wait(1500);
+  }
+ }
+ throw new Error('All AI models busy now. Wait small try again. Last error: '+lastError);
 }
 async function send(){
  const file=selected;let question=q.value.trim();
@@ -66,9 +83,9 @@ async function send(){
  if(!question)question='Explain this file with full details';
  q.value='';selected=null;fileInput.value='';q.placeholder='Ask VoxChat AI...';
  add(question,'me',file);
- const wait=add('Thinking deep...','ai');
- try{const a=await ask(question,file);wait.textContent=a;history.push('User: '+question,'AI: '+a)}
- catch(e){wait.textContent='❌ '+e.message}
+ const box=add('Thinking deep...','ai');
+ try{const a=await ask(question,file,box);box.textContent=a;history.push('User: '+question,'AI: '+a)}
+ catch(e){box.textContent='❌ '+e.message}
  scrollTo(0,document.body.scrollHeight);
 }
 document.getElementById('send').onclick=send;

@@ -3,7 +3,7 @@
 <title>VoxChat AI</title><style>
 *{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial}
 header{position:fixed;top:0;left:0;right:0;background:#202c33;padding:14px 16px;z-index:5;display:flex;justify-content:space-between;align-items:center}
-header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
+header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}.head-actions{display:flex;gap:5px;align-items:center}.head-actions button{border:0;border-radius:18px;padding:9px 10px;background:#31434c;color:#fff;font-weight:700;font-size:12px}#historyModal{display:none;position:fixed;inset:0;z-index:1100;background:#000b;align-items:center;justify-content:center;padding:18px}#historyModal.open{display:flex}.history-card{width:100%;max-width:430px;max-height:75vh;overflow:auto;background:#202c33;border-radius:16px;padding:16px}.history-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.history-top button{background:#31434c;color:white;border:0;border-radius:20px;padding:8px 12px}.history-item{width:100%;display:flex;flex-direction:column;gap:5px;text-align:left;background:#0b141a;color:#fff;border:1px solid #ffffff18;border-radius:10px;padding:12px;margin:5px 0}.history-item small{color:#9aabb4}
 #keyBtn{border:0;background:#00a884;color:#fff;border-radius:20px;padding:11px 14px;font-weight:700}
 #chat{max-width:700px;margin:auto;padding:88px 12px 220px;display:flex;flex-direction:column;gap:9px}
 .msg{max-width:88%;padding:11px 14px;border-radius:14px;line-height:1.6;white-space:pre-wrap;word-wrap:break-word}
@@ -37,7 +37,8 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 #keyStatus{font-size:12px;color:#00c897;margin-top:10px}
 </style></head><body>
 <header><div><b>🤖 VoxChat AI</b><small>AI Engine: Gemini 3.8 Flash · Backup: 3.5 Flash-Lite</small></div>
-<button id="keyBtn">🔑 AI Key</button></header>
+<div class="head-actions"><button id="historyBtn" type="button">🕘 History</button><button id="newChatBtn" type="button">＋ New</button><button id="keyBtn">🔑 AI Key</button></div></header>
+<div id="historyModal" role="dialog" aria-modal="true"><div class="history-card"><div class="history-top"><b>🕘 Your conversations</b><button id="closeHistory" type="button">✕</button></div><div id="historyList"></div></div></div>
 <div id="keyModal" role="dialog" aria-modal="true" aria-labelledby="keyTitle">
  <div class="key-card">
   <h2 id="keyTitle">🔑 Connect VoxChat AI</h2>
@@ -61,11 +62,22 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 <script>
 const chat=document.getElementById('chat'),q=document.getElementById('q'),fileInput=document.getElementById('file');
 let selected=null,history=[];
-const MEMORY_KEY='voxchat_ai_conversation_v1';
-let savedConversation=[];
-try{savedConversation=JSON.parse(localStorage.getItem(MEMORY_KEY)||'[]');if(!Array.isArray(savedConversation))savedConversation=[];}catch(e){savedConversation=[];}
-function saveConversation(){try{localStorage.setItem(MEMORY_KEY,JSON.stringify(savedConversation.slice(-40)));}catch(e){}}
-function rememberMessage(role,text){savedConversation.push({role,text,at:Date.now()});savedConversation=savedConversation.slice(-40);history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).slice(-12);saveConversation();}
+const MEMORY_KEY='voxchat_ai_chats_v2';
+let conversations=[],currentChatId=null,savedConversation=[];
+try{conversations=JSON.parse(localStorage.getItem(MEMORY_KEY)||'[]');if(!Array.isArray(conversations))conversations=[];}catch(e){conversations=[];}
+if(!conversations.length){
+ try{const old=JSON.parse(localStorage.getItem('voxchat_ai_conversation_v1')||'[]');if(Array.isArray(old)&&old.length)conversations=[{id:String(Date.now()),title:String(old.find(x=>x.role==='user')?.text||'Previous conversation').slice(0,48),messages:old,updated:Date.now()}];}catch(e){}
+}
+if(conversations.length){conversations.sort((a,b)=>(b.updated||0)-(a.updated||0));currentChatId=conversations[0].id;savedConversation=conversations[0].messages||[];}
+function persistChats(){try{localStorage.setItem(MEMORY_KEY,JSON.stringify(conversations.slice(0,30)));}catch(e){}}
+function saveConversation(){
+ let c=conversations.find(x=>x.id===currentChatId);
+ if(!c){c={id:currentChatId||String(Date.now()),title:'New conversation',messages:[],updated:Date.now()};currentChatId=c.id;conversations.unshift(c);}
+ c.messages=savedConversation.slice(-60);c.updated=Date.now();
+ const first=savedConversation.find(x=>x.role==='user');if(first&&c.title==='New conversation')c.title=first.text.slice(0,48);
+ conversations=[c,...conversations.filter(x=>x.id!==c.id)].slice(0,30);persistChats();
+}
+function rememberMessage(role,text){savedConversation.push({role,text,at:Date.now()});savedConversation=savedConversation.slice(-60);history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).slice(-12);saveConversation();}
 // API keys are stored only in this browser; never commit a private key to GitHub.
 const keyModal=document.getElementById('keyModal');
 const apiKeyInput=document.getElementById('apiKeyInput');
@@ -91,8 +103,7 @@ document.getElementById('clearKey').addEventListener('click',()=>{
 });
 document.getElementById('attach').onclick=()=>fileInput.click();
 function restoreConversation(){
- if(!savedConversation.length)return;
- const welcome=chat.firstElementChild;
+ const welcome=document.createElement('div');welcome.className='msg ai';welcome.textContent='Ask me anything. Your conversations are saved on this device.';
  chat.replaceChildren(welcome);
  for(const item of savedConversation){
   const d=add(item.text,item.role==='user'?'me':'ai');
@@ -100,6 +111,27 @@ function restoreConversation(){
  }
  history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).slice(-12);
 }
+function startNewChat(){
+ if(isGenerating)return;
+ currentChatId=String(Date.now());savedConversation=[];history=[];restoreConversation();closeHistory();
+}
+function openHistory(){renderHistory();document.getElementById('historyModal').classList.add('open');}
+function closeHistory(){document.getElementById('historyModal').classList.remove('open');}
+function renderHistory(){
+ const list=document.getElementById('historyList');list.replaceChildren();
+ if(!conversations.length){const p=document.createElement('p');p.textContent='No saved conversations yet.';list.appendChild(p);return;}
+ conversations.forEach(c=>{
+  const item=document.createElement('button');item.type='button';item.className='history-item';
+  const title=document.createElement('b');title.textContent=c.title||'Conversation';
+  const meta=document.createElement('small');meta.textContent=new Date(c.updated||Date.now()).toLocaleString();
+  item.append(title,meta);item.onclick=()=>{currentChatId=c.id;savedConversation=c.messages||[];history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).slice(-12);restoreConversation();closeHistory();};
+  list.appendChild(item);
+ });
+}
+document.getElementById('historyBtn').onclick=openHistory;
+document.getElementById('newChatBtn').onclick=startNewChat;
+document.getElementById('closeHistory').onclick=closeHistory;
+document.getElementById('historyModal').addEventListener('click',e=>{if(e.target.id==='historyModal')closeHistory();});
 restoreConversation();
 const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 const voiceBtn=document.getElementById('voice');

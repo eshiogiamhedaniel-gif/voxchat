@@ -68,7 +68,9 @@ function contactName(phone,fallback){
 $('remote').srcObject=remoteStream;$('remoteAudio').srcObject=remoteStream;
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';
  setTimeout(()=>$('toast').style.display='none',2600)}
-let audioCtx,ringOsc,ringGain,ringTimer;\nasync function playRemoteAudio(){try{$('remoteAudio').muted=false;$('remoteAudio').volume=speakerOn?1:.35;await $('remoteAudio').play();$('enableAudio').style.display='none'}catch(e){$('enableAudio').style.display='block'}}\n$('enableAudio').onclick=async()=>{try{if(audioCtx&&audioCtx.state==='suspended')await audioCtx.resume();await playRemoteAudio();toast('Call sound enabled')}catch(e){toast('Tap again to allow sound')}};
+let audioCtx,ringOsc,ringGain,ringTimer;
+async function playRemoteAudio(){try{$('remoteAudio').muted=false;$('remoteAudio').volume=speakerOn?1:.35;await $('remoteAudio').play();$('enableAudio').style.display='none'}catch(e){$('enableAudio').style.display='block'}}
+$('enableAudio').onclick=async()=>{try{if(audioCtx&&audioCtx.state==='suspended')await audioCtx.resume();await playRemoteAudio();toast('Call sound enabled')}catch(e){toast('Tap again to allow sound')}};
 function startRing(inc){stopRing();try{
  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
  ringOsc=audioCtx.createOscillator();ringGain=audioCtx.createGain();
@@ -269,6 +271,7 @@ async function start(user){
  localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
  pc.ontrack=e=>{e.streams[0].getTracks().forEach(t=>{
    if(!remoteStream.getTracks().includes(t))remoteStream.addTrack(t)});
+  $('remoteAudio').srcObject=remoteStream;playRemoteAudio();
   if(e.track.kind=='video'){$('remote').style.display='block';$('top').style.visibility='hidden'}};
  pc.onconnectionstatechange=()=>{
   if(pc.connectionState=='connected')setConnected();

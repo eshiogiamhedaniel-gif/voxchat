@@ -44,9 +44,10 @@ onAuthStateChanged(auth,async user=>{
  if(!user){$('list').innerHTML='<p class="muted">Sign in to use communities. <a href="index.html" style="color:#00a884">Go to login</a></p>';return;}
  try{
   const snap=await getDoc(doc(db,'users',user.uid));profile=snap.exists()?snap.data():{};
-  if(!profile.number){const matches=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));if(!matches.empty)profile=matches.docs[0].data();}
-  myPhone=clean(profile.number||localStorage.getItem('voxnumber')||'');
-  if(!myPhone)throw new Error('Your phone number is missing from your account.');
+  if(!profile.number&&!profile.phone&&!profile.phoneNumber){const matches=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));if(!matches.empty)profile={...profile,...matches.docs[0].data()};}
+  myPhone=clean(profile.number||profile.phone||profile.phoneNumber||user.phoneNumber||localStorage.getItem('voxnumber')||'');
+  if(!myPhone)throw new Error('Your phone number is not saved. Return to the login page and use Restore account to add it.');
+  await setDoc(doc(db,'users',user.uid),{uid:user.uid,number:myPhone},{merge:true});
   localStorage.setItem('voxnumber',myPhone);if(profile.name)localStorage.setItem('voxname',profile.name);
  }catch(e){$('list').innerHTML='<p class="muted">Could not load account: '+esc(e.message)+'</p>';}
 });

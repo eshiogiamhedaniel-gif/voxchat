@@ -117,7 +117,7 @@ function drawLines(){
 }
 async function sendLive(text){
  lines.set('live_'+my,{from:my,fromName:myName,text,t:Date.now()});drawLines();drawTranscript();
- const now=Date.now();if(now-lastInterimSent<350||!room)return;lastInterimSent=now;
+ const now=Date.now();if(now-lastInterimSent<1400||!room)return;lastInterimSent=now;
  try{await setDoc(doc(db,'calls',room,'captions','live_'+my),
   {from:my,fromName:myName,text,t:now,live:true})}
  catch(e){ccStatus='❌ Caption send error: '+e.message;drawLines()}
@@ -146,7 +146,7 @@ function startTranscription(){
  recognition=new SR();
  recognition.continuous=true;recognition.interimResults=true;
  recognition.lang=localStorage.getItem('vox_transcription_language')||'en-NG';recognition.maxAlternatives=1;
- recognition.onstart=()=>{recRunning=true;recognitionRetryDelay=500;ccStatus='🎙️ Listening… talk now';drawLines()};
+ recognition.onstart=()=>{recRunning=true;recognitionRetryDelay=1200;ccStatus='🎙️ Listening… talk now';drawLines()};
  recognition.onresult=e=>{
   let interim='';
   for(let i=e.resultIndex;i<e.results.length;i++){
@@ -165,11 +165,11 @@ function startTranscription(){
   }else if(e.error=='audio-capture'){
    ccStatus='❌ Microphone unavailable. Check microphone permission';drawLines();
   }else if(e.error=='network'){
-   ccStatus='⚠️ Speech service network error. Check internet; retrying…';drawLines();
-   scheduleTranscription(recognitionRetryDelay);
-   recognitionRetryDelay=Math.min(recognitionRetryDelay*2,8000);
+   ccStatus='⚠️ Transcription connection interrupted. Reconnecting gently…';drawLines();
+   scheduleTranscription(Math.max(recognitionRetryDelay,5000));
+   recognitionRetryDelay=Math.min(Math.max(recognitionRetryDelay*2,5000),20000);
   }else if(e.error=='no-speech'){
-   ccStatus='🎙️ No speech detected. Speak clearly near the microphone…';drawLines();
+   ccStatus='🎙️ Ready — speak when you are ready.';drawLines();
   }else{
    ccStatus='⚠️ Transcription paused ('+e.error+'); retrying…';drawLines();
    scheduleTranscription(recognitionRetryDelay);
@@ -181,7 +181,7 @@ function startTranscription(){
  };
  try{recognition.start()}catch(e){
   recRunning=false;scheduleTranscription(recognitionRetryDelay);
-  recognitionRetryDelay=Math.min(recognitionRetryDelay*2,8000);
+  recognitionRetryDelay=Math.min(Math.max(recognitionRetryDelay*2,1200),20000);
  }
 }
 document.body.addEventListener('click',()=>{

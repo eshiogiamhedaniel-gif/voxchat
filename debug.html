@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoxChat Debug</title></head>
+<body>
+<h2>VoxChat Debug</h2>
+<pre id="out">Starting...</pre>
+<script>
+window.onerror=(m,s,l)=>{document.getElementById('out').textContent+='\nERROR: '+m+' line '+l};
+</script>
+<script type="module">
+const out=document.getElementById('out');
+const log=t=>out.textContent+='\n'+t;
+try{
+ log('Loading Firebase...');
+ const {initializeApp}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+ const {getAuth,onAuthStateChanged}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+ const {getFirestore,collection,getDocs}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+ log('Firebase loaded');
+ const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
+ const auth=getAuth(app),db=getFirestore(app);
+ log('Waiting login state...');
+ onAuthStateChanged(auth,async u=>{
+  log(u?'Logged in: '+u.email:'Not logged in');
+  try{
+   const snap=await getDocs(collection(db,'users'));
+   log('Users found: '+snap.size);
+  }catch(e){log('Firestore ERROR: '+e.message)}
+ });
+}catch(e){log('ERROR: '+e.message)}
+</script>
+</body></html>

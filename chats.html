@@ -7,6 +7,7 @@
 body{font-family:Arial;margin:0;background:#ece5dd}
 main{padding:10px 10px 80px}
 input,select{display:block;width:94%;padding:11px;margin:7px 0;font-size:16px}
+input[type=file]{display:none}
 button{padding:10px 14px;border:none;border-radius:10px;background:#00a884;color:#fff;font-size:16px}
 .top{background:#008069;color:#fff;display:flex;align-items:center;padding:12px;margin:-10px -10px 10px}
 .top h2{flex:1;margin:0}.top button{background:none;font-size:24px}
@@ -168,13 +169,23 @@ function shrink(data){
  });
 }
 async function askImage(data,q){
+ const small=await shrink(data);
  try{
-  const small=await shrink(data);
   const r=await fetch('https://text.pollinations.ai/openai',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({model:'openai',messages:[{role:'user',content:[{type:'text',text:q},{type:'image_url',image_url:{url:small}}]}]})});
   const d=await r.json();
   const t=d.choices&&d.choices[0]&&d.choices[0].message.content;
   if(t)return t;
+ }catch(e){}
+ try{
+  const form=new FormData();
+  form.append('apikey','helloworld');
+  form.append('base64Image',small);
+  form.append('OCREngine','2');
+  const r2=await fetch('https://api.ocr.space/parse/image',{method:'POST',body:form});
+  const d2=await r2.json();
+  const text=d2.ParsedResults&&d2.ParsedResults[0]&&d2.ParsedResults[0].ParsedText;
+  if(text&&text.trim())return'I read this text for the picture:\n'+text.trim();
  }catch(e){}
  return'I don see the picture/video, but AI vision server no answer now. Try again.';
 }

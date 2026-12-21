@@ -1,32 +1,40 @@
 # VoxChat TURN relay setup
 
-The call page can use short-lived TURN credentials from a Cloudflare Worker. The Worker keeps the Cloudflare API token off the public GitHub Pages site.
+VoxChat can use Cloudflare Realtime TURN to relay WebRTC audio/video when a direct STUN connection cannot work. The TURN key secret stays inside a Cloudflare Worker; the public GitHub Pages app receives only short-lived connection credentials.
 
-## 1. Create Cloudflare TURN credentials
+## 1. Create a Cloudflare TURN key
 
-1. In the Cloudflare dashboard, open **Realtime / Calls** and create a TURN key.
-2. Create an API token with the permission required to generate TURN credentials for that key.
-3. Do not paste the token or key ID into this repository or into the browser app.
+1. Sign in to Cloudflare and open **Realtime > TURN Server**.
+2. Create a TURN key and securely save both its **key ID** and **secret**. The secret is shown only when created.
+3. If creating the key through the Cloudflare API instead, the account API token needs a Realtime permission such as **Realtime Admin**, **Realtime**, or **Calls Write**. This account API token is only for key creation; it is not the secret used by the Worker.
+
+Official guide: https://developers.cloudflare.com/realtime/turn/generate-credentials/
 
 ## 2. Deploy the Worker
 
 1. Create a Cloudflare Worker and deploy `turn-worker/worker.js`.
-2. Add the Worker environment variable `CF_TURN_KEY_ID` with the TURN key ID.
-3. Add the Worker secret `CF_TURN_API_TOKEN` with the API token.
-4. Keep the Worker URL private until configured in the app.
+2. Add these Worker secrets:
+   - `CF_TURN_KEY_ID`: the TURN key ID.
+   - `CF_TURN_KEY_SECRET`: the TURN key secret (the secret returned when creating the TURN key).
+   - `FIREBASE_WEB_API_KEY`: VoxChat's Firebase Web API key, available in the Firebase project configuration.
+3. Deploy the Worker and copy its public URL.
 
-The Worker only accepts requests whose Origin is `https://eshiogiamhedaniel-gif.github.io`, returns no-store responses, and asks Cloudflare for credentials with a 24-hour lifetime.
+The Worker checks the request's Origin and verifies the Firebase ID token against Firebase Authentication before issuing credentials. CORS alone is not treated as authentication. TURN credentials are generated with a 24-hour lifetime and returned with no-store caching.
 
-## 3. Enable it in VoxChat
+## 3. Connect the Worker to VoxChat
 
-In `call.html`, set `TURN_CREDENTIALS_URL` to the deployed Worker URL, for example:
+In `call.html`, replace the empty value below with the deployed Worker URL:
 
 ```js
 const TURN_CREDENTIALS_URL='https://your-worker.your-subdomain.workers.dev';
 ```
 
-Commit the change. The call page will fetch fresh TURN ICE servers before creating its WebRTC connection. If the Worker is not configured or unreachable, VoxChat falls back to its existing STUN-only connection.
+Commit the change. VoxChat will send the signed-in user's Firebase ID token to the Worker and add the returned ICE servers to the WebRTC connection. If the Worker is unavailable, the app falls back to STUN.
+
+## 4. Test
+
+Sign in to VoxChat on two devices and test a voice call and a video call, including across different mobile networks. For a strict relay test, use the browser's WebRTC diagnostics and confirm that a candidate of type `relay` is selected. Do not publish TURN key secrets or copy them into `call.html`.
 
 ## Important
 
-The Worker is source code only until it is deployed and supplied with valid Cloudflare credentials. TURN will not be active in the live app until those setup steps and the URL configuration are completed. Never commit API tokens or TURN secrets.
+The Worker source is committed, but it is not deployed by GitHub Pages. TURN will not be active until you deploy the Worker, add all three Worker secrets, and set `TURN_CREDENTIALS_URL` in `call.html`.

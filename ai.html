@@ -1,0 +1,40 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoxChat AI</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial}
+.top{background:#1f2c34;padding:14px 16px;display:flex;gap:12px;align-items:center;position:sticky;top:0}
+.av{width:42px;height:42px;border-radius:50%;background:#00a884;display:flex;align-items:center;justify-content:center;font-size:22px}
+#msgs{padding:14px 12px 92px}.msg{max-width:85%;width:fit-content;padding:9px 11px;border-radius:9px;margin:6px 0;background:#1f2c34;white-space:pre-wrap}
+.me{margin-left:auto;background:#005c4b}
+.bar{position:fixed;left:0;right:0;bottom:64px;display:flex;gap:6px;padding:7px 8px;background:#0b141a}
+.box{flex:1;min-width:0;background:#1f2c34;border-radius:26px;display:flex;align-items:center;padding:0 12px}
+.box input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;padding:14px 0;font-size:16px}
+.send{width:50px;height:50px;min-width:50px;border-radius:50%;border:0;background:#00a884;color:#fff;font-size:20px}
+</style></head><body>
+<div class="top"><div class="av">🤖</div><div><b>VoxChat AI Assistant</b><div style="color:#8696a0;font-size:12px">online</div></div></div>
+<div id="msgs"><div class="msg">Hello 👋 Na VoxChat AI be this. Ask me anything, or ask how to use VoxChat, send order, call person, send picture or voice note.</div></div>
+<div class="bar"><div class="box"><input id="text" placeholder="Ask VoxChat AI..."></div>
+<button class="send" id="send">➤</button></div>
+<script>
+const msgs=document.getElementById('msgs'),inp=document.getElementById('text');
+function add(t,me){const d=document.createElement('div');d.className='msg'+(me?' me':'');d.textContent=t;msgs.appendChild(d);scrollTo(0,document.body.scrollHeight);return d}
+async function ask(){
+ const q=inp.value.trim();if(!q)return;inp.value='';add(q,1);
+ const wait=add('Typing...');
+ const low=q.toLowerCase();
+ let local='';
+ if(low.includes('order'))local='To send order: open chat with the person, tap 🛒, enter item, quantity, price and delivery address.';
+ else if(low.includes('call'))local='To call: open the person chat, tap 📞 for voice call or 📹 for video call. Allow microphone/camera if Chrome ask.';
+ else if(low.includes('picture')||low.includes('photo')||low.includes('camera'))local='Tap 📷 to take picture/video, or tap 📎 to select picture/video from your gallery.';
+ else if(low.includes('voice'))local='Tap the green 🎤 button, allow microphone, talk, then tap ⏹ to send the voice note.';
+ else if(low.includes('chat')&&low.includes('start'))local='For Chats page, tap the green + button, enter the person number, then start chatting.';
+ if(local){wait.textContent=local;return}
+ try{
+  const r=await fetch('https://text.pollinations.ai/'+encodeURIComponent('Answer short and simple, in Nigerian Pidgin if user used Pidgin: '+q));
+  wait.textContent=(await r.text()).slice(0,1500)||'I no get answer, try again.';
+ }catch(e){wait.textContent='Network slow, I no fit answer now. Try again small time.'}
+ scrollTo(0,document.body.scrollHeight);
+}
+document.getElementById('send').onclick=ask;
+inp.onkeydown=e=>{if(e.key=='Enter')ask()};
+</script><script src="nav.js"></script></body></html>

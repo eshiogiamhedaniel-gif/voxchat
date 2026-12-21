@@ -2,11 +2,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VoxChat</title><style>
 body{margin:0;background:#0d102d;color:#fff;font:15px Arial}
-.app{max-width:600px;margin:auto;padding:20px}
+.app{max-width:600px;margin:auto;padding:20px 20px 90px}
 .card{background:#171b42;border:1px solid #30365f;border-radius:18px;padding:18px;margin:14px 0}
 input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
 .btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;background:#7047ff;color:#fff;font-weight:700;margin:8px 0;text-align:center;text-decoration:none;box-sizing:border-box}
-.grey{background:#292f5d}.muted{color:#aeb4d7}
+.green{background:#1faa59}.grey{background:#292f5d}.muted{color:#aeb4d7}
 .warn{background:#3a2b12;border:1px solid #8a6a1f;border-radius:14px;padding:12px;font-size:13px}
 </style></head><body><div class="app">
 <h1>〰️ VoxChat</h1>
@@ -26,7 +26,7 @@ function form(){main.innerHTML=`<div class="card">
 <p id="err" class="muted"></p>
 <button class="btn" id="login">Sign in</button>
 <button class="btn grey" id="signup">Create account</button></div>
-<div class="warn">🔒 Use strong password. No share password or code with anybody. VoxChat staff go never ask am.</div>`;
+<div class="warn">🔒 Use strong password. No share password or code with anybody.</div>`;
 $('login').onclick=async()=>{try{
  await signInWithEmailAndPassword(auth,clean($('phone').value)+'@voxchat.app',$('pass').value);
 }catch(e){$('err').textContent=e.message}};
@@ -40,14 +40,15 @@ function home(u){const phone=u.email.split('@')[0];
 main.innerHTML=`<div class="card">
 <h2>${u.displayName||'VoxChat user'}</h2>
 <p class="muted">Your number: <b style="color:#fff">+${phone}</b></p>
-<p>Press person number for Chats, then choose:</p>
+<p>For <b>Calls</b>, press person number, then choose:</p>
 <p>📞 Voice call + live transcription<br>
-🎥 Video call + live transcription<br>
-💬 Chat</p>
-<a class="btn" href="chats.html">💬 Open Chats / Contacts</a>
+🎥 Video call + live transcription</p>
+<a class="btn green" href="calls.html">📞 Open Calls</a>
+<a class="btn" href="chats.html">💬 Open Chats</a>
 <button class="btn grey" id="out">Sign out</button></div>
 <div class="warn">🔒 Anti-scammer: unknown number fit call you, but no send money, password, OTP or bank code.</div>`;
 $('out').onclick=()=>signOut(auth);}
-onAuthStateChanged(auth,u=>u?home(u):form());
-setTimeout(()=>{if(!auth.currentUser)form()},5000);
+let done=false;
+onAuthStateChanged(auth,u=>{if(done)return;done=true;u?home(u):form();});
+setTimeout(()=>{if(!done){done=true;form();}},4000);
 </script><script src="nav.js"></script></body></html>

@@ -160,8 +160,17 @@ async function cleanOld(){
 }
 async function start(user){
  const profileSnap=await getDoc(doc(db,'users',user.uid));
- const profile=profileSnap.exists()?profileSnap.data():{};
- my=clean(localStorage.getItem('voxnumber')||profile.number||'');
+ let profile=profileSnap.exists()?profileSnap.data():{};
+ if(!profile.number){
+  const matches=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));
+  if(!matches.empty)profile=matches.docs[0].data();
+ }
+ my=clean(profile.number||localStorage.getItem('voxnumber')||'');
+ if(!my&&localStorage.getItem('voxnumber'))my=clean(localStorage.getItem('voxnumber'));
+ if(my){
+  const phoneSnap=await getDoc(doc(db,'users',my));
+  if(phoneSnap.exists())profile={...profile,...phoneSnap.data()};
+ }
  if(!my){toast('Your phone number is missing. Please sign in again.');location.href='index.html';return}
  myName=profile.name||localStorage.getItem('voxname')||user.displayName||'You';
  localStorage.setItem('voxnumber',my);

@@ -105,7 +105,7 @@
   <script type="module">
     import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
     import {getAuth,setPersistence,browserLocalPersistence,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-    import {getFirestore,doc,setDoc,getDoc} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+    import {getFirestore,doc,setDoc,getDoc,getDocs,query,collection,where} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
     const firebaseConfig = {
       apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',
@@ -157,10 +157,15 @@
     }
     async function checkAccount(user){
       const uidSnap=await getDoc(doc(db,'users',user.uid));
-      const uidProfile=uidSnap.exists()?uidSnap.data():{};
-      const phone=digits(localStorage.getItem('voxnumber')||uidProfile.number||'');
-      const phoneSnap=phone?await getDoc(doc(db,'users',phone)):null;
-      const profile=phoneSnap&&phoneSnap.exists()?phoneSnap.data():uidProfile;
+      let uidProfile=uidSnap.exists()?uidSnap.data():{};
+      if(!uidProfile.number){
+        const matches=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));
+        if(!matches.empty)uidProfile=matches.docs[0].data();
+      }
+      let phone=digits(uidProfile.number||localStorage.getItem('voxnumber')||'');
+      let phoneSnap=phone?await getDoc(doc(db,'users',phone)):null;
+      let profile=phoneSnap&&phoneSnap.exists()?phoneSnap.data():uidProfile;
+      if(!phone&&profile.number)phone=digits(profile.number);
       const status=String(profile.status||'active').toLowerCase();
       if(profile.suspended||profile.deleted||status==='suspended'||status==='banned'||status==='deleted'){
         await signOut(auth);

@@ -29,7 +29,7 @@ input{width:100%;box-sizing:border-box;border:0;border-radius:12px;background:#2
 <div id="sheet"></div><div id="incoming"></div>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import{getAuth,onAuthStateChanged,signInWithEmailAndPassword}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import{getFirestore,collection,query,where,onSnapshot,doc,updateDoc,getDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
@@ -149,8 +149,18 @@ onAuthStateChanged(auth,async u=>{
  if(!u){main.innerHTML='<p class="muted">Sign in with your VoxChat account first. <a href="index.html" style="color:#00a884">Go to login</a></p>';return}
  try{
   const snap=await getDoc(doc(db,'users',u.uid));
-  const profile=snap.exists()?snap.data():{};
-  myPhone=clean(localStorage.getItem('voxnumber')||profile.number||'');
+  let profile=snap.exists()?snap.data():{};
+  if(!profile.number){
+   const matches=await getDocs(query(collection(db,'users'),where('uid','==',u.uid)));
+   if(!matches.empty)profile=matches.docs[0].data();
+  }
+  let myPhone=clean(profile.number||localStorage.getItem('voxnumber')||'');
+  if(!myPhone&&localStorage.getItem('voxnumber'))myPhone=clean(localStorage.getItem('voxnumber'));
+  if(myPhone){
+   const phoneSnap=await getDoc(doc(db,'users',myPhone));
+   if(phoneSnap.exists())profile={...profile,...phoneSnap.data()};
+  }
+  myPhone=clean(myPhone);
   if(!myPhone)throw new Error('Your phone number is missing. Sign out and sign in again.');
   localStorage.setItem('voxnumber',myPhone);
   if(profile.name)localStorage.setItem('voxname',profile.name);

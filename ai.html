@@ -38,8 +38,7 @@ preview=document.getElementById('preview');
 let history=[],selectedFile=null,selectedUrl='';
 
 function add(text,who,file){
- const d=document.createElement('div');
- d.className='msg '+who;
+ const d=document.createElement('div');d.className='msg '+who;
  if(file&&file.type.startsWith('image/')){
   const img=document.createElement('img');img.src=URL.createObjectURL(file);d.appendChild(img);
  }
@@ -68,9 +67,7 @@ fileInput.onchange=()=>{
  const x=document.createElement('button');x.textContent='×';x.onclick=clearFile;preview.appendChild(x);
  q.focus();
 };
-function clearFile(){
- selectedFile=null;fileInput.value='';preview.style.display='none';preview.innerHTML='';
-}
+function clearFile(){selectedFile=null;fileInput.value='';preview.style.display='none';preview.innerHTML=''}
 function fileToDataUrl(file){
  return new Promise((resolve,reject)=>{
   const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);
@@ -86,19 +83,16 @@ function shrinkImage(dataUrl){
    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
    resolve(c.toDataURL('image/jpeg',.82));
   };
-  img.onerror=()=>resolve(dataUrl);
-  img.src=dataUrl;
+  img.onerror=()=>resolve(dataUrl);img.src=dataUrl;
  });
 }
 async function videoFrame(file){
- const url=URL.createObjectURL(file);
- const v=document.createElement('video');
+ const url=URL.createObjectURL(file),v=document.createElement('video');
  v.src=url;v.muted=true;v.playsInline=true;
  await new Promise((res,rej)=>{v.onloadedmetadata=res;v.onerror=rej});
  v.currentTime=Math.min(1,(v.duration||2)/2);
  await new Promise(res=>v.onseeked=res);
- const c=document.createElement('canvas');
- const scale=Math.min(1,1024/v.videoWidth);
+ const c=document.createElement('canvas'),scale=Math.min(1,1024/v.videoWidth);
  c.width=v.videoWidth*scale;c.height=v.videoHeight*scale;
  c.getContext('2d').drawImage(v,0,0,c.width,c.height);
  return {image:c.toDataURL('image/jpeg',.82),duration:Math.round(v.duration||0)};
@@ -107,80 +101,79 @@ async function ocrImage(image){
  try{const r=await Tesseract.recognize(image,'eng');return r.data.text.trim()}
  catch(e){return ''}
 }
-const SYSTEM=`You are VoxChat AI, a brilliant teacher and assistant.
-Answer EVERY question with the deepest, clearest explanation ever, like a perfect school assignment answer.
+const SYSTEM=`You are VoxChat AI, a brilliant teacher. Answer every question with deep, clear, full explanation like a perfect assignment.
+For topic questions use: title, definition, full explanation, types/parts, importance, examples, conclusion.
+Maths: formula and step-by-step working. Religion: respectful deep explanation with references if relevant.
+Coding: full code plus explanation. Picture/video/file: describe everything, extract text, explain deeply.
+Simple English. Do not give short answer unless asked. If unsure, say so.`;
 
-For topic questions, use this structure when it fits:
-📌 Topic title
-1. Definition / Meaning
-2. Full Explanation
-3. Types / Parts / Features
-4. Importance / Uses / Benefits
-5. Examples
-6. Advantages and Disadvantages (if relevant)
-7. Conclusion
-
-Rules:
-- Explain every point well, do not give short answer unless user asks short.
-- Use simple English a student can copy and understand.
-- For maths: show formula, step-by-step working, final answer.
-- For religion: explain respectfully, deeply, with Bible/Quran references if relevant.
-- For science: explain how it works, causes, effects, examples.
-- For coding: give full code and explain each part.
-- For picture/video/file: describe everything you see/read, extract all text, explain meaning deeply, answer the question.
-- Remember conversation context.
-- If unsure, say so. Never invent facts.`;
-
-async function askText(question,extra=''){
- const context=history.slice(-6).map(x=>x.role+': '+x.text).join('\n');
- const prompt=SYSTEM+'\n\nConversation:\n'+context+'\n\n'+extra+'\n\nUser question: '+question+'\n\nDeep detailed answer:';
- const res=await fetch('https://text.pollinations.ai/'+encodeURIComponent(prompt)+'?model=openai');
- if(!res.ok)throw new Error('Server '+res.status);
- const text=(await res.text()).trim();
- if(!text)throw new Error('Empty');
- return text;
-}
-async function askVision(question,image,extra=''){
+async function postAI(messages){
  const res=await fetch('https://text.pollinations.ai/',{
   method:'POST',
   headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({
-   model:'openai',
-   messages:[
-    {role:'system',content:SYSTEM},
-    {role:'user',content:[
-     {type:'text',text:extra+'\n\nUser question: '+question+'\nExplain everything with deepest full details.'},
-     {type:'image_url',image_url:{url:image}}
-    ]}
-   ]
-  })
+  body:JSON.stringify({model:'openai',messages})
  });
- if(!res.ok)throw new Error('Vision server '+res.status);
- const text=(await res.text()).trim();
- if(!text)throw new Error('Empty vision');
- return text;
+ const raw=await res.text();
+ if(!res.ok)throw new Error('Server '+res.status);
+ try{
+  const data=JSON.parse(raw);
+  const text=data.choices?.[0]?.message?.content||data.response||data.text||'';
+  if(text.trim())return text.trim();
+ }catch(e){}
+ if(raw.trim())return raw.trim();
+ throw new Error('Empty answer');
+}
+async function askText(question,extra=''){
+ const messages=[{role:'system',content:SYSTEM}];
+ history.slice(-6).forEach(x=>messages.push({
+  role:x.role=='User'?'user':'assistant',content:x.text
+ }));
+ messages.push({role:'user',content:(extra?extra+'\n\n':'')+question});
+ return postAI(messages);
+}
+async function askVision(question,image,extra=''){
+ return postAI([
+  {role:'system',content:SYSTEM},
+  {role:'user',content:[
+   {type:'text',text:extra+'\n\nQuestion: '+question},
+   {type:'image_url',image_url:{url:image}}
+  ]}
+ ]);
+}
+async function wikiFallback(question){
+ const topic=question.replace(/^(what is|who is|explain|define|tell me about)\s+/i,'').replace(/[?.,]/g,'').trim();
+ const s=await fetch('https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=1&srsearch='+encodeURIComponent(topic));
+ const data=await s.json(),title=data.query?.search?.[0]?.title;
+ if(!title)throw new Error('No result');
+ const p=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(title));
+ const info=await p.json();
+ if(!info.extract)throw new Error('No summary');
+ return info.extract;
 }
 async function getAnswer(question,file){
- if(!file)return askText(question);
+ if(!file){
+  try{return await askText(question)}
+  catch(e){return wikiFallback(question)}
+ }
  if(file.type.startsWith('image/')){
   const image=await shrinkImage(await fileToDataUrl(file));
   try{return await askVision(question,image,'This is a picture the user sent.')}
   catch(e){
    const text=await ocrImage(image);
-   return askText(question,'User sent picture named '+file.name+'. Text inside picture:\n'+(text||'No readable text found.'));
+   return askText(question,'User sent picture '+file.name+'. Text inside:\n'+(text||'No readable text.'));
   }
  }
  if(file.type.startsWith('video/')){
   const frame=await videoFrame(file);
-  const extra='User sent video named '+file.name+', duration about '+frame.duration+' seconds. This image is a frame from the video.';
+  const extra='User sent video '+file.name+', about '+frame.duration+' seconds. This is a frame from it.';
   try{return await askVision(question,frame.image,extra)}
   catch(e){
    const text=await ocrImage(frame.image);
-   return askText(question,extra+' Text in video frame:\n'+(text||'No readable text found.'));
+   return askText(question,extra+' Text in frame:\n'+(text||'No readable text.'));
   }
  }
  const content=(await file.text()).slice(0,30000);
- return askText(question,'User sent text file named '+file.name+'. File content:\n\n'+content);
+ return askText(question,'User sent text file '+file.name+'. Content:\n\n'+content);
 }
 async function send(){
  const file=selectedFile;
@@ -192,8 +185,7 @@ async function send(){
   ?'Explain this picture with full details'
   :'Explain this file with full details';
  q.value='';sendBtn.disabled=true;
- add(question,'me',file);
- clearFile();
+ add(question,'me',file);clearFile();
  const wait=add(file?'Checking your file…':'Thinking deep…','ai');
  try{
   let answer;

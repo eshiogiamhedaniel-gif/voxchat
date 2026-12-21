@@ -11,7 +11,7 @@
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
 .row button{border:0;border-radius:9px;padding:10px 13px;color:#fff;background:#37474f;font-weight:700}
 .row .green{background:#00a884}.row .red{background:#c0392b}.row .orange{background:#e67e22}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 14px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 14px 0}
 .stat{background:#1f2c34;border-radius:14px;padding:16px}.stat b{font-size:26px;display:block}
 </style></head><body>
 <div class="top"><h1>🛡️ VoxChat Admin Control Centre</h1><div class="muted" id="who">Checking admin access...</div></div>
@@ -19,30 +19,37 @@
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,collection,doc,getDoc,setDoc,updateDoc,deleteDoc,onSnapshot,query,orderBy,serverTimestamp,addDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getFirestore,collection,doc,getDoc,setDoc,deleteDoc,onSnapshot,serverTimestamp,addDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),main=document.getElementById('main');
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const when=t=>t?.toDate?t.toDate().toLocaleString():'—';
+const norm=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 let me='',users=[],reports=[],tab='users',search='';
 async function checkAdmin(u){
- me=localStorage.getItem('voxnumber')||u.email.split('@')[0];
+ me=norm(localStorage.getItem('voxnumber')||localStorage.getItem('voxNumber')||u.phoneNumber||(u.email||'').split('@')[0]);
+ if(!me)me=prompt('Enter your admin number e.g. 0803...')||'';
+ me=norm(me);localStorage.setItem('voxnumber',me);
  const ref=doc(db,'users',me),snap=await getDoc(ref),data=snap.data()||{};
  if(data.isAdmin){document.getElementById('who').textContent='Super Admin: +'+me;start();return}
  const code=prompt('🛡️ Admin only.\nEnter admin setup code:');
  if(code=='VOXADMIN2026'){
   await setDoc(ref,{isAdmin:true,adminSince:serverTimestamp()},{merge:true});
-  alert('✅ You don become Super Admin');document.getElementById('who').textContent='Super Admin: +'+me;start();
- }else main.innerHTML='<div class="card"><h3>⛔ Access denied</h3><p class="muted">This dashboard na for authorized administrators only.</p></div>';
+  alert('✅ You don become Super Admin');
+  document.getElementById('who').textContent='Super Admin: +'+me;start();
+ }else main.innerHTML='<div class="card"><h3>⛔ Access denied</h3><p class="muted">Authorized administrators only.</p></div>';
 }
 function start(){
- onSnapshot(collection(db,'users'),s=>{users=[];s.forEach(d=>users.push({id:d.id,...d.data()}));render()});
- onSnapshot(collection(db,'reports'),s=>{reports=[];s.forEach(d=>reports.push({id:d.id,...d.data()}));render()},
- e=>console.log(e.message));
+ onSnapshot(collection(db,'users'),s=>{users=[];
+  s.forEach(d=>{const id=norm(d.id);
+   if(id.length>=10&&id.length<=13&&!users.find(u=>u.id==id))users.push({id,...d.data()})});
+  render()});
+ onSnapshot(collection(db,'reports'),s=>{reports=[];
+  s.forEach(d=>reports.push({id:d.id,...d.data()}));render()},e=>console.log(e.message));
 }
 function isOnline(u){return u.online&&u.lastSeen?.toDate&&(Date.now()-u.lastSeen.toDate())<45000}
 async function setStatus(u,status){
- let msg='';
+ if(!u)return;let msg='';
  if(status!='active'){
   msg=prompt((status=='banned'?'Ban':'Suspend')+' +'+u.id+'\nWrite message wey user go see:',
   status=='banned'?'Your account don ban for breaking VoxChat rules.':'Your account don suspend. Contact support.');
@@ -55,32 +62,31 @@ async function setStatus(u,status){
 async function sendNotice(u){
  const msg=prompt('Send admin message to +'+u.id+':');if(!msg)return;
  await setDoc(doc(db,'users',u.id),{adminMessage:msg,adminMessageAt:serverTimestamp()},{merge:true});
- alert('✅ Message saved for user');
+ alert('✅ Message saved');
 }
 function userCard(u){
  const st=u.status||'active',on=isOnline(u);
- return `<div class="card"><h3>${esc(u.name||'VoxChat User')} <span class="badge ${st=='active'?'':st=='banned'?'red':'grey'}">${st}</span>
+ return `<div class="card"><h3>${esc(u.name||'VoxChat User')}
+ <span class="badge ${st=='active'?'':st=='banned'?'red':'grey'}">${st}</span>
  ${u.isAdmin?'<span class="badge">ADMIN</span>':''}</h3>
  <div class="muted">📱 +${esc(u.id)}<br>${on?'🟢 Online now':'⚪ Offline'} · Last seen: ${when(u.lastSeen)}
  ${u.suspensionMessage?'<br>⚠️ '+esc(u.suspensionMessage):''}</div>
- <div class="row">
- <button class="orange" onclick="adminAct('${u.id}','suspended')">Suspend</button>
+ <div class="row"><button class="orange" onclick="adminAct('${u.id}','suspended')">Suspend</button>
  <button class="red" onclick="adminAct('${u.id}','banned')">Ban</button>
  <button class="green" onclick="adminAct('${u.id}','active')">Reactivate</button>
- <button onclick="adminNotice('${u.id}')">✉️ Message</button>
- </div></div>`;
+ <button onclick="adminNotice('${u.id}')">✉️ Message</button></div></div>`;
 }
-window.adminAct=(id,st)=>setStatus(users.find(u=>u.id==id),st);
-window.adminNotice=id=>sendNotice(users.find(u=>u.id==id));
+window.adminAct=(id,st)=>setStatus(users.find(u=>u.id==id)||{id},st);
+window.adminNotice=id=>sendNotice(users.find(u=>u.id==id)||{id});
 window.delReport=async id=>{if(confirm('Delete this report?'))await deleteDoc(doc(db,'reports',id))};
-window.banReported=id=>{const u=users.find(x=>x.id==id)||{id};setStatus(u,'banned')};
+window.banReported=id=>setStatus(users.find(x=>x.id==id)||{id},'banned');
 function render(){
  const online=users.filter(isOnline).length;
  const suspended=users.filter(u=>u.status&&u.status!='active').length;
  let body='';
  if(tab=='users'||tab=='activity'||tab=='suspension'){
   let list=users.filter(u=>(u.id+' '+(u.name||'')).toLowerCase().includes(search));
-  if(tab=='activity')list=list.sort((a,b)=>isOnline(b)-isOnline(a));
+  if(tab=='activity')list=[...list].sort((a,b)=>isOnline(b)-isOnline(a));
   if(tab=='suspension')list=list.filter(u=>u.status&&u.status!='active');
   body=`<input class="search" id="search" placeholder="🔍 Search name or number" value="${esc(search)}">
   ${list.length?list.map(userCard).join(''):'<p class="muted" style="padding:16px">No user found.</p>'}`;
@@ -89,14 +95,16 @@ function render(){
   body=reports.length?reports.map(r=>`<div class="card"><h3>🚩 ${esc(r.reason||'Report')}</h3>
   <div class="muted">Reported: +${esc(r.reported)}<br>By: +${esc(r.from)}<br>${when(r.time)}</div>
   <div class="row"><button class="red" onclick="banReported('${r.reported}')">Ban reported</button>
-  <button onclick="delReport('${r.id}')">Dismiss report</button></div></div>`).join('')
+  <button onclick="delReport('${r.id}')">Dismiss</button></div></div>`).join('')
   :'<p class="muted" style="padding:16px">No report yet ✅</p>';
  }
  if(tab=='security'){
-  const suspicious=reports.reduce((a,r)=>{a[r.reported]=(a[r.reported]||0)+1;return a},{});
-  const list=Object.entries(suspicious).sort((a,b)=>b[1]-a[1]);
-  body=`<div class="card"><h3>🔐 Security Centre</h3><p class="muted">Accounts with many reports need attention. Login history go show as last-seen activity for Activity tab.</p></div>
-  ${list.length?list.map(([n,c])=>`<div class="card"><h3>+${esc(n)} <span class="badge red">${c} reports</span></h3>
+  const counts=reports.reduce((a,r)=>{a[r.reported]=(a[r.reported]||0)+1;return a},{});
+  const list=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+  body=`<div class="card"><h3>🔐 Security Centre</h3>
+  <p class="muted">Accounts with many reports need attention.</p></div>
+  ${list.length?list.map(([n,c])=>`<div class="card"><h3>+${esc(n)}
+  <span class="badge red">${c} reports</span></h3>
   <div class="row"><button class="orange" onclick="adminAct('${n}','suspended')">Suspend</button>
   <button class="red" onclick="banReported('${n}')">Ban</button></div></div>`).join('')
   :'<p class="muted" style="padding:16px">No suspicious account ✅</p>'}`;
@@ -106,17 +114,15 @@ function render(){
  <div class="stat"><b>${online}</b>Online now</div>
  <div class="stat"><b>${suspended}</b>Suspended / banned</div>
  <div class="stat"><b>${reports.length}</b>Reports</div></div>
- <div class="tabs">
- ${[['users','👥 Users'],['activity','📡 Activity'],['suspension','⛔ Suspension'],['reports','🚩 Reports'],['security','🔐 Security']]
- .map(([k,label])=>`<button class="${tab==k?'on':''}" onclick="setTab('${k}')">${label}</button>`).join('')}
- </div>${body}`;
+ <div class="tabs">${[['users','👥 Users'],['activity','📡 Activity'],['suspension','⛔ Suspension'],['reports','🚩 Reports'],['security','🔐 Security']]
+ .map(([k,label])=>`<button class="${tab==k?'on':''}" onclick="setTab('${k}')">${label}</button>`).join('')}</div>${body}`;
  const s=document.getElementById('search');
  if(s)s.oninput=()=>{search=s.value.toLowerCase();const pos=s.selectionStart;render();
   const n=document.getElementById('search');n.focus();n.setSelectionRange(pos,pos)};
 }
 window.setTab=t=>{tab=t;render()};
 onAuthStateChanged(auth,u=>{
- if(!u){main.innerHTML='<div class="card"><h3>Login first</h3><p class="muted"><a href="index.html" style="color:#00a884">Go login</a>, then return here.</p></div>';return}
+ if(!u){main.innerHTML='<div class="card"><h3>Login first</h3><p class="muted"><a href="index.html" style="color:#00a884">Go login</a></p></div>';return}
  checkAdmin(u).catch(e=>main.innerHTML='<div class="card">Error: '+esc(e.message)+'</div>');
 });
 </script></body></html>

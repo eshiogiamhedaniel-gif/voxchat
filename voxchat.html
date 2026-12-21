@@ -154,8 +154,8 @@ async function home(){apply();peer=null;me={};
  dots.onclick=()=>menu.style.display=menu.style.display=='block'?'none':'block';
  document.querySelectorAll('#menu button').forEach(b=>b.onclick=()=>menuItem(b.dataset.a));
  let us=await getDocs(collection(db,'users')),bl=getS('blocked',[]);
- users=us.docs.filter(d=>d.id!=user.uid&&!bl.includes(d.id)).map(d=>({uid:d.id,...d.data()}));
- list.innerHTML=users.map((c,i)=>'<button class="row" data-i="'+i+'"><b>'+esc(c.name||c.email)+'</b><br>'+show(c.phone)+'</button>').join('')||'No users';
+ let ms=await getDocs(collection(db,'messages')),un={};ms.docs.forEach(d=>{let m=d.data();if(m.to==user.uid&&!m.read)un[m.from]=(un[m.from]||0)+1});users=us.docs.filter(d=>d.id!=user.uid&&!bl.includes(d.id)).map(d=>({uid:d.id,...d.data()}));for(let c of users){let id=[user.uid,c.uid].sort().join('_'),ms=await getDocs(collection(db,'chats',id,'messages'));un[c.uid]=ms.docs.filter(d=>d.data().to==user.uid&&!d.data().read).length}
+ list.innerHTML=users.map((c,i)=>'<button class="row" data-i="'+i+'"><b>'+esc(c.name||c.email)+'</b>'+(un[c.uid]?' 🔴'+un[c.uid]:'')+'<br>'+show(c.phone)+'</button>').join('')||'No users';
  document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>openChat(users[+b.dataset.i]))}
 function bubble(t,mine){$('msgs').innerHTML+='<p style="text-align:'+(mine?'right':'left')+'"><span class="b '+(mine?'mine':'theirs')+'">'+esc(t)+'</span></p>'}
 async function askAI(q){try{let r=await fetch('https://text.pollinations.ai/'+encodeURIComponent('Answer simply: '+q.slice(0,1000)));
@@ -178,7 +178,7 @@ function openChat(c){peer=c;
  back.onclick=()=>{if(unsub)unsub();home()};
  callBtn.onclick=async()=>{await addDoc(collection(db,'calls'),{from:user.uid,to:c.uid,fromName:me.name,status:'ringing',t:serverTimestamp()});notify('📞 Calling',c.name,'call')};
  unsub=onSnapshot(query(collection(db,'chats',chatId(),'messages'),orderBy('t')),s=>{
-  msgs=s.docs.map(d=>({id:d.id,...d.data()}));
+  msgs=s.docs.map(d=>({id:d.id,...d.data()}));msgs.forEach(m=>{if(m.to==user.uid&&!m.read)setDoc(doc(db,'chats',chatId(),'messages',m.id),{read:true},{merge:true})});
   $('msgs').innerHTML=msgs.map((m,i)=>{let mine=m.from==user.uid,body=esc(m.text);
    if(m.image)body='<img src="'+m.image+'">';else if(m.video)body='<video controls src="'+m.video+'"></video>';
    else if(m.audio)body='<audio controls src="'+m.audio+'"></audio>';

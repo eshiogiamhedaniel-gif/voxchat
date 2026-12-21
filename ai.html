@@ -24,7 +24,8 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 <button class="round" id="send">➤</button></div>
 <script>
 const chat=document.getElementById('chat'),q=document.getElementById('q'),fileInput=document.getElementById('file');
-let selected=null,history=[];\n// API keys are stored only in this browser; never commit a private key to GitHub.
+let selected=null,history=[];
+// API keys are stored only in this browser; never commit a private key to GitHub.
 document.getElementById('keyBtn').onclick=()=>{
  const key=prompt('Paste your Gemini API key here',localStorage.getItem('vox_gemini_key')||'');
  if(key!==null){if(key.trim()){localStorage.setItem('vox_gemini_key',key.trim());alert('AI key saved on this device. Do not share it.')}else{localStorage.removeItem('vox_gemini_key');alert('AI key cleared.')}}

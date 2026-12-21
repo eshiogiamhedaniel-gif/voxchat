@@ -7,20 +7,24 @@
 .search{margin:10px 14px;background:#1f2c34;border-radius:24px;padding:12px 16px;color:#8696a0}
 .item{display:flex;gap:13px;padding:13px 16px;cursor:pointer}.item:active{background:#1f2c34}
 .av{width:50px;height:50px;border-radius:50%;background:#00a884;color:#fff;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:700;flex:none}
-.av.s{width:40px;height:40px;font-size:17px}
-.name{font-size:17px}.last{color:#8696a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65vw;margin-top:3px}
-.time{margin-left:auto;color:#8696a0;font-size:12px}.fab{position:fixed;right:18px;bottom:92px;width:58px;height:58px;border-radius:17px;border:0;background:#00a884;color:#fff;font-size:30px}
-#msgs{padding:14px 12px 92px;min-height:75vh;background:#0b141a;background-image:radial-gradient(#ffffff10 1px,transparent 1px);background-size:22px 22px}
+.av.s{width:40px;height:40px;font-size:17px}.name{font-size:17px}
+.last{color:#8696a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65vw;margin-top:3px}
+.time{margin-left:auto;color:#8696a0;font-size:12px}
+.fab{position:fixed;right:18px;bottom:92px;width:58px;height:58px;border-radius:17px;border:0;background:#00a884;color:#fff;font-size:30px}
+#msgs{padding:14px 12px 92px;min-height:75vh;background-image:radial-gradient(#ffffff10 1px,transparent 1px);background-size:22px 22px}
 .day{text-align:center;margin:12px}.day span{background:#1f2c34;color:#8696a0;padding:6px 12px;border-radius:8px;font-size:12px}
-.msg{max-width:82%;width:fit-content;padding:8px 10px 5px;border-radius:9px;margin:5px 0;background:#1f2c34;white-space:pre-wrap;word-break:break-word;box-shadow:0 1px 1px #0008}
+.msg{max-width:82%;width:fit-content;padding:6px;border-radius:9px;margin:5px 0;background:#1f2c34;white-space:pre-wrap;word-break:break-word}
 .me{margin-left:auto;background:#005c4b}.meta{text-align:right;color:#ffffff99;font-size:11px;margin-top:3px}.tick{color:#53bdeb}
+.msg img,.msg video{max-width:260px;width:100%;border-radius:7px;display:block}
 .bar{position:fixed;left:0;right:0;bottom:64px;display:flex;gap:7px;padding:7px;background:#0b141a}
-.box{flex:1;background:#1f2c34;border-radius:26px;display:flex;align-items:center;padding:0 13px;gap:11px}
+.box{flex:1;background:#1f2c34;border-radius:26px;display:flex;align-items:center;padding:0 12px;gap:10px}
 .box input{flex:1;background:none;border:0;outline:0;color:#fff;padding:14px 0;font-size:16px;min-width:0}
 .send{width:50px;height:50px;border-radius:50%;border:0;background:#00a884;color:#fff;font-size:21px;flex:none}
 .btn{border:0;border-radius:8px;padding:10px;background:#00a884;color:#fff;font-weight:700;width:100%;margin-top:7px}
 .red{background:#c0392b}.muted{color:#8696a0;padding:16px}
 </style></head><body><main id="main">Loading...</main>
+<input id="cam" type="file" accept="image/*,video/*" capture="environment" hidden>
+<input id="file" type="file" accept="image/*,video/*" hidden>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
@@ -30,14 +34,34 @@ const auth=getAuth(app),db=getFirestore(app),main=document.getElementById('main'
 const $=i=>document.getElementById(i),esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 const tm=t=>t?.toDate?t.toDate().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
-let me='',other='',chatId='',unsub=null;
+let me='',other='',chatId='',unsub=null,sendMsg=null;
+async function handleFile(f){
+ if(!f||!sendMsg)return;
+ try{
+  if(f.type.startsWith('image/')){
+   const img=new Image();img.src=URL.createObjectURL(f);await img.decode();
+   const sc=Math.min(1,800/img.width),cv=document.createElement('canvas');
+   cv.width=img.width*sc;cv.height=img.height*sc;
+   cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+   await sendMsg({type:'image',media:cv.toDataURL('image/jpeg',.6),text:'📷 Photo'});
+  }else if(f.type.startsWith('video/')){
+   if(f.size>700000)return alert('Video too big for now. Choose video under 700KB, or we setup Storage.');
+   const r=new FileReader();r.onload=()=>sendMsg({type:'video',media:r.result,text:'🎥 Video'});
+   r.readAsDataURL(f);
+  }
+ }catch(e){alert('No fit send: '+e.message)}
+}
+$('cam').onchange=e=>handleFile(e.target.files[0]);
+$('file').onchange=e=>handleFile(e.target.files[0]);
 function list(){
- if(unsub)unsub();
- main.innerHTML=`<div class="top"><h1>VoxChat</h1><span class="icon">📷</span><span class="icon">⋮</span></div>
+ if(unsub)unsub();sendMsg=null;
+ main.innerHTML=`<div class="top"><h1>VoxChat</h1><span class="icon" id="topcam">📷</span><span class="icon">⋮</span></div>
  <div class="search">🔍&nbsp; Ask Meta AI or Search</div><div id="recent"><p class="muted">Loading chats...</p></div>
  <button class="fab" id="new">＋</button>`;
- $('new').onclick=()=>{const n=prompt('Enter person number e.g. 0803...');if(!n)return;
-  other=clean(n);if(other.length<10||other==me)return alert('Enter correct number');openChat()};
+ const ask=()=>{const n=prompt('Enter person number e.g. 0803...');if(!n)return false;
+  other=clean(n);if(other.length<10||other==me){alert('Enter correct number');return false}return true};
+ $('new').onclick=()=>{if(ask())openChat()};
+ $('topcam').onclick=async()=>{if(ask()){await openChat();$('cam').click()}};
  const q=query(collection(db,'chats'),where('participants','array-contains',me));
  unsub=onSnapshot(q,s=>{
   $('recent').innerHTML=s.empty?'<p class="muted">No chat yet. Tap + start chat.</p>':'';
@@ -57,12 +81,12 @@ async function openChat(){
  <span class="icon" onclick="location.href='calls.html'">📞</span><span class="icon">⋮</span></div>
  <div id="msgs">Loading...</div>
  <div class="bar"><div class="box"><span>😊</span><input id="text" placeholder="Message">
- <span class="icon" id="order" title="Order">🛒</span><span>📎</span><span>📷</span></div>
- <button class="send" id="send">🎤</button></div>`;
- $('back').onclick=list;
- const inp=$('text');
- inp.oninput=()=>$('send').textContent=inp.value.trim()?'➤':'🎤';
- const sendMsg=async(data)=>{
+ <span class="icon" id="order">🛒</span><span class="icon" id="attach">📎</span>
+ <span class="icon" id="camera">📷</span></div><button class="send" id="send">🎤</button></div>`;
+ $('back').onclick=list;$('camera').onclick=()=>$('cam').click();
+ $('attach').onclick=()=>$('file').click();
+ const inp=$('text');inp.oninput=()=>$('send').textContent=inp.value.trim()?'➤':'🎤';
+ sendMsg=async(data)=>{
   await addDoc(collection(db,'chats',chatId,'messages'),{from:me,time:serverTimestamp(),...data});
   await setDoc(doc(db,'chats',chatId),{participants:[me,other],lastText:data.text,updated:serverTimestamp()},{merge:true})};
  $('send').onclick=async()=>{const t=inp.value.trim();if(!t)return;inp.value='';$('send').textContent='🎤';
@@ -82,8 +106,10 @@ async function openChat(){
   $('msgs').innerHTML='<div class="day"><span>Today</span></div>';
   s.forEach(d=>{const m=d.data(),div=document.createElement('div');
    div.className='msg'+(m.from==me?' me':'');
-   div.innerHTML=esc(m.text).replace(/\n/g,'<br>')+
-    `<div class="meta">${tm(m.time)} ${m.from==me?'<span class="tick">✓✓</span>':''}</div>`;
+   let body=esc(m.text).replace(/\n/g,'<br>');
+   if(m.type=='image')body=`<img src="${m.media}">`;
+   if(m.type=='video')body=`<video src="${m.media}" controls playsinline></video>`;
+   div.innerHTML=body+`<div class="meta">${tm(m.time)} ${m.from==me?'<span class="tick">✓✓</span>':''}</div>`;
    if(m.type=='order'&&m.from!=me&&m.status=='Pending'){
     const a=document.createElement('button');a.className='btn';a.textContent='✅ Accept Order';
     const r=document.createElement('button');r.className='btn red';r.textContent='❌ Decline Order';

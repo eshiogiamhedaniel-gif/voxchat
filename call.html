@@ -7,21 +7,22 @@
 #avatar{width:92px;height:92px;border-radius:50%;background:#7047ff;display:grid;place-items:center;font-size:40px;font-weight:700;margin:auto}
 h1{margin:12px 0 4px;font-size:26px}#status{color:#cfd8dc}
 #local{position:fixed;right:12px;top:12px;width:92px;height:128px;object-fit:cover;border-radius:14px;border:2px solid #fff;display:none;background:#000;z-index:3}
-#captions{position:fixed;left:12px;right:12px;bottom:104px;z-index:4;max-height:118px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;pointer-events:none}
+#captions{position:fixed;left:12px;right:12px;bottom:122px;z-index:4;max-height:118px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;pointer-events:none}
 .line{background:rgba(0,0,0,.68);padding:7px 11px;border-radius:11px;line-height:1.35;font-size:14px;width:fit-content;max-width:100%}
 .line b{color:#25d366}.line.me b{color:#b39dff}
-#sheet{position:fixed;left:10px;right:10px;bottom:14px;background:rgba(24,31,36,.96);border-radius:30px;padding:13px 8px;z-index:5}
+#sheet{position:fixed;left:10px;right:10px;bottom:14px;background:rgba(24,31,36,.98);border-radius:30px;padding:13px 8px;z-index:50}
 .grid{display:grid;grid-template-columns:repeat(6,1fr);text-align:center}
 button{border:0;background:none;color:#fff;font:11px Arial;cursor:pointer}
-.circle{width:52px;height:52px;border-radius:50%;background:#2a343b;display:grid;place-items:center;font-size:23px;margin:0 auto 5px}
+.circle{width:50px;height:50px;border-radius:50%;background:#2a343b;display:grid;place-items:center;font-size:22px;margin:0 auto 5px}
 .on .circle{background:#fff;color:#111}
-#end .circle{background:#f51f4b;transform:rotate(135deg)}
-#menu{display:none;position:fixed;left:24px;right:24px;bottom:112px;background:#202c33;border-radius:18px;padding:8px;z-index:6}
+#end{display:block!important;visibility:visible!important;opacity:1!important}
+#end .circle{background:#f51f4b!important;transform:rotate(135deg)}
+#menu{display:none;position:fixed;left:24px;right:24px;bottom:122px;background:#202c33;border-radius:18px;padding:8px;z-index:60}
 #menu button{display:block;width:100%;text-align:left;padding:14px;font-size:15px}
-#toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#202c33;padding:9px 15px;border-radius:20px;display:none;z-index:9;white-space:nowrap}
+#toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#202c33;padding:9px 15px;border-radius:20px;display:none;z-index:99;white-space:nowrap}
 </style></head><body>
 <video id="remote" autoplay playsinline></video>
-<div id="top"><div id="avatar">?</div><h1 id="name">Call</h1><div id="status">Starting…</div></div>
+<div id="top"><div id="avatar">?</div><h1 id="name">Call</h1><div id="status">Ringing…</div></div>
 <video id="local" autoplay muted playsinline></video>
 <div id="captions"></div><div id="toast"></div>
 <div id="menu">
@@ -46,16 +47,17 @@ import{getFirestore,doc,setDoc,updateDoc,getDocs,deleteDoc,collection,addDoc,onS
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i);
 const q=new URLSearchParams(location.search);
-const peer=q.get('to')||q.get('from')||q.get('phone')||'';
+const clean=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
+const peer=clean(q.get('to')||q.get('from')||q.get('phone')||'');
 const incoming=q.get('incoming')=='1'||!!q.get('from');
 let my='',myName='You',peerName=q.get('name')||peer,room='',pc,localStream,remoteStream=new MediaStream();
-let connected=false,seconds=0,timer,speakerOn=true,facing='user',muted=false,ended=false;
+let connected=false,seconds=0,timer,speakerOn=true,facing='user',muted=false,ended=false,ringTimeout=null;
 let videoOn=q.get('type')=='video'||q.get('video')=='1';
 let recognition=null,recRunning=false,lastInterimSent=0,lines=new Map(),ccOn=true,ccStatus='🎙️ Live transcription ON, talk…';
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function contactName(phone,fallback){
  try{const cs=JSON.parse(localStorage.getItem('voxcontacts_'+my)||'[]');
-  const c=cs.find(x=>x.phone==phone);if(c)return c.name;}catch(e){}
+  const c=cs.find(x=>clean(x.phone)==clean(phone));if(c)return c.name;}catch(e){}
  return fallback||('+'+phone);
 }
 $('remote').srcObject=remoteStream;$('remoteAudio').srcObject=remoteStream;
@@ -74,10 +76,24 @@ function startRing(inc){stopRing();try{
  beep();ringTimer=setInterval(beep,inc?650:1100);
 }catch(e){}}
 function stopRing(){clearInterval(ringTimer);try{ringOsc&&ringOsc.stop()}catch(e){}ringOsc=null}
-function setConnected(){if(connected)return;connected=true;stopRing();
+function setConnected(){
+ if(connected)return;connected=true;
+ stopRing();clearTimeout(ringTimeout);
  $('status').textContent='00:00';
  timer=setInterval(()=>{seconds++;
-  $('status').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')},1000)}
+  $('status').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')},1000);
+}
+/* Auto end after 1 minute if nobody pick */
+function startRingTimeout(){
+ clearTimeout(ringTimeout);
+ ringTimeout=setTimeout(()=>{
+  if(!connected&&!ended){
+   $('status').textContent='No answer';
+   toast('No answer, call ended');
+   finish(true,'missed');
+  }
+ },60000);
+}
 /* ---------- LIVE TRANSCRIPTION ---------- */
 function drawLines(){
  const arr=[...lines.values()].filter(x=>x.text).sort((a,b)=>a.t-b.t).slice(-4);
@@ -113,10 +129,8 @@ function startTranscription(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){ccStatus='❌ Live transcription need Chrome browser';drawLines();toast(ccStatus);return}
  recognition=new SR();
- recognition.continuous=false;
- recognition.interimResults=true;
- recognition.lang='en-US';
- recognition.maxAlternatives=1;
+ recognition.continuous=false;recognition.interimResults=true;
+ recognition.lang='en-US';recognition.maxAlternatives=1;
  recognition.onstart=()=>{recRunning=true;ccStatus='🎙️ Listening… talk now';drawLines()};
  recognition.onresult=e=>{
   let interim='';
@@ -162,7 +176,7 @@ async function cleanOld(){
  }
 }
 async function start(user){
- my=user.email.split('@')[0];
+ my=clean(user.email.split('@')[0]);
  myName=user.displayName||localStorage.getItem('voxname_'+my)||'You';
  peerName=contactName(peer,peerName);
  $('name').textContent=peerName;
@@ -186,8 +200,8 @@ async function start(user){
    $('top').style.visibility='hidden'}};
  pc.onconnectionstatechange=()=>{
   if(pc.connectionState=='connected')setConnected();
-  if(['failed','disconnected'].includes(pc.connectionState))
-   $('status').textContent='Connection weak…'};
+  if(['failed','disconnected'].includes(pc.connectionState)&&!connected)
+   $('status').textContent='Ringing…'};
  const callRef=doc(db,'calls',room);
  const myCand=collection(db,'calls',room,incoming?'calleeCandidates':'callerCandidates');
  const otherCand=collection(db,'calls',room,incoming?'callerCandidates':'calleeCandidates');
@@ -202,38 +216,41 @@ async function start(user){
  },e=>{ccStatus='❌ Caption listen error: '+e.message;drawLines()});
  drawLines();startTranscription();
  if(!incoming){
-  $('status').textContent='Ringing…';startRing(false);
+  $('status').textContent='Ringing…';
+  startRing(false);startRingTimeout();
   await cleanOld();
   const offer=await pc.createOffer();await pc.setLocalDescription(offer);
   await setDoc(callRef,{caller:my,callee:peer,callerName:myName,
    offer:{type:offer.type,sdp:offer.sdp},answer:null,
-   status:'calling',type:videoOn?'video':'voice',video:videoOn,
+   status:'ringing',type:videoOn?'video':'voice',video:videoOn,
    createdAt:serverTimestamp()});
   onSnapshot(callRef,async s=>{const d=s.data();if(!d)return;
    if(d.answer&&!pc.currentRemoteDescription){
     await pc.setRemoteDescription(d.answer);setConnected()}
-   if(d.status=='ended')finish(false)});
+   if(['ended','missed'].includes(d.status)&&!connected)finish(false)});
  }else{
-  $('status').textContent='Incoming call…';startRing(true);
+  $('status').textContent='Ringing…';
+  startRing(true);startRingTimeout();
   onSnapshot(callRef,async s=>{const d=s.data();if(!d)return;
-   if(d.status=='ended'){finish(false);return}
+   if(['ended','missed'].includes(d.status)){finish(false);return}
    if(d.offer&&!pc.currentRemoteDescription){
     await pc.setRemoteDescription(d.offer);
     const answer=await pc.createAnswer();
     await pc.setLocalDescription(answer);
     await updateDoc(callRef,{answer:{type:answer.type,sdp:answer.sdp},
-     status:'connected'});setConnected()}});
+     status:'connected',answered:true});setConnected()}});
  }
 }
-async function finish(send=true){
+async function finish(send=true,status='ended'){
  if(ended)return;ended=true;
- stopRing();clearInterval(timer);muted=true;
+ stopRing();clearInterval(timer);clearTimeout(ringTimeout);muted=true;
  try{recognition&&recognition.stop()}catch(e){}
- if(send&&room)try{await updateDoc(doc(db,'calls',room),{status:'ended'})}catch(e){}
+ if(send&&room)try{await updateDoc(doc(db,'calls',room),{status})}catch(e){}
  localStream&&localStream.getTracks().forEach(t=>t.stop());
- pc&&pc.close();location.href='calls.html';
+ pc&&pc.close();
+ setTimeout(()=>location.href='calls.html',status=='missed'?1200:0);
 }
-$('end').onclick=()=>finish(true);
+$('end').onclick=()=>finish(true,'ended');
 $('mute').onclick=()=>{
  const t=localStream.getAudioTracks()[0];t.enabled=!t.enabled;muted=!t.enabled;
  $('mute').classList.toggle('on',muted);

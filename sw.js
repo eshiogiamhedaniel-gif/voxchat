@@ -1,18 +1,40 @@
-const CACHE='voxchat-v1';
-const FILES=['./','index.html','chats.html','calls.html','community.html','ai.html','nav.js'];
-self.addEventListener('install',e=>{
- e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));
+const CACHE='voxchat-v2';
+const FILES=['./','index.html','chats.html','calls.html','call.html','community.html','ai.html','profile.html','nav.js'];
+self.addEventListener('install',event=>{
+ event.waitUntil((async()=>{
+  const cache=await caches.open(CACHE);
+  await Promise.all(FILES.map(async file=>{
+   try{await cache.add(new Request(file,{cache:'reload'}));}catch(error){}
+  }));
+  await self.skipWaiting();
+ })());
 });
-self.addEventListener('activate',e=>{
- e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!=CACHE).map(k=>caches.delete(k)))));
+self.addEventListener('activate',event=>{
+ event.waitUntil((async()=>{
+  const keys=await caches.keys();
+  await Promise.all(keys.filter(key=>key.startsWith('voxchat-')&&key!==CACHE).map(key=>caches.delete(key)));
+  await self.clients.claim();
+ })());
 });
-self.addEventListener('fetch',e=>{
- if(e.request.method!='GET')return;
- e.respondWith(
-  fetch(e.request).then(r=>{
-   const copy=r.clone();
-   caches.open(CACHE).then(c=>c.put(e.request,copy));
-   return r;
-  }).catch(()=>caches.match(e.request).then(r=>r||caches.match('chats.html')))
- );
+self.addEventListener('fetch',event=>{
+ const request=event.request;
+ if(request.method!=='GET'||new URL(request.url).origin!==self.location.origin)return;
+ event.respondWith((async()=>{
+  try{
+   const response=await fetch(request,{cache:'no-store'});
+   if(response&&response.ok){
+    const cache=await caches.open(CACHE);
+    cache.put(request,response.clone()).catch(()=>{});
+   }
+   return response;
+  }catch(error){
+   const cached=await caches.match(request);
+   if(cached)return cached;
+   if(request.mode==='navigate'){
+    const fallback=await caches.match('./');
+    if(fallback)return fallback;
+   }
+   return new Response('VoxChat is offline. Check your internet connection and reload.',{status:503,headers:{'Content-Type':'text/plain;charset=UTF-8'}});
+  }
+ })());
 });

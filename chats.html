@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="style.css?v=2">
 <style>
 #msgs{background:#ece5dd;min-height:55vh;padding:10px;border-radius:10px;margin-bottom:70px}
-.bubble{display:inline-block;max-width:78%;padding:8px 12px;border-radius:10px;margin:3px 0;text-align:left;word-break:break-word}
+.bubble{display:inline-block;max-width:78%;padding:8px 12px;border-radius:10px;margin:3px 0;text-align:left;word-break:break-word;white-space:pre-wrap}
 .mine{background:#dcf8c6}.theirs{background:#fff}
 .bubble img,.bubble video{max-width:230px;border-radius:8px}
 #bar{position:fixed;left:8px;right:8px;bottom:58px;display:flex;gap:6px;align-items:center;z-index:5}
@@ -22,6 +22,7 @@
 #preview{width:100%;height:82%;object-fit:cover}
 #cameraView button{font-size:17px;padding:12px 16px;margin:6px;border:none;border-radius:24px}
 #snapBtn{background:#fff}#recBtn{background:red;color:#fff}
+#aiBtn{width:100%;padding:14px;font-size:18px;border:none;border-radius:12px;background:#00a884;color:#fff;margin:10px 0}
 </style>
 </head>
 <body>
@@ -49,8 +50,11 @@ function login(){
  }catch(e){$('err').textContent=e.message}};
 }
 async function home(){
- $('main').innerHTML=`<h2>Chats</h2><input id="addPhone" placeholder="Add by phone number">
+ $('main').innerHTML=`<h2>Chats</h2>
+ <button id="aiBtn">🤖 VoxChat AI</button>
+ <input id="addPhone" placeholder="Add by phone number">
  <button id="add">Add</button><div id="list"><p>Loading users...</p></div>`;
+ $('aiBtn').onclick=openAI;
  try{
   const snap=await getDocs(collection(db,'users'));
   allUsers=snap.docs.filter(d=>d.id!==user.uid).map(d=>({uid:d.id,...d.data()}));
@@ -61,6 +65,36 @@ async function home(){
   const c=allUsers.find(x=>digits(x.phone)===digits($('addPhone').value));
   c?openChat(c):alert('No user with that phone. Tap name from list below.');
  };
+}
+function addBubble(text,mine){
+ $('msgs').innerHTML+=`<p style="text-align:${mine?'right':'left'}"><span class="bubble ${mine?'mine':'theirs'}">${esc(text)}</span></p>`;
+ window.scrollTo(0,document.body.scrollHeight);
+}
+function openAI(){
+ if(unsub)unsub();
+ $('main').innerHTML=`<button id="back">Back</button><h2>🤖 VoxChat AI</h2>
+ <div id="msgs"></div>
+ <div id="bar"><div id="box"><input id="text" placeholder="Ask VoxChat AI anything"></div>
+ <button id="send">➤</button></div>`;
+ $('back').onclick=home;
+ addBubble('Hello! I be VoxChat AI. Ask me anything.',false);
+ const ask=async()=>{
+  const q=$('text').value.trim();if(!q)return;
+  $('text').value='';addBubble(q,true);addBubble('Typing...',false);
+  const typing=$('msgs').lastElementChild;
+  try{
+   const prompt='You are VoxChat AI, a helpful assistant. Answer clearly and briefly. User: '+q;
+   const res=await fetch('https://text.pollinations.ai/'+encodeURIComponent(prompt));
+   if(!res.ok)throw new Error('AI busy');
+   const answer=await res.text();
+   typing.innerHTML=`<span class="bubble theirs">${esc(answer||'I no get answer, try again.')}</span>`;
+  }catch(e){
+   typing.innerHTML=`<span class="bubble theirs">Sorry, AI network error. Check internet and try again.</span>`;
+  }
+  window.scrollTo(0,document.body.scrollHeight);
+ };
+ $('send').onclick=ask;
+ $('text').onkeydown=e=>{if(e.key==='Enter')ask()};
 }
 function chatId(){return[user.uid,peer.uid].sort().join('_')}
 async function sendMsg(data){
@@ -107,12 +141,8 @@ function closeCamera(){
 async function openCamera(){
  try{
   camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:true});
-  $('preview').srcObject=camStream;
-  $('cameraView').style.display='block';
- }catch(e){
-  alert('Camera permission denied. Use phone camera instead.');
-  $('cam').click();
- }
+  $('preview').srcObject=camStream;$('cameraView').style.display='block';
+ }catch(e){alert('Camera permission denied. Use phone camera instead.');$('cam').click()}
 }
 function openChat(c){
  peer=c;
@@ -125,12 +155,9 @@ function openChat(c){
   <button id="mDoc">📄<small>Document</small></button>
   <button id="mContact">👤<small>Contact</small></button>
  </div>
- <div id="cameraView">
-  <video id="preview" autoplay playsinline muted></video><br>
-  <button id="closeCam">✖ Close</button>
-  <button id="snapBtn">📸 Photo</button>
-  <button id="recBtn">⏺ Record</button>
- </div>
+ <div id="cameraView"><video id="preview" autoplay playsinline muted></video><br>
+  <button id="closeCam">✖ Close</button><button id="snapBtn">📸 Photo</button>
+  <button id="recBtn">⏺ Record</button></div>
  <div id="bar"><div id="box">
   <button id="emojiBtn">😊</button><input id="text" placeholder="Message">
   <button id="attachBtn">📎</button><button id="camBtn">📷</button>

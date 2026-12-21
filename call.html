@@ -142,7 +142,7 @@ function startTranscription(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){ccStatus='❌ Live transcription needs a supported Chrome browser';drawLines();return}
  recognition=new SR();
- recognition.continuous=false;recognition.interimResults=true;
+ recognition.continuous=true;recognition.interimResults=true;
  recognition.lang=localStorage.getItem('vox_transcription_language')||'en-NG';recognition.maxAlternatives=1;
  recognition.onstart=()=>{recRunning=true;recognitionRetryDelay=500;ccStatus='🎙️ Listening… talk now';drawLines()};
  recognition.onresult=e=>{
@@ -163,11 +163,14 @@ function startTranscription(){
   }else if(e.error=='audio-capture'){
    ccStatus='❌ Microphone unavailable. Check microphone permission';drawLines();
   }else if(e.error=='network'){
-   ccStatus='⚠️ Transcription network error; retrying…';drawLines();
+   ccStatus='⚠️ Speech service network error. Check internet; retrying…';drawLines();
    scheduleTranscription(recognitionRetryDelay);
    recognitionRetryDelay=Math.min(recognitionRetryDelay*2,8000);
+  }else if(e.error=='no-speech'){
+   ccStatus='🎙️ No speech detected. Speak clearly near the microphone…';drawLines();
   }else{
    ccStatus='⚠️ Transcription paused ('+e.error+'); retrying…';drawLines();
+   scheduleTranscription(recognitionRetryDelay);
   }
  };
  recognition.onend=()=>{
@@ -251,8 +254,11 @@ async function start(user){
    createdAt:serverTimestamp()
   },{merge:true}).catch(()=>{});
  }
- try{localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:videoOn?{facingMode:facing}:false})}
- catch(e){if(videoOn){toast('Camera unavailable. Starting voice-only call.');videoOn=false;}localStream=await navigator.mediaDevices.getUserMedia({audio:true})}
+ const audioOptions={echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true},channelCount:{ideal:1}};
+ try{localStream=await navigator.mediaDevices.getUserMedia({audio:audioOptions,video:videoOn?{facingMode:facing}:false})}
+ catch(e){if(videoOn){toast('Camera unavailable. Starting voice-only call.');videoOn=false;}localStream=await navigator.mediaDevices.getUserMedia({audio:audioOptions})}
+ const micTrack=localStream.getAudioTracks()[0];if(micTrack){try{await micTrack.applyConstraints(audioOptions)}catch(e){}}
+ $('remoteAudio').volume=1;
  const vt=localStream.getVideoTracks()[0];if(vt)vt.enabled=videoOn;
  $('local').srcObject=localStream;
  $('local').style.display=videoOn?'block':'none';

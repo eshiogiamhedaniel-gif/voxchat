@@ -27,7 +27,7 @@ async function notify(title,body,url){
  try{
   const{initializeApp}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js');
   const{getAuth,onAuthStateChanged}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js');
-  const{getFirestore,collection,query,where,onSnapshot,getDoc,doc}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
+  const{getFirestore,collection,query,where,onSnapshot,getDoc,getDocs,doc}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
   const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'},'notify');
   const auth=getAuth(app),db=getFirestore(app);
   let firstChats=true,firstCalls=true;
@@ -36,7 +36,7 @@ async function notify(title,body,url){
    try{
     const profileSnap=await getDoc(doc(db,'users',u.uid));
     let profile=profileSnap.exists()?profileSnap.data():{};
-    const clean=p=>{let d=String(p||'').replace(/\\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
+    const clean=p=>{let d=String(p||'').replace(/[^0-9]/g,'');return d[0]=='0'?'234'+d.slice(1):d};
     let phone=clean(profile.number||profile.phone||profile.phoneNumber||u.phoneNumber||
       (localStorage.getItem('voxuid')===u.uid?localStorage.getItem('voxnumber'):''));
     if(!phone){

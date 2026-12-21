@@ -59,8 +59,8 @@ function startRing(){
   const notes=[523.25,659.25,0,0];let step=0;
   const beep=()=>{const hz=notes[step%notes.length];step++;
    osc.frequency.setTargetAtTime(hz||523.25,audioCtx.currentTime,.025);
-   gain.gain.setTargetAtTime(hz ? 0.065 : 0,audioCtx.currentTime,.025)};
-  beep();ringTimer=setInterval(beep,420);
+   gain.gain.setTargetAtTime(hz ? 0.025 : 0,audioCtx.currentTime,.04)};
+  beep();ringTimer=setInterval(beep,650);
  }catch(e){}
  document.title='📞 Incoming call...';
 }
@@ -69,7 +69,10 @@ function stopRing(){
  try{osc&&osc.stop()}catch(e){}
  osc=null;gain=null;document.title='VoxChat Calls';
 }
-document.body.addEventListener('click',()=>{unlockAudio();if(currentCall)startRing()},{once:true});
+document.body.addEventListener('click',()=>{
+ unlockAudio();
+ if(currentCall && $('incoming').style.display==='block')startRing();
+});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentCall)startRing()});
 window.callNum=(phone,type)=>location.href='call.html?to='+clean(phone)+'&type='+type;
 window.openSheet=()=>{const s=$('sheet');s.style.display='block';

@@ -1,12 +1,20 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VoxChat</title>
 <style>body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial;padding:22px 16px 90px}
 h1{color:#00a884;text-align:center}.card{background:#1f2c34;border-radius:14px;padding:18px;max-width:420px;margin:auto}
-input{width:100%;box-sizing:border-box;background:#0b141a;border:1px solid #ffffff22;border-radius:9px;color:#fff;padding:14px;margin:7px 0;font-size:16px}
+input,select{width:100%;box-sizing:border-box;background:#0b141a;border:1px solid #ffffff22;border-radius:9px;color:#fff;padding:14px;margin:7px 0;font-size:16px}
+.phone{display:flex;gap:8px}.phone select{width:42%}.phone input{flex:1;min-width:0}
 button{width:100%;border:0;border-radius:9px;padding:14px;margin-top:10px;background:#00a884;color:#fff;font-weight:700;font-size:16px}
-.blue{background:#1976d2}.link{background:none;color:#00a884}#msg{color:#ffb74d;min-height:22px}</style></head><body>
-<h1>💬 VoxChat</h1><div class="card">
+.blue{background:#1976d2}.link{background:none;color:#00a884}#msg{color:#ffb74d;min-height:22px}
+#loading{text-align:center;color:#8696a0;margin-top:40px}
+</style></head><body>
+<h1>💬 VoxChat</h1>
+<p id="loading">Checking login...</p>
+<div class="card" id="card" style="display:none">
 <input id="name" placeholder="Your name">
-<input id="num" placeholder="Phone number e.g. 0803..." inputmode="tel">
+<div class="phone">
+<select id="country"></select>
+<input id="num" placeholder="Phone number" inputmode="tel">
+</div>
 <input id="email" placeholder="Email address" type="email">
 <input id="pass" type="password" placeholder="Password (6+ characters)">
 <p id="msg"></p>
@@ -16,20 +24,68 @@ button{width:100%;border:0;border-radius:9px;padding:14px;margin-top:10px;backgr
 </div>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import{getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getAuth,setPersistence,browserLocalPersistence,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import{getFirestore,doc,setDoc,getDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i);
-function number(){let d=$('num').value.replace(/\D/g,'');
- if(d.startsWith('0'))d='234'+d.slice(1);
- if(d.length!=13)throw Error('Enter correct 11-digit number');
- return d}
+await setPersistence(auth,browserLocalPersistence);
+const countries=[['Nigeria','234'],['Ghana','233'],['Kenya','254'],['South Africa','27'],['Egypt','20'],['Morocco','212'],['Algeria','213'],['Tunisia','216'],['Cameroon','237'],['Ivory Coast','225'],['Senegal','221'],['Mali','223'],['Burkina Faso','226'],['Niger','227'],['Togo','228'],['Benin','229'],['Uganda','256'],['Tanzania','255'],['Ethiopia','251'],['Angola','244'],['Zambia','260'],['Zimbabwe','263'],['Mozambique','258'],['Madagascar','261'],['DR Congo','243'],['Congo','242'],['Gabon','241'],['Liberia','231'],['Sierra Leone','232'],['Guinea','224'],['Rwanda','250'],['Somalia','252'],['Sudan','249'],['Libya','218'],['USA / Canada','1'],['Mexico','52'],['Brazil','55'],['Argentina','54'],['Colombia','57'],['Chile','56'],['Peru','51'],['Venezuela','58'],['Jamaica','1876'],['Trinidad and Tobago','1868'],['Bahamas','1242'],['Barbados','1246'],['UK','44'],['Ireland','353'],['France','33'],['Germany','49'],['Italy','39'],['Spain','34'],['Portugal','351'],['Netherlands','31'],['Belgium','32'],['Switzerland','41'],['Austria','43'],['Sweden','46'],['Norway','47'],['Denmark','45'],['Finland','358'],['Poland','48'],['Ukraine','380'],['Russia','7'],['Turkey','90'],['Greece','30'],['Romania','40'],['Hungary','36'],['Czech Republic','420'],['Slovakia','421'],['Croatia','385'],['Serbia','381'],['Bulgaria','359'],['Lithuania','370'],['Latvia','371'],['Estonia','372'],['Iceland','354'],['Luxembourg','352'],['Malta','356'],['Cyprus','357'],['Albania','355'],['Georgia','995'],['Armenia','374'],['Azerbaijan','994'],['Kazakhstan','7'],['Uzbekistan','998'],['India','91'],['Pakistan','92'],['Bangladesh','880'],['Sri Lanka','94'],['Nepal','977'],['China','86'],['Japan','81'],['South Korea','82'],['Indonesia','62'],['Malaysia','60'],['Singapore','65'],['Thailand','66'],['Vietnam','84'],['Philippines','63'],['Myanmar','95'],['Cambodia','855'],['Laos','856'],['Hong Kong','852'],['Taiwan','886'],['Mongolia','976'],['Afghanistan','93'],['Iran','98'],['Iraq','964'],['Saudi Arabia','966'],['UAE','971'],['Qatar','974'],['Kuwait','965'],['Oman','968'],['Bahrain','973'],['Jordan','962'],['Lebanon','961'],['Israel','972'],['Palestine','970'],['Yemen','967'],['Syria','963'],['Australia','61'],['New Zealand','64'],['Fiji','679'],['Papua New Guinea','675']];
+const sel=$('country');
+countries.forEach(([name,code])=>{
+ const o=document.createElement('option');
+ o.value=code;o.textContent=name+' +'+code;
+ sel.appendChild(o);
+});
+sel.value='234';
+$('num').addEventListener('input',()=>{
+ const v=$('num').value.trim();
+ if(v.startsWith('+')){
+  const digits=v.replace(/\D/g,'');
+  const match=[...countries].sort((a,b)=>b[1].length-a[1].length)
+   .find(c=>digits.startsWith(c[1]));
+  if(match)sel.value=match[1];
+ }
+});
+function number(){
+ let v=$('num').value.trim(),d=v.replace(/\D/g,'');
+ if(v.startsWith('+')){
+  if(d.length<8||d.length>15)throw Error('Enter correct phone number with country code');
+  return d;
+ }
+ if(d.startsWith('0'))d=d.slice(1);
+ d=sel.value+d;
+ if(d.length<8||d.length>15)throw Error('Enter correct phone number');
+ return d;
+}
 async function save(u){
- let n=number();
+ const n=number();
  await setDoc(doc(db,'users',u.uid),{name:$('name').value.trim(),number:n,email:$('email').value.trim()},{merge:true});
  localStorage.setItem('voxnumber',n);
  localStorage.setItem('voxname',$('name').value.trim());
 }
+let checked=false;
+onAuthStateChanged(auth,async u=>{
+ if(checked)return;checked=true;
+ if(u&&u.emailVerified){
+  try{
+   const p=await getDoc(doc(db,'users',u.uid));
+   if(p.exists()&&(p.data().suspended||p.data().deleted)){
+    await signOut(auth);
+    $('loading').style.display='none';$('card').style.display='block';
+    $('msg').textContent='⛔ This account don suspend or delete.';
+    return;
+   }
+   if(p.exists()){
+    localStorage.setItem('voxnumber',p.data().number||'');
+    localStorage.setItem('voxname',p.data().name||'');
+   }
+  }catch(e){}
+  location.replace('chats.html');
+  return;
+ }
+ $('loading').style.display='none';
+ $('card').style.display='block';
+});
 $('create').onclick=async()=>{
  try{$('msg').textContent='Creating account...';
   if($('pass').value.length<6)throw Error('Password must reach 6 characters');
@@ -49,6 +105,11 @@ $('login').onclick=async()=>{
    return;
   }
   const p=await getDoc(doc(db,'users',r.user.uid));
+  if(p.exists()&&(p.data().suspended||p.data().deleted)){
+   await signOut(auth);
+   $('msg').textContent='⛔ This account don suspend or delete.';
+   return;
+  }
   if(p.exists()){localStorage.setItem('voxnumber',p.data().number);localStorage.setItem('voxname',p.data().name||'')}
   else await save(r.user);
   location.href='chats.html';

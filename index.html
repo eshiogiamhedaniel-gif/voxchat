@@ -97,6 +97,13 @@
           <button class="primary" id="submitButton" type="submit">Sign in</button>
           <p class="message" id="message" role="status" aria-live="polite"></p>
         </form>
+        <section id="phoneRecovery" class="hidden" style="margin-top:18px;padding:16px;border:1px solid #8065ff66;border-radius:14px;background:#121a2d">
+          <strong>Complete your VoxChat account</strong>
+          <p style="color:#9ba9c2;font-size:13px;margin:7px 0 12px">We could not find the phone number saved to this account. Enter the phone number you used when creating your VoxChat account to restore your profile.</p>
+          <label for="recoveryPhone">Registered phone number</label>
+          <input id="recoveryPhone" type="tel" inputmode="tel" placeholder="0803 123 4567" autocomplete="tel">
+          <button class="primary" id="recoverPhoneButton" type="button" style="margin-top:12px">Restore account</button>
+        </section>
         <div class="secure-note"><span>◈</span> Secure account access powered by Firebase</div>
       </div>
     </section>
@@ -158,13 +165,13 @@
     async function checkAccount(user){
       const uidSnap=await getDoc(doc(db,'users',user.uid));
       let uidProfile=uidSnap.exists()?uidSnap.data():{};
-      if(!uidProfile.number){
+      if(!uidProfile.number&&!uidProfile.phone&&!uidProfile.phoneNumber){
         const matches=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));
-        if(!matches.empty)uidProfile=matches.docs[0].data();
+        if(!matches.empty)uidProfile={...uidProfile,...matches.docs[0].data()};
       }
-      let phone=digits(uidProfile.number||localStorage.getItem('voxnumber')||'');
+      let phone=digits(uidProfile.number||uidProfile.phone||uidProfile.phoneNumber||user.phoneNumber||localStorage.getItem('voxnumber')||'');
       let phoneSnap=phone?await getDoc(doc(db,'users',phone)):null;
-      let profile=phoneSnap&&phoneSnap.exists()?phoneSnap.data():uidProfile;
+      let profile=phoneSnap&&phoneSnap.exists()?{...uidProfile,...phoneSnap.data()}:uidProfile;
       if(!phone&&profile.number)phone=digits(profile.number);
       const status=String(profile.status||'active').toLowerCase();
       if(profile.suspended||profile.deleted||status==='suspended'||status==='banned'||status==='deleted'){
@@ -172,9 +179,50 @@
         localStorage.removeItem('voxnumber');localStorage.removeItem('voxname');
         throw new Error(profile.suspensionMessage||'This account is not active. Please contact VoxChat support.');
       }
-      if(phone)localStorage.setItem('voxnumber',phone);
-      if(profile.name)localStorage.setItem('voxname',profile.name);
+      if(!phone){
+        $('phoneRecovery').classList.remove('hidden');
+        setMessage('Your account is signed in, but its phone number is missing. Restore it below.','error');
+        return false;
+      }
+      const name=profile.name||uidProfile.name||user.displayName||'';
+      const accountData={uid:user.uid,number:phone,email:user.email||profile.email||'',...(name?{name}:{}),status:profile.status||'active'};
+      await setDoc(doc(db,'users',user.uid),accountData,{merge:true});
+      const existingPhone=await getDoc(doc(db,'users',phone));
+      if(!existingPhone.exists()||!existingPhone.data().uid||existingPhone.data().uid===user.uid){
+        await setDoc(doc(db,'users',phone),accountData,{merge:true});
+      }
+      localStorage.setItem('voxnumber',phone);
+      if(name)localStorage.setItem('voxname',name);
+      $('phoneRecovery').classList.add('hidden');
+      return true;
     }
+    $('recoverPhoneButton').addEventListener('click',async()=>{
+      if(busy)return;
+      const user=auth.currentUser;
+      if(!user||!user.emailVerified){setMessage('Sign in with your verified email before restoring your phone number.','error');return;}
+      let phone=digits($('recoveryPhone').value);
+      if(phone.startsWith('0'))phone='234'+phone.slice(1);
+      if(phone.length<8||phone.length>15){setMessage('Enter the same valid phone number used for your account.','error');return;}
+      setBusy(true,'Restoring account…');
+      try{
+        const phoneRef=doc(db,'users',phone),existing=await getDoc(phoneRef);
+        if(existing.exists()&&existing.data().uid&&existing.data().uid!==user.uid){
+          throw new Error('That phone number is already linked to another VoxChat account. Check the number and try again.');
+        }
+        const uidRef=doc(db,'users',user.uid),uidSnap=await getDoc(uidRef);
+        const old=uidSnap.exists()?uidSnap.data():{};
+        const name=old.name||user.displayName||'';
+        const data={uid:user.uid,number:phone,email:user.email||'',status:old.status||'active',...(name?{name}:{})};
+        await setDoc(uidRef,data,{merge:true});
+        await setDoc(phoneRef,data,{merge:true});
+        localStorage.setItem('voxnumber',phone);
+        if(name)localStorage.setItem('voxname',name);
+        $('phoneRecovery').classList.add('hidden');
+        setMessage('Your account phone number has been restored. Opening VoxChat…','success');
+        location.replace('chats.html');
+      }catch(error){setMessage(error.message,'error');}
+      finally{setBusy(false);}
+    });
     $('loginTab').addEventListener('click',()=>setMode('login'));
     $('signupTab').addEventListener('click',()=>setMode('signup'));
     $('showPassword').addEventListener('click',()=>{
@@ -204,8 +252,8 @@
             setMessage('Please verify your email first. We sent a verification link; check your inbox and spam folder.');
             return;
           }
-          await checkAccount(credential.user);
-          location.replace('chats.html');
+          const ready=await checkAccount(credential.user);
+          if(ready)location.replace('chats.html');
         }
       }catch(error){
         const messages={
@@ -229,7 +277,7 @@
     onAuthStateChanged(auth,async user=>{
       if(!user)return;
       if(!user.emailVerified){setMessage('Your email is not verified yet. Sign in to request a new verification link.');return;}
-      try{await checkAccount(user);location.replace('chats.html');}
+      try{const ready=await checkAccount(user);if(ready)location.replace('chats.html');}
       catch(error){setMessage(error.message,'error');}
     });
   </script>

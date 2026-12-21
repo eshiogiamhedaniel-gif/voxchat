@@ -6,7 +6,7 @@ document.body.insertAdjacentHTML('beforeend',`
 <a href="calls.html" style="flex:1;color:#e9edef;text-decoration:none;text-align:center;padding-top:8px;font:12px Arial">📞<br>Calls</a>
 <a href="community.html" style="flex:1;color:#e9edef;text-decoration:none;text-align:center;padding-top:8px;font:12px Arial">👥<br>Community</a>
 <a href="ai.html" style="flex:1;color:#00a884;text-decoration:none;text-align:center;padding-top:8px;font:12px Arial;font-weight:700">🤖<br>AI</a>
-<a href="index.html" style="flex:1;color:#e9edef;text-decoration:none;text-align:center;padding-top:8px;font:12px Arial">👤<br>Profile</a>
+<a href="profile.html" style="flex:1;color:#e9edef;text-decoration:none;text-align:center;padding-top:8px;font:12px Arial">👤<br>Profile</a>
 </nav>`);
 
 // Ask notification permission when person tap screen first time

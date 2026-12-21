@@ -36,7 +36,7 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 #saveKey{background:#00a884;color:white}#clearKey{background:#34434c;color:white}#closeKey{background:transparent;color:#cbd5da;border:1px solid #52616b}
 #keyStatus{font-size:12px;color:#00c897;margin-top:10px}
 </style></head><body>
-<header><div><b>🤖 VoxChat AI</b><small>AI Engine: Gemini 3.8 Flash · Backup: 3.5 Flash-Lite</small></div>
+<header><div><b>🤖 VoxChat AI</b><small>AI Engine: Gemini Flash-Lite · Backup: Gemini Flash</small></div>
 <div class="head-actions"><button id="historyBtn" type="button">🕘 History</button><button id="newChatBtn" type="button">＋ New</button><button id="keyBtn">🔑 AI Key</button></div></header>
 <div id="historyModal" role="dialog" aria-modal="true"><div class="history-card"><div class="history-top"><b>🕘 Your conversations</b><div><button id="clearHistory" type="button">Clear all</button> <button id="closeHistory" type="button">✕</button></div></div><div id="historyList"></div></div></div>
 <div id="keyModal" role="dialog" aria-modal="true" aria-labelledby="keyTitle">
@@ -227,7 +227,7 @@ async function ask(question,file,box){
  }
  const context=history.slice(-4).join('\n');
  parts.unshift({text:'You are VoxChat AI. Answer the question directly, accurately and clearly in simple English. Use concise explanations by default; expand when asked. Use examples only when helpful.\n'+(context?'Recent conversation:\n'+context+'\n':'')+(extra?extra+'\n':'')+'Question: '+question});
- const models=['gemini-3.8-flash','gemini-3.5-flash-lite'];
+ const models=['gemini-3.5-flash-lite','gemini-3.8-flash'];
  let lastError='';
  for(let m=0;m<models.length;m++){
   const model=models[m];
@@ -236,7 +236,7 @@ async function ask(question,file,box){
    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':streamGenerateContent?alt=sse',{
     method:'POST',
     headers:{'Content-Type':'application/json','x-goog-api-key':key},
-    body:JSON.stringify({contents:[{parts}],generationConfig:{maxOutputTokens:768,thinkingConfig:{thinkingLevel:'LOW'}}})
+    body:JSON.stringify({contents:[{parts}],generationConfig:{maxOutputTokens:768,thinkingConfig:{thinkingLevel:'MINIMAL'}}})
    });
    if(!res.ok){
     let err={};try{err=await res.json()}catch(e){}
@@ -255,9 +255,9 @@ async function ask(question,file,box){
     }
    };
    const consumeEvent=event=>{
-    const dataLine=event.split('\n').find(line=>line.startsWith('data:'));
-    if(!dataLine)return;
-    const raw=dataLine.slice(5).trim();
+    const dataLines=event.split('\n').filter(line=>line.startsWith('data:'));
+    if(!dataLines.length)return;
+    const raw=dataLines.map(line=>line.slice(5).trim()).join('\n');
     if(!raw||raw==='[DONE]')return;
     try{
      const chunk=JSON.parse(raw);

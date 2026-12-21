@@ -19,7 +19,10 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 .msg.ai code{font-family:monospace;background:#0b141a;padding:2px 5px;border-radius:4px}
 .msg.ai pre code{padding:0;background:transparent}
 .msg.ai blockquote{border-left:3px solid #00a884;margin:8px 0;padding:4px 0 4px 12px;color:#cbd5da}
-#bar{position:fixed;left:0;right:0;bottom:72px;background:#0b141a;padding:10px;display:flex;gap:8px;max-width:700px;margin:auto;z-index:20}
+#bar{position:fixed;left:0;right:0;bottom:72px;background:#0b141a;padding:10px;display:flex;gap:8px;max-width:700px;margin:auto;z-index:120;align-items:center}
+#voice{width:auto;min-width:62px;height:52px;padding:0 10px;border-radius:26px;background:#263943;color:#fff;font-size:14px;font-weight:700;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:4px}
+#voice.listening{background:#b3261e;color:#fff}
+#bar .round{flex-shrink:0}
 #q{flex:1;border:0;border-radius:26px;background:#202c33;color:#fff;padding:15px;font-size:15px;outline:0;min-width:0}
 .round{width:52px;height:52px;border:0;border-radius:50%;background:#202c33;color:#fff;font-size:22px;flex:none}
 #send{background:#00a884}#voice{background:#263943}#voice.listening{background:#b3261e;color:#fff}.speak-btn{display:inline-flex;margin-top:10px;border:0;border-radius:18px;padding:7px 11px;background:#31434c;color:#e9edef;font-size:13px;cursor:pointer}
@@ -51,7 +54,7 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 <div id="chat"><div class="msg ai">Ask me anything. If one AI model busy, I go try backup automatically.</div></div>
 <div id="bar">
 <button class="round" id="attach">📎</button>
-<button class="round" id="voice" title="Speak your question" aria-label="Speak your question">🎙️</button>
+<button class="round" id="voice" type="button" title="Speak your question" aria-label="Speak your question">🎙️ Speak</button>
 <input id="file" type="file" accept="image/*,.txt,.md,.csv,.json,.html,.css,.js,.py" hidden>
 <input id="q" placeholder="Ask VoxChat AI...">
 <button class="round" id="send">➤</button></div>

@@ -59,6 +59,7 @@ const peer=clean(q.get('to')||q.get('from')||q.get('phone')||'');
 const incoming=q.get('incoming')=='1'||!!q.get('from');
 let my='',myName='You',peerName=q.get('name')||peer,room='',pc,localStream,remoteStream=new MediaStream();
 let connected=false,seconds=0,timer,speakerOn=true,facing='user',muted=false,ended=false,ringTimeout=null;
+let pendingIceCandidates=[];
 let videoOn=q.get('type')=='video'||q.get('video')=='1';
 let recognition=null,recRunning=false,lastInterimSent=0,lines=new Map(),ccOn=true,ccStatus='🎙️ Live transcription ON, talk…',recognitionRetry=null,recognitionRetryDelay=500;
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -298,10 +299,13 @@ async function start(user){
     await sender.setParameters(params);
    }catch(e){}
   }
- pc.ontrack=e=>{e.streams[0].getTracks().forEach(t=>{
-   if(!remoteStream.getTracks().includes(t))remoteStream.addTrack(t)});
-  $('remoteAudio').srcObject=remoteStream;playRemoteAudio();
-  if(e.track.kind=='video'){$('remote').style.display='block';$('top').style.visibility='hidden'}};
+ pc.ontrack=e=>{
+  const tracks=e.streams?.[0]?.getTracks?.()||[e.track];
+  tracks.forEach(t=>{if(t&&!remoteStream.getTracks().some(x=>x.id===t.id))remoteStream.addTrack(t)});
+  $('remoteAudio').srcObject=remoteStream;
+  playRemoteAudio();
+  if(e.track?.kind=='video'){$('remote').srcObject=remoteStream;$('remote').style.display='block';$('top').style.visibility='hidden'}
+ };
  pc.oniceconnectionstatechange=()=>{
   const state=pc.iceConnectionState;
   if(state==='connected'||state==='completed'){setConnected();return}
@@ -317,9 +321,20 @@ async function start(user){
  const callRef=doc(db,'calls',room);
  const myCand=collection(db,'calls',room,incoming?'calleeCandidates':'callerCandidates');
  const otherCand=collection(db,'calls',room,incoming?'callerCandidates':'calleeCandidates');
- pc.onicecandidate=e=>{if(e.candidate)addDoc(myCand,e.candidate.toJSON())};
- onSnapshot(otherCand,s=>s.docChanges().forEach(async c=>{
-  if(c.type=='added'){try{await pc.addIceCandidate(c.doc.data())}catch(e){}}}));
+ async function setRemoteAndFlush(description){
+  await pc.setRemoteDescription(description);
+  const queued=pendingIceCandidates.splice(0);
+  for(const candidate of queued){
+   try{await pc.addIceCandidate(candidate)}catch(error){console.warn('Queued ICE candidate failed',error)}
+  }
+ }
+ pc.onicecandidate=e=>{if(e.candidate)addDoc(myCand,e.candidate.toJSON()).catch(err=>console.warn('ICE candidate save failed',err))};
+ onSnapshot(otherCand,s=>s.docChanges().forEach(async change=>{
+  if(change.type!=='added')return;
+  const candidate=change.doc.data();
+  if(!pc.remoteDescription){pendingIceCandidates.push(candidate);return}
+  try{await pc.addIceCandidate(candidate)}catch(error){console.warn('ICE candidate failed',error)}
+ }));
  onSnapshot(collection(db,'calls',room,'captions'),s=>{
   s.docChanges().forEach(c=>{
    if(c.type=='removed')lines.delete(c.doc.id);
@@ -337,14 +352,14 @@ async function start(user){
    createdAt:serverTimestamp()},{merge:true});
   onSnapshot(callRef,async s=>{const d=s.data();if(!d)return;
    if(d.answer&&!pc.currentRemoteDescription){
-    await pc.setRemoteDescription(d.answer);setConnected()}
+    await setRemoteAndFlush(d.answer);setConnected()}
    if(['ended','missed'].includes(d.status)&&!connected)finish(false)});
  }else{
   $('status').textContent='Ringing…';startRing(true);startRingTimeout();
   onSnapshot(callRef,async s=>{const d=s.data();if(!d)return;
    if(['ended','missed'].includes(d.status)){finish(false);return}
    if(d.offer&&!pc.currentRemoteDescription){
-    await pc.setRemoteDescription(d.offer);
+    await setRemoteAndFlush(d.offer);
     const answer=await pc.createAnswer();
     await pc.setLocalDescription(answer);
     await updateDoc(callRef,{answer:{type:answer.type,sdp:answer.sdp},

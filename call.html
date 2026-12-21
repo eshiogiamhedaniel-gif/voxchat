@@ -166,6 +166,14 @@ async function start(user){
  $('avatar').textContent=(peerName[0]||'?').toUpperCase();
  if(!peer){$('status').textContent='No number to call';return}
  room=[my,peer].sort().join('_');
+ /* Show incoming call to receiver immediately */
+ if(!incoming){
+  setDoc(doc(db,'calls',room),{
+   caller:my,callee:peer,callerName:myName,
+   status:'ringing',type:videoOn?'video':'voice',video:videoOn,
+   createdAt:serverTimestamp()
+  },{merge:true}).catch(()=>{});
+ }
  try{localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:{facingMode:facing}})}
  catch(e){localStream=await navigator.mediaDevices.getUserMedia({audio:true})}
  const vt=localStream.getVideoTracks()[0];if(vt)vt.enabled=videoOn;
@@ -203,7 +211,7 @@ async function start(user){
   await setDoc(callRef,{caller:my,callee:peer,callerName:myName,
    offer:{type:offer.type,sdp:offer.sdp},answer:null,
    status:'ringing',type:videoOn?'video':'voice',video:videoOn,
-   createdAt:serverTimestamp()});
+   createdAt:serverTimestamp()},{merge:true});
   onSnapshot(callRef,async s=>{const d=s.data();if(!d)return;
    if(d.answer&&!pc.currentRemoteDescription){
     await pc.setRemoteDescription(d.answer);setConnected()}

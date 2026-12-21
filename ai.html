@@ -3,7 +3,7 @@
 <title>VoxChat AI</title><style>
 *{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial}
 header{position:fixed;top:0;left:0;right:0;background:#202c33;padding:14px 16px;z-index:5;display:flex;justify-content:space-between;align-items:center}
-header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}.head-actions{display:flex;gap:5px;align-items:center}.head-actions button{border:0;border-radius:18px;padding:9px 10px;background:#31434c;color:#fff;font-weight:700;font-size:12px}#historyModal{display:none;position:fixed;inset:0;z-index:1100;background:#000b;align-items:center;justify-content:center;padding:18px}#historyModal.open{display:flex}.history-card{width:100%;max-width:430px;max-height:75vh;overflow:auto;background:#202c33;border-radius:16px;padding:16px}.history-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.history-top button{background:#31434c;color:white;border:0;border-radius:20px;padding:8px 12px}.history-item{width:100%;display:flex;flex-direction:column;gap:5px;text-align:left;background:#0b141a;color:#fff;border:1px solid #ffffff18;border-radius:10px;padding:12px;margin:5px 0}.history-item small{color:#9aabb4}
+header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}.head-actions{display:flex;gap:5px;align-items:center}.head-actions button{border:0;border-radius:18px;padding:9px 10px;background:#31434c;color:#fff;font-weight:700;font-size:12px}#historyModal{display:none;position:fixed;inset:0;z-index:1100;background:#000b;align-items:center;justify-content:center;padding:18px}#historyModal.open{display:flex}.history-card{width:100%;max-width:430px;max-height:75vh;overflow:auto;background:#202c33;border-radius:16px;padding:16px}.history-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.history-top button{background:#31434c;color:white;border:0;border-radius:20px;padding:8px 12px}.history-item{width:100%;display:flex;flex-direction:column;gap:5px;text-align:left;background:#0b141a;color:#fff;border:1px solid #ffffff18;border-radius:10px;padding:12px;margin:5px 0}.history-item small{color:#9aabb4}.history-row{display:flex;gap:7px;align-items:stretch}.history-row .history-item{flex:1;min-width:0}.delete-chat{align-self:center;border:0;border-radius:10px;background:#512b32;color:#ffdce0;padding:10px;font-size:12px}
 #keyBtn{border:0;background:#00a884;color:#fff;border-radius:20px;padding:11px 14px;font-weight:700}
 #chat{max-width:700px;margin:auto;padding:88px 12px 220px;display:flex;flex-direction:column;gap:9px}
 .msg{max-width:88%;padding:11px 14px;border-radius:14px;line-height:1.6;white-space:pre-wrap;word-wrap:break-word}
@@ -38,7 +38,7 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 </style></head><body>
 <header><div><b>🤖 VoxChat AI</b><small>AI Engine: Gemini 3.8 Flash · Backup: 3.5 Flash-Lite</small></div>
 <div class="head-actions"><button id="historyBtn" type="button">🕘 History</button><button id="newChatBtn" type="button">＋ New</button><button id="keyBtn">🔑 AI Key</button></div></header>
-<div id="historyModal" role="dialog" aria-modal="true"><div class="history-card"><div class="history-top"><b>🕘 Your conversations</b><button id="closeHistory" type="button">✕</button></div><div id="historyList"></div></div></div>
+<div id="historyModal" role="dialog" aria-modal="true"><div class="history-card"><div class="history-top"><b>🕘 Your conversations</b><div><button id="clearHistory" type="button">Clear all</button> <button id="closeHistory" type="button">✕</button></div></div><div id="historyList"></div></div></div>
 <div id="keyModal" role="dialog" aria-modal="true" aria-labelledby="keyTitle">
  <div class="key-card">
   <h2 id="keyTitle">🔑 Connect VoxChat AI</h2>
@@ -121,16 +121,20 @@ function renderHistory(){
  const list=document.getElementById('historyList');list.replaceChildren();
  if(!conversations.length){const p=document.createElement('p');p.textContent='No saved conversations yet.';list.appendChild(p);return;}
  conversations.forEach(c=>{
+  const row=document.createElement('div');row.className='history-row';
   const item=document.createElement('button');item.type='button';item.className='history-item';
   const title=document.createElement('b');title.textContent=c.title||'Conversation';
   const meta=document.createElement('small');meta.textContent=new Date(c.updated||Date.now()).toLocaleString();
   item.append(title,meta);item.onclick=()=>{currentChatId=c.id;savedConversation=c.messages||[];history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).slice(-12);restoreConversation();closeHistory();};
-  list.appendChild(item);
+  const del=document.createElement('button');del.type='button';del.className='delete-chat';del.textContent='Delete';del.setAttribute('aria-label','Delete '+(c.title||'conversation'));
+  del.onclick=()=>{if(!confirm('Delete this conversation permanently from this device?'))return;conversations=conversations.filter(x=>x.id!==c.id);if(currentChatId===c.id){currentChatId=conversations[0]?.id||null;savedConversation=conversations[0]?.messages||[];history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).slice(-12);restoreConversation();}persistChats();renderHistory();};
+  row.append(item,del);list.appendChild(row);
  });
 }
 document.getElementById('historyBtn').onclick=openHistory;
 document.getElementById('newChatBtn').onclick=startNewChat;
 document.getElementById('closeHistory').onclick=closeHistory;
+document.getElementById('clearHistory').onclick=()=>{if(!conversations.length)return;if(!confirm('Delete all saved AI conversations from this device? This cannot be undone.'))return;conversations=[];savedConversation=[];history=[];currentChatId=null;persistChats();restoreConversation();renderHistory();};
 document.getElementById('historyModal').addEventListener('click',e=>{if(e.target.id==='historyModal')closeHistory();});
 restoreConversation();
 const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;

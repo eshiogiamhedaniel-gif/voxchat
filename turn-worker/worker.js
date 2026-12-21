@@ -1,6 +1,6 @@
 // VoxChat TURN credential broker for Cloudflare Calls.
-// Deploy as a Cloudflare Worker. Store CF_TURN_API_TOKEN and CF_TURN_KEY_ID
-// as Worker secrets/vars; never put either value in this repository.
+// Deploy as a Cloudflare Worker. Store CF_TURN_API_TOKEN, CF_TURN_KEY_ID,
+// and FIREBASE_WEB_API_KEY as Worker secrets/vars; never commit them.
 const ALLOWED_ORIGIN = "https://eshiogiamhedaniel-gif.github.io";
 
 export default {
@@ -21,10 +21,30 @@ export default {
     if (request.method !== "GET") {
       return new Response("Method not allowed", { status: 405, headers });
     }
-    if (!env.CF_TURN_API_TOKEN || !env.CF_TURN_KEY_ID) {
+    if (!env.CF_TURN_API_TOKEN || !env.CF_TURN_KEY_ID || !env.FIREBASE_WEB_API_KEY) {
       return Response.json({ error: "TURN service is not configured" }, { status: 503, headers });
     }
+    // CORS is not authentication: require a valid signed-in VoxChat Firebase user.
+    const authHeader = request.headers.get("Authorization") || "";
+    const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+    if (!idToken) return Response.json({ error: "Sign in to VoxChat first" }, { status: 401, headers });
     try {
+      const identityResponse = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_WEB_API_KEY)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ idToken })
+        }
+      );
+      if (!identityResponse.ok) {
+        return Response.json({ error: "VoxChat sign-in expired. Sign in again." }, { status: 401, headers });
+      }
+      const identity = await identityResponse.json();
+      if (!identity.users || identity.users.length !== 1) {
+        return Response.json({ error: "VoxChat account could not be verified" }, { status: 401, headers });
+      }
+
       const upstream = await fetch(
         `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.CF_TURN_KEY_ID)}/credentials/generate-ice-servers`,
         {

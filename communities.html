@@ -1,0 +1,72 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoxChat Communities</title><style>
+body{margin:0;background:#0d102d;color:#fff;font:15px Arial}
+.app{max-width:600px;margin:auto;padding:16px}
+.card{background:#171b42;border:1px solid #30365f;border-radius:16px;padding:16px;margin:12px 0}
+input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
+.btn{border:0;border-radius:12px;padding:12px 15px;background:#7047ff;color:#fff;font-weight:700}
+.muted{color:#aeb4d7;font-size:13px}
+.comm{padding:14px;border:1px solid #30365f;border-radius:14px;margin:8px 0;cursor:pointer;background:#11163a}
+#msgs{display:flex;flex-direction:column;gap:8px;min-height:35vh}
+.msg{max-width:78%;padding:10px 13px;border-radius:16px;background:#252a56;align-self:flex-start}
+.msg.me{background:#7047ff;align-self:flex-end}
+.msg small{display:block;opacity:.75;font-size:11px}
+.row{display:flex;gap:8px}.row input{flex:1}
+</style></head><body><div class="app">
+<h1>👥 Communities</h1><main id="main">Loading...</main></div>
+<script type="module">
+import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import{getAuth,onAuthStateChanged,signInWithEmailAndPassword}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getFirestore,collection,addDoc,query,orderBy,onSnapshot,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
+const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
+let user,current=null,stop=null;
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clean=p=>{let d=p.replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
+function login(){main.innerHTML=`<div class="card"><h3>Sign in</h3>
+<input id="phone" type="tel" placeholder="Phone number">
+<input id="pass" type="password" placeholder="Password">
+<p id="err" class="muted"></p><button class="btn" id="go">Sign in</button></div>`;
+$('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,clean($('phone').value)+'@voxchat.app',$('pass').value)}
+catch(e){$('err').textContent=e.message}};}
+window.openComm=(id,name)=>{current={id,name};
+$('title').textContent=name;$('msgs').innerHTML='';
+if(stop)stop();
+stop=onSnapshot(query(collection(db,'communities',id,'messages'),orderBy('createdAt')),
+s=>{$('msgs').innerHTML='';s.forEach(d=>{const m=d.data();
+$('msgs').innerHTML+=`<div class="msg ${m.uid==user.uid?'me':''}">
+<small>${esc(m.name)}</small>${esc(m.text)}</div>`;});},
+e=>{$('msg').textContent=e.message});};
+function home(){main.innerHTML=`
+<div class="card"><h3>Create community</h3>
+<input id="cname" placeholder="Community name e.g. Family">
+<button class="btn" id="create">Create</button>
+<p id="msg" class="muted"></p></div>
+<div class="card"><h3>All communities</h3><div id="list">Loading...</div></div>
+<div class="card"><h3 id="title">Tap a community</h3>
+<div id="msgs"></div>
+<div class="row"><input id="text" placeholder="Type message...">
+<button class="btn" id="send">Send</button></div></div>`;
+$('create').onclick=async()=>{const n=$('cname').value.trim();
+if(!n)return alert('Write community name');
+try{await addDoc(collection(db,'communities'),
+{name:n,owner:user.uid,ownerName:user.displayName||'',createdAt:serverTimestamp()});
+$('cname').value='';$('msg').textContent='Community created!';
+}catch(e){$('msg').textContent=e.message}};
+onSnapshot(query(collection(db,'communities'),orderBy('createdAt','desc')),
+s=>{$('list').innerHTML='';let any=false;
+s.forEach(d=>{any=true;const c=d.data();
+$('list').innerHTML+=`<div class="comm" onclick="openComm('${d.id}','${esc(c.name).replace(/'/g,'')}')">
+<b>👥 ${esc(c.name)}</b><div class="muted">by ${esc(c.ownerName)}</div></div>`;});
+if(!any)$('list').innerHTML='<p class="muted">No community yet. Create first one.</p>';},
+e=>{$('list').textContent=e.message});
+$('send').onclick=async()=>{const t=$('text').value.trim();
+if(!current)return alert('Tap community first');
+if(!t)return;
+try{await addDoc(collection(db,'communities',current.id,'messages'),
+{uid:user.uid,name:user.displayName||'VoxChat user',text:t,createdAt:serverTimestamp()});
+$('text').value='';}catch(e){$('msg').textContent=e.message}};}
+onAuthStateChanged(auth,u=>{user=u;u?home():login()});
+setTimeout(()=>{if(!user)login()},6000);
+</script><script src="nav.js"></script></body></html>

@@ -33,7 +33,7 @@ import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmail
 import{getFirestore,doc,getDoc,setDoc,collection,addDoc,query,getDocs,orderBy,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app);
-let user,peer,unsub,users=[],rec,chunks=[];
+let user,peer,unsub,users=[],rec,chunks=[],lastDoc='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
 let countries=[['Nigeria','234'],['United States','1'],['United Kingdom','44'],['Ghana','233'],['South Africa','27'],['Kenya','254'],['India','91'],['Canada','1']];
@@ -138,11 +138,14 @@ function bubble(text,mine){
  scrollTo(0,document.body.scrollHeight);
 }
 async function askAI(q){
- if(/^(hi|hello|hey)/i.test(q))return'Hello! How I fit help you?';
+ if(/^(hi|hello|hey)$/i.test(q.trim()))return'Hello! How I fit help you?';
  try{
-  const r=await fetch('https://text.pollinations.ai/'+encodeURIComponent('You are VoxChat AI. Answer briefly: '+q)+'?model=openai');
+  const r=await fetch('https://text.pollinations.ai/'+encodeURIComponent('You are VoxChat AI. Answer clearly and simply. '+q)+'?model=openai');
   if(r.ok){const t=(await r.text()).trim();if(t&&!t.toLowerCase().includes('error'))return t}
  }catch(e){}
+ if(lastDoc&&/explain|summar|meaning|document|this/i.test(q)){
+  return'I read the document, but explanation server no answer now. The main text na:\n'+lastDoc;
+ }
  const topic=q.replace(/^(what is|who is|define|explain)\s+/i,'').replace(/\?$/,'');
  try{
   const r=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(topic));
@@ -162,9 +165,9 @@ function readFile(f,cb){const r=new FileReader();r.onload=()=>cb(r.result);r.rea
 function shrink(data){
  return new Promise(res=>{
   const img=new Image();
-  img.onload=()=>{const s=Math.min(1,800/img.width),c=document.createElement('canvas');
+  img.onload=()=>{const s=Math.min(1,1000/img.width),c=document.createElement('canvas');
    c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-   res(c.toDataURL('image/jpeg',0.75))};
+   res(c.toDataURL('image/jpeg',0.8))};
   img.onerror=()=>res(data);img.src=data;
  });
 }
@@ -175,7 +178,7 @@ async function askImage(data,q){
    body:JSON.stringify({model:'openai',messages:[{role:'user',content:[{type:'text',text:q},{type:'image_url',image_url:{url:small}}]}]})});
   const d=await r.json();
   const t=d.choices&&d.choices[0]&&d.choices[0].message.content;
-  if(t)return t;
+  if(t){lastDoc=t;return t}
  }catch(e){}
  try{
   const form=new FormData();
@@ -185,7 +188,12 @@ async function askImage(data,q){
   const r2=await fetch('https://api.ocr.space/parse/image',{method:'POST',body:form});
   const d2=await r2.json();
   const text=d2.ParsedResults&&d2.ParsedResults[0]&&d2.ParsedResults[0].ParsedText;
-  if(text&&text.trim())return'I read this text for the picture:\n'+text.trim();
+  if(text&&text.trim()){
+   lastDoc=text.trim();
+   const explanation=await askAI('Explain this document simply, point by point. User question: '+q+' Document: '+lastDoc);
+   if(explanation&&!explanation.startsWith('I read the document'))return explanation;
+   return'I read this document:\n'+lastDoc+'\n\nType Explain make I try again.';
+  }
  }catch(e){}
  return'I don see the picture/video, but AI vision server no answer now. Try again.';
 }
@@ -206,12 +214,12 @@ function openAI(){
  '<div id="bar"><div id="box"><button id="attach">📎</button><input id="text" placeholder="Ask or send picture/video"><button id="cam">📷</button></div><button id="send">➤</button></div>'+
  '<input id="file" type="file" accept="image/*,video/*" hidden><input id="camFile" type="file" accept="image/*,video/*" capture="environment" hidden>';
  $('back').onclick=home;
- bubble('Hello! Ask me anything, or send picture/video.',false);
+ bubble('Hello! Ask me anything, or send picture/video/document.',false);
  async function answer(p){bubble('Thinking...',false);const el=$('msgs').lastElementChild;
   el.innerHTML='<span class="b theirs">'+esc(await p)+'</span>';scrollTo(0,document.body.scrollHeight)}
  async function handle(f){
   if(!f)return;
-  const q=$('text').value.trim()||'Describe this picture/video and any text inside.';
+  const q=$('text').value.trim()||'Explain this document/picture simply.';
   $('text').value='';
   if(f.type.startsWith('image/'))readFile(f,d=>{
    $('msgs').innerHTML+='<p style="text-align:right"><span class="b mine"><img src="'+d+'"></span></p>';
@@ -227,7 +235,13 @@ function openAI(){
  $('cam').onclick=()=>$('camFile').click();
  $('file').onchange=e=>handle(e.target.files[0]);
  $('camFile').onchange=e=>handle(e.target.files[0]);
- $('send').onclick=()=>{const q=$('text').value.trim();if(!q)return;$('text').value='';bubble(q,true);answer(askAI(q))};
+ $('send').onclick=()=>{
+  const q=$('text').value.trim();if(!q)return;
+  $('text').value='';bubble(q,true);
+  if(lastDoc&&/explain|summar|meaning|document|this|wetin/i.test(q))
+   answer(askAI('Explain this document simply, point by point. User question: '+q+' Document: '+lastDoc));
+  else answer(askAI(q));
+ };
  $('text').onkeydown=e=>{if(e.key==='Enter')$('send').click()};
 }
 function chatId(){return[user.uid,peer.uid].sort().join('_')}

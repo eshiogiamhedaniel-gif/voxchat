@@ -1,6 +1,6 @@
 <!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Verify Number</title><style>
+<title>Verify Email</title><style>
 body{margin:0;background:#0d102d;color:#fff;font:15px Arial}
 .app{max-width:600px;margin:auto;padding:20px 20px 90px}
 .card{background:#171b42;border:1px solid #30365f;border-radius:18px;padding:18px;margin:14px 0}
@@ -8,17 +8,18 @@ input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12
 .btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;background:#7047ff;color:#fff;font-weight:700;margin:8px 0;text-align:center;text-decoration:none;box-sizing:border-box}
 .green{background:#1faa59}.muted{color:#aeb4d7}
 </style></head><body><div class="app">
-<h1>📱 Verify your number</h1>
-<p class="muted">We go send SMS code to your number. No code, no full access.</p>
-<main id="main">Loading...</main>
-<div id="recaptcha"></div></div>
+<h1>📧 Verify your email</h1>
+<p class="muted">Your phone number go still be your VoxChat ID.</p>
+<main id="main">Loading...</main></div>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,RecaptchaVerifier,linkWithPhoneNumber}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,doc,setDoc,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
-let user,confirmResult=null;
+import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getFirestore,doc,setDoc,getDoc,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const cfg={apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'};
+const app=initializeApp(cfg),app2=initializeApp(cfg,'verify');
+const auth=getAuth(app),auth2=getAuth(app2),db=getFirestore(app);
+const $=i=>document.getElementById(i),main=$('main');
+let user,myPhone='';
 const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 function login(){main.innerHTML=`<div class="card"><h3>Sign in first</h3>
 <input id="phone" type="tel" placeholder="Your phone number">
@@ -26,33 +27,46 @@ function login(){main.innerHTML=`<div class="card"><h3>Sign in first</h3>
 <p id="err" class="muted"></p><button class="btn" id="go">Sign in</button></div>`;
 $('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,clean($('phone').value)+'@voxchat.app',$('pass').value)}
 catch(e){$('err').textContent=e.message}};}
-function home(){
- const myPhone=user.email?user.email.split('@')[0]:'';
- if(user.phoneNumber){
-  main.innerHTML=`<div class="card"><h2>✅ Number verified</h2>
-  <p>${user.phoneNumber}</p>
+async function home(){
+ myPhone=user.email.split('@')[0];
+ const snap=await getDoc(doc(db,'users',myPhone)).catch(()=>null);
+ if(snap&&snap.exists()&&snap.data().verified){
+  main.innerHTML=`<div class="card"><h2>✅ Verified</h2>
+  <p>Number: +${myPhone}</p><p>Email: ${snap.data().email||''}</p>
   <a class="btn green" href="calls.html">📞 Open Calls</a>
   <a class="btn" href="chats.html">💬 Open Chats</a></div>`;return;}
  main.innerHTML=`<div class="card">
  <p>Your number: <b>+${myPhone}</b></p>
- <button class="btn" id="send">📩 Send SMS code</button>
- <input id="code" inputmode="numeric" placeholder="Enter 6-digit code">
- <button class="btn green" id="verify">✅ Verify code</button>
+ <input id="email" type="email" placeholder="Your real email">
+ <input id="pass" type="password" placeholder="Create email password">
+ <button class="btn" id="send">📩 Send verification link</button>
+ <button class="btn green" id="check">✅ I don click link, check</button>
  <p id="msg" class="muted"></p></div>`;
- $('send').onclick=async()=>{
-  try{$('msg').textContent='Sending SMS...';
-   window.recaptchaVerifier=new RecaptchaVerifier(auth,'recaptcha',{size:'invisible'});
-   confirmResult=await linkWithPhoneNumber(user,'+'+myPhone,window.recaptchaVerifier);
-   $('msg').textContent='SMS sent ✅ Check your messages.';
+ async function emailUser(){
+  const email=$('email').value.trim(),pass=$('pass').value;
+  try{return (await createUserWithEmailAndPassword(auth2,email,pass)).user}
+  catch(e){
+   if(e.code=='auth/email-already-in-use')
+    return (await signInWithEmailAndPassword(auth2,email,pass)).user;
+   throw e;}}
+ $('send').onclick=async()=>{try{
+   const u=await emailUser();
+   await sendEmailVerification(u);
+   localStorage.setItem('verifyEmail',$('email').value.trim());
+   $('msg').textContent='Link sent ✅ Check inbox/spam, click am.';
   }catch(e){$('msg').textContent='Error: '+e.message}};
- $('verify').onclick=async()=>{
-  try{if(!confirmResult)throw Error('Press Send SMS code first');
-   await confirmResult.confirm($('code').value.trim());
+ $('check').onclick=async()=>{try{
+   const u=await emailUser();await u.reload();
+   if(!auth2.currentUser.emailVerified)
+    throw Error('Email never verify yet. Click link for email first.');
    await setDoc(doc(db,'users',myPhone),
-    {phone:myPhone,name:user.displayName||'',verified:true,verifiedAt:serverTimestamp()},
-    {merge:true});
+    {phone:myPhone,name:user.displayName||'',email:u.email,
+     verified:true,verifiedAt:serverTimestamp()},{merge:true});
    $('msg').textContent='Verified ✅';
-   setTimeout(()=>location.href='calls.html',1000);
-  }catch(e){$('msg').textContent='Error: '+e.message}};}
+   setTimeout(home,800);
+  }catch(e){$('msg').textContent='Error: '+e.message}};
+ const saved=localStorage.getItem('verifyEmail');
+ if(saved)$('email').value=saved;
+}
 onAuthStateChanged(auth,u=>{user=u;u?home():login();});
 </script><script src="nav.js"></script></body></html>

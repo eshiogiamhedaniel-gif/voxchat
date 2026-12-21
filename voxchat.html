@@ -197,6 +197,6 @@ function openChat(c){peer=c;
  mic.onclick=async()=>{if(rec&&rec.state=='recording')return rec.stop();
   let stream=await navigator.mediaDevices.getUserMedia({audio:true});rec=new MediaRecorder(stream);chunks=[];
   rec.ondataavailable=e=>chunks.push(e.data);
-  rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop(t=>t.stop());mic.textContent='Mic';readFile(new Blob(chunks),d=>sendMsg({audio:d}))};rec.start();mic.textContent='Stop'}}
+  rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());mic.textContent='Mic';readFile(new Blob(chunks),d=>sendMsg({audio:d}))};rec.start();mic.textContent='Stop'}}
 onAuthStateChanged(auth,u=>{user=u;u?home():login()});
 </script></body></html>

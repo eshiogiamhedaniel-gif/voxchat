@@ -1,0 +1,34 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b141a"><title>VoxChat Profile</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial}.app{max-width:600px;margin:auto;padding:22px 16px 110px}
+h1{font-size:24px;margin:8px 0 20px}.card{background:#202c33;border-radius:18px;padding:20px;margin:14px 0}
+.avatar{width:82px;height:82px;border-radius:50%;background:linear-gradient(135deg,#7047ff,#00a884);display:grid;place-items:center;font-size:34px;font-weight:700;margin:0 auto 12px}
+.center{text-align:center}.muted{color:#8696a0}.field{padding:13px 0;border-bottom:1px solid #ffffff12;overflow-wrap:anywhere}.field:last-child{border:0}
+label{display:block;color:#8696a0;font-size:12px;margin-bottom:5px}.value{font-size:16px}
+input{width:100%;background:#0b141a;color:#fff;border:1px solid #ffffff20;border-radius:10px;padding:13px;font-size:15px}
+.btn{width:100%;border:0;border-radius:12px;padding:14px;margin-top:10px;background:#00a884;color:white;font-weight:700}.secondary{background:#293943}.danger{background:#b83245}
+</style></head><body><main class="app"><h1>My Profile</h1><div class="card center"><div class="avatar" id="avatar">V</div><h2 id="name">Loading profile…</h2><p class="muted" id="status">Connecting to VoxChat</p></div>
+<div class="card"><div class="field"><label>PHONE NUMBER</label><div class="value" id="phone">—</div></div><div class="field"><label>EMAIL ADDRESS</label><div class="value" id="email">—</div></div><div class="field"><label>ACCOUNT STATUS</label><div class="value" id="accountStatus">—</div></div></div>
+<div class="card"><label for="newName">DISPLAY NAME</label><input id="newName" maxlength="50" placeholder="Your name"><button class="btn" id="save">Save name</button><button class="btn secondary" id="reset">Change password by email</button><button class="btn danger" id="logout">Log out</button></div>
+<p class="muted center">VoxChat · Your voice. Your words. Your connection.</p></main>
+<script type="module">
+import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import{getAuth,onAuthStateChanged,signOut,sendPasswordResetEmail}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getFirestore,doc,getDoc,getDocs,query,collection,where,setDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
+const auth=getAuth(app),db=getFirestore(app),$=id=>document.getElementById(id);let current=null,profile={},phone='';
+const clean=p=>String(p||'').replace(/\D/g,'');
+onAuthStateChanged(auth,async user=>{
+ current=user;if(!user){$('name').textContent='Not signed in';$('status').innerHTML='<a href="index.html" style="color:#00a884">Sign in to VoxChat</a>';return;}
+ try{const s=await getDoc(doc(db,'users',user.uid));profile=s.exists()?s.data():{};
+ if(!profile.number){const q=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));if(!q.empty)profile=q.docs[0].data();}
+ phone=clean(profile.number||localStorage.getItem('voxnumber'));if(phone){const p=await getDoc(doc(db,'users',phone));if(p.exists())profile={...profile,...p.data()};}
+ const name=profile.name||user.displayName||'VoxChat user';$('name').textContent=name;$('avatar').textContent=name.charAt(0).toUpperCase();
+ $('status').textContent='Your VoxChat account';$('phone').textContent=phone?'+'+phone:'Not set';$('email').textContent=user.email||'Not available';
+ $('accountStatus').textContent=profile.status||'active';$('newName').value=name;localStorage.setItem('voxnumber',phone);localStorage.setItem('voxname',name);
+ }catch(e){$('status').textContent='Could not load profile: '+e.message;}
+});
+$('save').onclick=async()=>{if(!current||!phone)return alert('Sign in again to update your profile');const name=$('newName').value.trim();if(!name)return alert('Enter your display name');
+ try{await setDoc(doc(db,'users',current.uid),{name},{merge:true});await setDoc(doc(db,'users',phone),{name},{merge:true});localStorage.setItem('voxname',name);$('name').textContent=name;$('avatar').textContent=name[0].toUpperCase();alert('Profile updated');}catch(e){alert('Could not save: '+e.message)}};
+$('reset').onclick=async()=>{if(!current?.email)return alert('Sign in first');try{await sendPasswordResetEmail(auth,current.email);alert('Password reset link sent to your email.');}catch(e){alert(e.message)}};
+$('logout').onclick=async()=>{if(confirm('Log out of VoxChat?')){await signOut(auth);localStorage.removeItem('voxnumber');localStorage.removeItem('voxname');location.href='index.html';}};
+</script><script src="nav.js"></script></body></html>

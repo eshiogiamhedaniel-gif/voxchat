@@ -234,7 +234,7 @@ async function ask(question,file,box){
   box.textContent='⚡ '+(m===0?'Generating':('Trying backup '+m+' of '+(models.length-1)))+'…';
   let requestTimer,idleTimer;
   try{
-   const controller=new AbortController();
+   const controller=new AbortController();activeController=controller;
    requestTimer=setTimeout(()=>controller.abort(),12000);
    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':streamGenerateContent?alt=sse',{
     method:'POST',
@@ -283,36 +283,36 @@ async function ask(question,file,box){
     if(done)break;
    }
    if(buffer.trim())consumeDataLine(buffer);
-   if(answer.trim()){paintAnswer(true);return answer.trim();}
+   if(answer.trim()){paintAnswer(true);activeController=null;return answer.trim();}
    if(lastError)continue;
    throw new Error('The AI returned an empty answer. Please try again.');
   }catch(e){
-   clearTimeout(requestTimer);clearTimeout(idleTimer);
+   clearTimeout(requestTimer);clearTimeout(idleTimer);activeController=null;
+   if(userStopped)throw new Error('Generation stopped.');
    if(e.message.toLowerCase().includes('api key')||/API key|permission|not found|invalid argument/i.test(e.message))throw e;
    lastError=e.name==='AbortError'?'Timed out waiting 12 seconds for the first response; trying the backup model.':e.message;
   }
  }
  throw new Error('All VoxChat AI models are busy or unavailable right now. Please wait a moment and tap send to try again. '+(lastError||''));
 }
-let isGenerating=false;
+let isGenerating=false,activeController=null,userStopped=false;
 async function send(retryQuestion=null,retryFile=null){
  if(isGenerating)return;
  const file=retryQuestion!==null?retryFile:selected;let question=retryQuestion!==null?retryQuestion:q.value.trim();
  if(!question&&!file)return;
  if(!question)question='Explain this file with full details';
- isGenerating=true;const sendBtn=document.getElementById('send');sendBtn.disabled=true;sendBtn.textContent='…';
+ isGenerating=true;userStopped=false;const sendBtn=document.getElementById('send');sendBtn.disabled=false;sendBtn.textContent='■';sendBtn.title='Stop generating';
  q.value='';selected=null;fileInput.value='';q.placeholder='Ask VoxChat AI...';
  add(question,'me',file);rememberMessage('user',question);
  const box=add('⚡ Connecting to VoxChat AI…','ai');
  try{const a=await ask(question,file,box);renderMarkdown(box,a);rememberMessage('ai',a)}
  catch(e){
-  box.textContent='❌ '+e.message;
-  const retry=document.createElement('button');retry.type='button';retry.className='speak-btn';retry.textContent='↻ Try again';
-  retry.onclick=()=>send(question,file);box.appendChild(retry);
+  box.textContent=(userStopped?'⏹ ':'❌ ')+e.message;
+  if(!userStopped){const retry=document.createElement('button');retry.type='button';retry.className='speak-btn';retry.textContent='↻ Try again';retry.onclick=()=>send(question,file);box.appendChild(retry);}
  }
- finally{isGenerating=false;sendBtn.disabled=false;sendBtn.textContent='➤'}
+ finally{isGenerating=false;activeController=null;userStopped=false;sendBtn.disabled=false;sendBtn.textContent='➤';sendBtn.title='Send message'}
  scrollTo(0,document.body.scrollHeight);
 }
-document.getElementById('send').onclick=()=>send();
+document.getElementById('send').onclick=()=>{if(isGenerating){userStopped=true;activeController?.abort();document.getElementById('send').textContent='…';}else send();};
 q.onkeydown=e=>{if(e.key=='Enter')send()};
 </script><script src="nav.js"></script></body></html>

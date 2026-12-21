@@ -18,14 +18,14 @@ button{border:0;background:none;color:#fff;font:11px Arial;cursor:pointer}
 #end .circle{background:#f51f4b;transform:rotate(135deg)}
 #menu{display:none;position:fixed;left:24px;right:24px;bottom:112px;background:#202c33;border-radius:18px;padding:8px;z-index:6}
 #menu button{display:block;width:100%;text-align:left;padding:14px;font-size:15px}
-#toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#202c33;padding:9px 15px;border-radius:20px;display:none;z-index:9;white-space:nowrap;z-index:9}
+#toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#202c33;padding:9px 15px;border-radius:20px;display:none;z-index:9;white-space:nowrap}
 </style></head><body>
 <video id="remote" autoplay playsinline></video>
 <div id="top"><div id="avatar">?</div><h1 id="name">Call</h1><div id="status">Starting…</div></div>
 <video id="local" autoplay muted playsinline></video>
 <div id="captions"></div><div id="toast"></div>
 <div id="menu">
-<button>💬 Live transcription: always ON</button>
+<button id="ccBtn">💬 Live transcription: ON</button>
 <button id="switchBtn">🔄 Switch camera</button>
 <button id="screenBtn">🖥️ Share screen</button>
 <button id="chatBtn">✉️ Open chat</button>
@@ -49,9 +49,9 @@ const q=new URLSearchParams(location.search);
 const peer=q.get('to')||q.get('from')||q.get('phone')||'';
 const incoming=q.get('incoming')=='1'||!!q.get('from');
 let my='',myName='You',peerName=q.get('name')||peer,room='',pc,localStream,remoteStream=new MediaStream();
-let connected=false,seconds=0,timer,speakerOn=true,facing='user',muted=false;
+let connected=false,seconds=0,timer,speakerOn=true,facing='user',muted=false,ended=false;
 let videoOn=q.get('type')=='video'||q.get('video')=='1';
-let recognition=null,recRunning=false,lastInterimSent=0,lines=new Map();
+let recognition=null,recRunning=false,lastInterimSent=0,lines=new Map(),ccOn=true,ccStatus='🎙️ Live transcription ON, talk…';
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function contactName(phone,fallback){
  try{const cs=JSON.parse(localStorage.getItem('voxcontacts_'+my)||'[]');
@@ -60,7 +60,7 @@ function contactName(phone,fallback){
 }
 $('remote').srcObject=remoteStream;$('remoteAudio').srcObject=remoteStream;
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';
- setTimeout(()=>$('toast').style.display='none',2200)}
+ setTimeout(()=>$('toast').style.display='none',2600)}
 let audioCtx,ringOsc,ringGain,ringTimer;
 function startRing(inc){stopRing();try{
  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
@@ -78,20 +78,29 @@ function setConnected(){if(connected)return;connected=true;stopRing();
  $('status').textContent='00:00';
  timer=setInterval(()=>{seconds++;
   $('status').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')},1000)}
-/* ---------- LIVE TRANSCRIPTION: ALWAYS ON ---------- */
+/* ---------- LIVE TRANSCRIPTION ---------- */
 function drawLines(){
  const arr=[...lines.values()].filter(x=>x.text).sort((a,b)=>a.t-b.t).slice(-4);
  $('captions').innerHTML=arr.length?arr.map(x=>{
   const name=x.from==my?myName:contactName(x.from,x.fromName);
   return `<div class="line ${x.from==my?'me':''}"><b>${esc(name)}:</b> ${esc(x.text)}</div>`}).join('')
- :'<div class="line">🎙️ Live transcription ON, talk…</div>';
+ :`<div class="line">${esc(ccStatus)}</div>`;
+}
+function showMine(text){
+ lines.set('live_'+my,{from:my,fromName:myName,text,t:Date.now(),live:true});
+ drawLines();
 }
 async function sendLive(text){
- const now=Date.now();if(now-lastInterimSent<350)return;lastInterimSent=now;
+ showMine(text);
+ const now=Date.now();if(now-lastInterimSent<350||!room)return;lastInterimSent=now;
  try{await setDoc(doc(db,'calls',room,'captions','live_'+my),
-  {from:my,fromName:myName,text,t:now,live:true})}catch(e){}
+  {from:my,fromName:myName,text,t:now,live:true})}
+ catch(e){ccStatus='❌ Caption send error: '+e.message;toast(ccStatus)}
 }
 async function sendFinal(text){
+ lines.set('final_'+Date.now(),{from:my,fromName:myName,text,t:Date.now(),live:false});
+ lines.delete('live_'+my);drawLines();
+ if(!room)return;
  try{
   await addDoc(collection(db,'calls',room,'captions'),
    {from:my,fromName:myName,text,t:Date.now(),live:false});
@@ -100,13 +109,15 @@ async function sendFinal(text){
  }catch(e){toast('Transcription send error: '+e.message)}
 }
 function startTranscription(){
- if(muted||recRunning)return;
+ if(!ccOn||muted||ended||recRunning||!my)return;
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){toast('Transcription need Chrome');return}
+ if(!SR){ccStatus='❌ Live transcription need Chrome browser';drawLines();toast(ccStatus);return}
  recognition=new SR();
- recognition.continuous=true;recognition.interimResults=true;
- recognition.lang='en-NG';recognition.maxAlternatives=1;
- recognition.onstart=()=>{recRunning=true;drawLines()};
+ recognition.continuous=false;
+ recognition.interimResults=true;
+ recognition.lang='en-US';
+ recognition.maxAlternatives=1;
+ recognition.onstart=()=>{recRunning=true;ccStatus='🎙️ Listening… talk now';drawLines()};
  recognition.onresult=e=>{
   let interim='';
   for(let i=e.resultIndex;i<e.results.length;i++){
@@ -118,19 +129,32 @@ function startTranscription(){
  };
  recognition.onerror=e=>{
   recRunning=false;
-  if(e.error=='not-allowed'||e.error=='service-not-allowed')
-   toast('Allow microphone for transcription');
+  if(e.error=='not-allowed'||e.error=='service-not-allowed'){
+   ccStatus='❌ Allow microphone for Chrome site settings';drawLines();toast(ccStatus);
+  }else if(e.error=='network'){
+   ccStatus='⚠️ Transcription network error, retrying…';drawLines();
+  }else if(e.error!='no-speech'&&e.error!='aborted'){
+   ccStatus='⚠️ Transcription: '+e.error;drawLines();
+  }
  };
  recognition.onend=()=>{recRunning=false;
-  if(!muted)setTimeout(startTranscription,250)};
+  if(ccOn&&!muted&&!ended)setTimeout(startTranscription,300)};
  try{recognition.start()}catch(e){recRunning=false;
-  setTimeout(startTranscription,600)}
+  setTimeout(startTranscription,700)}
 }
 document.body.addEventListener('click',()=>{
  if(audioCtx&&audioCtx.state=='suspended')audioCtx.resume();
  startTranscription();
 });
-/* -------------------------------------------------- */
+$('ccBtn').onclick=()=>{
+ ccOn=!ccOn;
+ $('ccBtn').textContent='💬 Live transcription: '+(ccOn?'ON':'OFF');
+ if(ccOn)startTranscription();
+ else{try{recognition&&recognition.stop()}catch(e){}
+  ccStatus='Live transcription OFF';lines.clear();drawLines()}
+ $('menu').style.display='none';
+};
+/* ---------------------------------------- */
 async function cleanOld(){
  for(const s of['callerCandidates','calleeCandidates','captions']){
   try{const snap=await getDocs(collection(db,'calls',room,s));
@@ -173,9 +197,9 @@ async function start(user){
  onSnapshot(collection(db,'calls',room,'captions'),s=>{
   s.docChanges().forEach(c=>{
    if(c.type=='removed')lines.delete(c.doc.id);
-   else lines.set(c.doc.id,c.doc.data())});
+   else if(c.doc.data().from!=my)lines.set(c.doc.id,c.doc.data())});
   drawLines();
- },e=>toast('Transcription listen error: '+e.message));
+ },e=>{ccStatus='❌ Caption listen error: '+e.message;drawLines()});
  drawLines();startTranscription();
  if(!incoming){
   $('status').textContent='Ringing…';startRing(false);
@@ -202,6 +226,7 @@ async function start(user){
  }
 }
 async function finish(send=true){
+ if(ended)return;ended=true;
  stopRing();clearInterval(timer);muted=true;
  try{recognition&&recognition.stop()}catch(e){}
  if(send&&room)try{await updateDoc(doc(db,'calls',room),{status:'ended'})}catch(e){}

@@ -1,23 +1,22 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VoxChat</title><style>
 *{box-sizing:border-box;-webkit-touch-callout:none}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial;user-select:none;-webkit-user-select:none}
-input{user-select:text;-webkit-user-select:text}
-.top{position:sticky;top:0;background:#1f2c34;padding:14px 16px;display:flex;align-items:center;gap:15px;z-index:5}
+input{user-select:text}.top{position:sticky;top:0;background:#1f2c34;padding:14px;display:flex;align-items:center;gap:15px;z-index:5}
 .top h1{font-size:21px;margin:0;flex:1}.icon{font-size:19px;cursor:pointer}
-.search{margin:10px 14px;background:#1f2c34;border-radius:24px;padding:12px 16px;color:#8696a0}
+.search{margin:10px 14px;background:#1f2c34;border-radius:24px;padding:12px;color:#8696a0}
 .item{display:flex;gap:13px;padding:13px 16px}.item.selected{background:#005c4b}
 .av{width:50px;height:50px;border-radius:50%;background:#00a884;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
-.av.s{width:40px;height:40px}.name{font-size:17px}.last{color:#8696a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
+.av.s{width:40px;height:40px}.name{font-size:17px}.last{color:#8696a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58vw}
 .time{margin-left:auto;color:#8696a0;font-size:12px}.fab{position:fixed;right:18px;bottom:92px;width:58px;height:58px;border-radius:17px;border:0;background:#00a884;color:#fff;font-size:30px}
-.sheet{position:fixed;left:12px;right:12px;bottom:150px;background:#1f2c34;border-radius:16px;padding:10px;z-index:9;max-height:72vh;overflow:auto}
+.sheet{position:fixed;left:12px;right:12px;bottom:140px;background:#1f2c34;border-radius:16px;padding:10px;z-index:9;max-height:75vh;overflow:auto}
 .sheet.topmenu{bottom:auto;top:62px;left:auto;width:280px}.sheet button{width:100%;text-align:left;background:none;border:0;color:#fff;padding:15px;font-size:16px}
-.sheet .danger{color:#ff6b6b}.sheet h3{margin:10px 14px}
+.sheet .danger{color:#ff6b6b}.sheet h3{margin:10px 14px}.sheet p{margin:0 14px;color:#8696a0}
 .sheet input{width:calc(100% - 28px);margin:10px 14px;background:#0b141a;border:1px solid #fff3;border-radius:10px;color:#fff;padding:14px}
 .sheet .go{background:#00a884;text-align:center;font-weight:700;width:calc(100% - 28px);margin:4px 14px}
-.walls{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:12px}.wall{height:86px;border-radius:12px}
-#msgs{padding:14px 12px 92px;min-height:75vh;background-size:cover;background-position:center}
+.walls{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:12px}.wall{height:80px;border-radius:12px}
+#msgs{padding:14px 12px 92px;min-height:72vh;background-size:cover;background-position:center}
 .msg{max-width:82%;width:fit-content;padding:7px;border-radius:9px;margin:5px 0;background:#1f2c34;word-break:break-word}
 .me{margin-left:auto;background:#005c4b}.meta{text-align:right;color:#fff9;font-size:11px}.blue{color:#53bdeb}
-.sender{color:#00a884;font-size:12px;font-weight:700}.msg img,.msg video{max-width:260px;width:100%;border-radius:7px}.msg audio{width:220px}
+.sender{color:#00a884;font-size:12px;font-weight:700}.msg img,.msg video{max-width:250px;width:100%;border-radius:7px}.msg audio{width:210px}
 .bar{position:fixed;left:0;right:0;bottom:64px;display:flex;gap:6px;padding:7px;background:#0b141a}
 .box{flex:1;min-width:0;background:#1f2c34;border-radius:26px;display:flex;align-items:center;padding:0 10px;gap:8px}
 .box input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;padding:14px 0;font-size:16px}
@@ -48,142 +47,141 @@ if(f.type.startsWith('image/')){const i=new Image();i.src=URL.createObjectURL(f)
 else if(f.size<700000){const r=new FileReader();r.onload=()=>sendMsg({type:'video',media:r.result,text:'🎥 Video'});r.readAsDataURL(f)}else alert('Video too big')}
 $('cam').onchange=e=>handleFile(e.target.files[0]);$('file').onchange=e=>handleFile(e.target.files[0]);
 function applyWall(el){const w=localStorage.getItem('vox_wallpaper')||'';if(!w)return;
-if(w.startsWith('gradient:'))el.style.background=w.slice(9);else{el.style.backgroundImage='url("'+w+'")';el.style.backgroundSize='cover';el.style.backgroundPosition='center'}}
-function setWall(v){localStorage.setItem('vox_wallpaper',v);alert('Wallpaper don set ✅ Open chat see am')}
+if(w.startsWith('gradient:'))el.style.background=w.slice(9);else{el.style.backgroundImage='url("'+w+'")';el.style.backgroundSize='cover'}}
+function setWall(v){localStorage.setItem('vox_wallpaper',v);alert('Wallpaper don set ✅')}
 $('wallfile').onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.src=URL.createObjectURL(f);
 i.onload=()=>{const s=Math.min(1,900/i.width),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);setWall(c.toDataURL('image/jpeg',.7))}};
-async function editMessage(m){
-if(!m)return alert('No message to edit. Send message first.');
-const t=prompt('✏️ Edit your message:',m.text);
-if(t===null||!t.trim()||t.trim()==m.text)return;
-try{await updateDoc(doc(db,'chats',chatId,'messages',m.id),{text:t.trim(),edited:true});
-await setDoc(doc(db,'chats',chatId),{lastText:t.trim(),updated:serverTimestamp()},{merge:true});
-alert('Message edited ✅')}catch(e){alert(e.message)}}
+async function editMessage(m){if(!m)return alert('Send message first, then edit am');
+const t=prompt('✏️ Edit your message:',m.text);if(!t||!t.trim()||t.trim()==m.text)return;
+await updateDoc(doc(db,'chats',chatId,'messages',m.id),{text:t.trim(),edited:true});
+await setDoc(doc(db,'chats',chatId),{lastText:t.trim(),updated:serverTimestamp()},{merge:true});alert('Edited ✅')}
 function list(){if(unsub)unsub();if(unsubP)unsubP();selected=null;sendMsg=null;presence(true);
 main.innerHTML=`<div class="top" id="topbar"><h1>VoxChat</h1><span class="icon" id="topcam">📷</span><span class="icon" id="dots">⋮</span></div>
-<div class="search" onclick="location.href='ai.html'">🔍 Ask VoxChat AI or Search</div><div id="recent"><p class="muted">Loading chats...</p></div>
-<div id="menu"></div><button class="fab" id="new">＋</button>`;
+<div class="search" onclick="location.href='ai.html'">🔍 Ask VoxChat AI or Search</div>
+<div id="recent"><p class="muted">Loading chats...</p></div><div id="menu"></div><button class="fab" id="new">＋</button>`;
 const menu=h=>$('menu').innerHTML=h,close=`<button onclick="document.getElementById('menu').innerHTML=''">Close</button>`;
 function showMenu(){menu(`<div class="sheet"><button id="mchat">💬 Add new chat</button><button id="mgroup">👥 Create group</button>${close}</div>`);
 $('mchat').onclick=()=>showNew(false);$('mgroup').onclick=showGroup}
-function showDots(){menu(`<div class="sheet topmenu"><button id="dgroup">New group</button><button onclick="location.href='community.html'">New community</button>
-<button id="dbroad">Broadcast lists</button><button id="dlink">Linked devices</button><button id="dstar">Starred messages</button>
-<button id="dwall">🖼️ Wallpaper</button><button id="darch">Archived chats (${archived.length})</button>
-<button id="dblock">🚫 Blocked contacts (${blocked.length})</button><button id="dset">Settings</button><button id="dout">Log out</button></div>`);
-$('dgroup').onclick=showGroup;$('dwall').onclick=showWall;$('dbroad').onclick=()=>alert('Use group as broadcast');
-$('dlink').onclick=()=>alert('Sign in same account for another phone');$('dstar').onclick=()=>alert('Starred messages dey come');
+function showDots(){menu(`<div class="sheet topmenu"><button id="dgroup">New group</button>
+<button onclick="location.href='community.html'">New community</button><button id="dwall">🖼️ Wallpaper</button>
+<button id="darch">Archived (${archived.length})</button><button id="dblock">🚫 Blocked (${blocked.length})</button>
+<button id="dset">Settings</button><button id="dout">Log out</button></div>`);
+$('dgroup').onclick=showGroup;$('dwall').onclick=showWall;
 $('darch').onclick=()=>{archived=[];save('vox_archived',archived);list()};
 $('dblock').onclick=()=>{if(!blocked.length)return alert('No blocked contact');
-if(confirm('Blocked:\n'+blocked.map(n=>'+'+n).join('\n')+'\n\nUnblock all?')){blocked=[];save('vox_blocked',blocked);list()}};
-$('dset').onclick=()=>alert('Name: '+(localStorage.getItem('voxname')||'')+'\nNumber: +'+me);
+if(confirm('Blocked:\n'+blocked.map(n=>'+'+n).join('\n')+'\nUnblock all?')){blocked=[];save('vox_blocked',blocked);list()}};
+$('dset').onclick=()=>alert('Number: +'+me);
 $('dout').onclick=async()=>{if(confirm('Log out?')){await signOut(auth);location.href='index.html'}}}
 function showWall(){const g=['linear-gradient(160deg,#0b141a,#005c4b)','linear-gradient(160deg,#1a0533,#7047ff)','linear-gradient(160deg,#330505,#e53935)','linear-gradient(160deg,#001f3f,#0074d9)','linear-gradient(160deg,#3a2a00,#ff851b)','linear-gradient(160deg,#052e16,#00a884)','linear-gradient(160deg,#2b0a2e,#e91e63)','linear-gradient(160deg,#111,#444)'];
-menu(`<div class="sheet"><h3>🖼️ Chat wallpaper</h3><div class="walls">${g.map((x,i)=>`<div class="wall" data-i="${i}" style="background:${x}"></div>`).join('')}</div>
-<input id="aip" placeholder="AI wallpaper e.g. Lagos beach sunset"><button class="go" id="aiw">🤖 Create AI wallpaper</button>
-<button id="myw">📷 Use my picture</button><button id="now">✕ Remove wallpaper</button>${close}</div>`);
+menu(`<div class="sheet"><h3>🖼️ Wallpaper</h3><div class="walls">${g.map((x,i)=>`<div class="wall" data-i="${i}" style="background:${x}"></div>`).join('')}</div>
+<input id="aip" placeholder="AI wallpaper e.g. Lagos beach"><button class="go" id="aiw">🤖 Create AI wallpaper</button>
+<button id="myw">📷 Use my picture</button><button id="now">Remove wallpaper</button>${close}</div>`);
 document.querySelectorAll('.wall').forEach(el=>el.onclick=()=>setWall('gradient:'+g[el.dataset.i]));
-$('aiw').onclick=()=>{const p=$('aip').value.trim();if(!p)return alert('Describe am');
-setWall('https://image.pollinations.ai/prompt/'+encodeURIComponent(p+', phone chat wallpaper, no text')+'?width=720&height=1280&seed='+Date.now())};
-$('myw').onclick=()=>$('wallfile').click();$('now').onclick=()=>{localStorage.removeItem('vox_wallpaper');alert('Removed')}}
-function showNew(camera){menu(`<div class="sheet"><h3>Add new chat</h3><input id="num" type="tel" placeholder="Number e.g. 0803..."><button class="go" id="start">Start chat</button></div>`);
+$('aiw').onclick=()=>{const p=$('aip').value.trim();if(p)setWall('https://image.pollinations.ai/prompt/'+encodeURIComponent(p+', wallpaper, no text')+'?width=720&height=1280&seed='+Date.now())};
+$('myw').onclick=()=>$('wallfile').click();$('now').onclick=()=>localStorage.removeItem('vox_wallpaper')}
+function showNew(camera){menu(`<div class="sheet"><h3>Add new chat</h3><input id="num" type="tel" placeholder="0803..."><button class="go" id="start">Start chat</button></div>`);
 $('start').onclick=async()=>{other=clean($('num').value);if(other.length<10||other==me)return alert('Enter correct number');
 isGroup=false;participants=[me,other];chatId=[me,other].sort().join('_');menu('');await openChat();if(camera)$('cam').click()}}
 function showGroup(){menu(`<div class="sheet"><h3>Create group</h3><input id="gname" placeholder="Group name">
-<input id="gnums" placeholder="Members numbers, comma separate"><button class="go" id="gstart">Create group</button></div>`);
+<input id="gnums" placeholder="Members, comma separate"><button class="go" id="gstart">Create group</button></div>`);
 $('gstart').onclick=async()=>{const name=$('gname').value.trim();if(!name)return alert('Write group name');
-const mem=[...new Set($('gnums').value.split(',').map(clean).filter(n=>n.length>=10&&n!=me))];if(!mem.length)return alert('Add correct number');
+const mem=[...new Set($('gnums').value.split(',').map(clean).filter(n=>n.length>=10&&n!=me))];
+if(!mem.length)return alert('Add correct number');
 isGroup=true;groupName=name;participants=[me,...mem];chatId='group_'+Date.now();menu('');
-await setDoc(doc(db,'chats',chatId),{isGroup:true,name,participants,admin:me,lastText:'Group created',lastFrom:me,updated:serverTimestamp()});openChat()}}
+await setDoc(doc(db,'chats',chatId),{isGroup:true,name,participants,lastText:'Group created',lastFrom:me,updated:serverTimestamp()});openChat()}}
 $('new').onclick=showMenu;$('dots').onclick=showDots;$('topcam').onclick=()=>showNew(true);
 function selectMode(c,div){selected=c;div.classList.add('selected');if(navigator.vibrate)navigator.vibrate(40);
 $('topbar').innerHTML=`<span class="icon" id="sb">←</span><h1>1</h1><span class="icon" id="spin">📌</span><span class="icon" id="sdel">🗑️</span><span class="icon" id="smute">🔕</span><span class="icon" id="sarch">🗄️</span><span class="icon" id="sdots">⋮</span>`;
-$('sb').onclick=list;$('spin').onclick=()=>{pinned=pinned.includes(c.id)?pinned.filter(x=>x!=c.id):[c.id,...pinned];save('vox_pinned',pinned);list()};
+$('sb').onclick=list;
+$('spin').onclick=()=>{pinned=pinned.includes(c.id)?pinned.filter(x=>x!=c.id):[c.id,...pinned];save('vox_pinned',pinned);list()};
 $('sdel').onclick=async()=>{if(confirm('Delete chat?')){await deleteDoc(doc(db,'chats',c.id));list()}};
 $('smute').onclick=()=>{muted=muted.includes(c.id)?muted.filter(x=>x!=c.id):[...muted,c.id];save('vox_muted',muted);list()};
 $('sarch').onclick=()=>{if(!archived.includes(c.id))archived.push(c.id);save('vox_archived',archived);list()};
 $('sdots').onclick=()=>{menu(`<div class="sheet topmenu">
 ${c.isGroup?'<button id="xleave">Leave group</button>':''}
-<button id="xinfo">${c.isGroup?'Group info':'View contact'}</button>
-<button id="xread">Mark as read</button><button id="xall">Select all</button>
+<button id="xinfo">${c.isGroup?'Group info':'View contact'}</button><button id="xread">Mark as read</button>
 <button id="xlock">${locked.includes(c.id)?'Unlock chat':'Lock chat'}</button>
 <button id="xfav">${favs.includes(c.id)?'Remove from Favorites':'Add to Favorites'}</button>
 <button id="xwall">🖼️ Wallpaper</button><button id="xclear">Clear chat</button>
-${!c.isGroup?`<button class="danger" id="xblock">${blocked.includes(c.other)?'Unblock':'🚫 Block'}</button>`:''}
-</div>`);
-const leave=$('xleave');if(leave)leave.onclick=async()=>{if(confirm('Leave group?')){
-await updateDoc(doc(db,'chats',c.id),{participants:arrayRemove(me)});list()}};
-$('xinfo').onclick=()=>alert(c.isGroup?c.name+'\nMembers: '+(c.participants||[]).map(p=>'+'+p).join(', '):'Number: +'+c.other);
-$('xread').onclick=()=>{alert('Marked as read ✅');list()};
-$('xall').onclick=()=>document.querySelectorAll('.item').forEach(x=>x.classList.add('selected'));
+${!c.isGroup?'<button class="danger" id="xblock">🚫 Block / Report</button>':''}</div>`);
+const lv=$('xleave');if(lv)lv.onclick=async()=>{if(confirm('Leave group?')){await updateDoc(doc(db,'chats',c.id),{participants:arrayRemove(me)});list()}};
+$('xinfo').onclick=()=>alert(c.isGroup?c.name+'\n'+(c.participants||[]).join(', '):'+'+c.other);
+$('xread').onclick=list;
 $('xlock').onclick=()=>{locked=locked.includes(c.id)?locked.filter(x=>x!=c.id):[...locked,c.id];save('vox_locked',locked);list()};
 $('xfav').onclick=()=>{favs=favs.includes(c.id)?favs.filter(x=>x!=c.id):[...favs,c.id];save('vox_favs',favs);list()};
 $('xwall').onclick=showWall;
-$('xclear').onclick=async()=>{if(!confirm('Clear all messages?'))return;
-const snap=await getDocs(collection(db,'chats',c.id,'messages'));
-for(const d of snap.docs)await deleteDoc(d.ref);alert('Chat cleared');list()};
+$('xclear').onclick=async()=>{if(!confirm('Clear messages?'))return;
+const s=await getDocs(collection(db,'chats',c.id,'messages'));for(const d of s.docs)await deleteDoc(d.ref);list()};
 const xb=$('xblock');if(xb)xb.onclick=()=>{other=c.other;chatId=c.id;isGroup=false;participants=c.participants||[me,other];openChat(true)}}}
 unsub=onSnapshot(query(collection(db,'chats'),where('participants','array-contains',me)),s=>{
 let chats=[];s.forEach(d=>{const c={id:d.id,...d.data()};c.other=(c.participants||[]).find(p=>p!=me)||'';chats.push(c)});
 chats=chats.filter(c=>!archived.includes(c.id)).sort((a,b)=>(pinned.includes(b.id)-pinned.includes(a.id))||((b.updated?.seconds||0)-(a.updated?.seconds||0)));
 const box=$('recent');if(!box)return;box.innerHTML=chats.length?'':'<p class="muted">No chat yet. Tap +</p>';
 chats.forEach(c=>{const div=document.createElement('div');div.className='item';
-div.innerHTML=`<div class="av">${c.isGroup?'👥':esc(c.other.slice(-2))}</div><div><div class="name">${esc(c.isGroup?c.name:'+'+c.other)}${pinned.includes(c.id)?' 📌':''}${muted.includes(c.id)?' 🔕':''}${favs.includes(c.id)?' ⭐':''}${locked.includes(c.id)?' 🔒':''}${blocked.includes(c.other)?' 🚫':''}</div><div class="last">${esc(c.lastText||'Tap to open')}</div></div><div class="time">${tm(c.updated)}</div>`;
+div.innerHTML=`<div class="av">${c.isGroup?'👥':esc(c.other.slice(-2))}</div><div><div class="name">${esc(c.isGroup?c.name:'+'+c.other)}${pinned.includes(c.id)?' 📌':''}${muted.includes(c.id)?' 🔕':''}${blocked.includes(c.other)?' 🚫':''}</div><div class="last">${esc(c.lastText||'Tap to open')}</div></div><div class="time">${tm(c.updated)}</div>`;
 let timer,long=false;
 div.onpointerdown=e=>{e.preventDefault();long=false;timer=setTimeout(()=>{long=true;selectMode(c,div)},450)};
-div.onpointerup=div.onpointerleave=div.onpointercancel=()=>clearTimeout(timer);
-div.oncontextmenu=e=>e.preventDefault();
+div.onpointerup=div.onpointerleave=()=>clearTimeout(timer);
 div.onclick=()=>{if(long||selected)return;
-if(locked.includes(c.id)&&prompt('🔒 Chat locked. Enter your number')!=me)return alert('Wrong');
+if(locked.includes(c.id)&&prompt('🔒 Enter your number')!=me)return alert('Wrong');
 chatId=c.id;isGroup=!!c.isGroup;groupName=c.name||'';participants=c.participants||[];other=c.other;openChat()};
 box.appendChild(div)})},e=>{const b=$('recent');if(b)b.innerHTML='<p class="muted">Error: '+esc(e.message)+'</p>'})}
 async function openChat(openBlock){lastOwn=null;
 if(!isGroup)await setDoc(doc(db,'chats',chatId),{participants:[me,other],updated:serverTimestamp()},{merge:true});
 main.innerHTML=`<div class="top"><span class="icon" id="back">←</span><div class="av s">${isGroup?'👥':esc(other.slice(-2))}</div>
 <div style="flex:1;min-width:0"><div class="name">${esc(isGroup?groupName:'+'+other)}</div><div id="pres" style="color:#8696a0;font-size:12px">${isGroup?participants.length+' members':'...'}</div></div>
-<span class="icon" id="editbtn" title="Edit last message">✏️</span>
-<span class="icon" onclick="location.href='calls.html'">📹</span><span class="icon" onclick="location.href='calls.html'">📞</span><span class="icon" id="cdots">⋮</span></div>
+<span class="icon" id="editbtn">✏️</span><span class="icon" onclick="location.href='calls.html'">📹</span>
+<span class="icon" onclick="location.href='calls.html'">📞</span><span class="icon" id="cdots">⋮</span></div>
 <div id="menu"></div><div id="blockbar"></div><div id="msgs">Loading...</div>
 <div class="bar"><div class="box"><span>😊</span><input id="text" placeholder="Message">
 <span class="icon" id="attach">📎</span><span class="icon" id="camera">📷</span></div><button class="send" id="send">🎤</button></div>`;
-applyWall($('msgs'));$('back').onclick=list;$('camera').onclick=()=>$('cam').click();$('attach').onclick=()=>$('file').click();
-$('editbtn').onclick=()=>editMessage(lastOwn);
+applyWall($('msgs'));$('back').onclick=list;$('camera').onclick=()=>$('cam').click();
+$('attach').onclick=()=>$('file').click();$('editbtn').onclick=()=>editMessage(lastOwn);
 function showBlockBar(){const b=$('blockbar');if(!b)return;
 if(!isGroup&&blocked.includes(other)){b.innerHTML=`<div class="blockbar">🚫 You blocked +${esc(other)}<br><button id="unblock">Unblock</button></div>`;
-$('unblock').onclick=()=>{blocked=blocked.filter(x=>x!=other);save('vox_blocked',blocked);showBlockBar();alert('Unblocked ✅')}}
+$('unblock').onclick=()=>{blocked=blocked.filter(x=>x!=other);save('vox_blocked',blocked);showBlockBar()}}
 else b.innerHTML=''}
 showBlockBar();
 function doBlock(reason){if(!blocked.includes(other))blocked.push(other);save('vox_blocked',blocked);
-setDoc(doc(db,'users',me),{blocked},{merge:true}).catch(()=>{});
-$('menu').innerHTML='';showBlockBar();
-alert('🚫 +'+other+' don block'+(reason?'\nReason: '+reason:''))}
+$('menu').innerHTML='';showBlockBar();alert('🚫 Blocked'+(reason?'\nReason: '+reason:''))}
 function showReport(){const reasons=['Spam','Scam / fraud','Harassment or bullying','Hate speech','Sexual content','Violence or threats','Fake account','Selling illegal items','Other'];
-$('menu').innerHTML=`<div class="sheet"><h3>🚩 Report +${esc(other)}</h3>
-<p style="margin:0 14px 6px;color:#8696a0">Why you dey report this person?</p>
-${reasons.map((r,i)=>`<button class="reason" data-r="${r}">○&nbsp; ${r}</button>`).join('')}
+$('menu').innerHTML=`<div class="sheet"><h3>🚩 Report +${esc(other)}</h3><p>Why you dey report this person?</p>
+${reasons.map(r=>`<button class="reason" data-r="${r}">○ ${r}</button>`).join('')}
 <button onclick="document.getElementById('menu').innerHTML=''">Cancel</button></div>`;
-document.querySelectorAll('.reason').forEach(el=>el.onclick=async()=>{
-const reason=el.dataset.r;
+document.querySelectorAll('.reason').forEach(el=>el.onclick=async()=>{const reason=el.dataset.r;
 try{await addDoc(collection(db,'reports'),{from:me,reported:other,chatId,reason,time:serverTimestamp()})}catch(e){}
-if(confirm('Report sent ✅\nReason: '+reason+'\n\nBlock +'+other+' too?'))doBlock(reason);
+if(confirm('Report sent ✅\nReason: '+reason+'\nBlock too?'))doBlock(reason);
 else{$('menu').innerHTML='';alert('Report sent ✅')}})}
-function showBlock(){if(blocked.includes(other)){
-$('menu').innerHTML=`<div class="sheet"><h3>🚫 +${esc(other)} dey blocked</h3>
-<button id="bunblock">Unblock this contact</button>
-<button onclick="document.getElementById('menu').innerHTML=''">Cancel</button></div>`;
-$('bunblock').onclick=()=>{blocked=blocked.filter(x=>x!=other);save('vox_blocked',blocked);$('menu').innerHTML='';showBlockBar();alert('Unblocked ✅')};return}
+function showBlock(){
+if(blocked.includes(other)){$('menu').innerHTML=`<div class="sheet"><h3>🚫 Blocked</h3>
+<button id="bunblock">Unblock</button><button onclick="document.getElementById('menu').innerHTML=''">Cancel</button></div>`;
+$('bunblock').onclick=()=>{blocked=blocked.filter(x=>x!=other);save('vox_blocked',blocked);$('menu').innerHTML='';showBlockBar()};return}
 $('menu').innerHTML=`<div class="sheet"><h3>🚫 Block +${esc(other)}?</h3>
-<p style="margin:0 14px;color:#8696a0">Blocked person no fit message or call you for this phone.</p>
+<p>Blocked person no fit message you for this phone.</p>
 <button class="danger" id="breport">🚩 Report and block</button>
 <button class="danger" id="bonly">🚫 Block only</button>
 <button onclick="document.getElementById('menu').innerHTML=''">Cancel</button></div>`;
 $('breport').onclick=showReport;$('bonly').onclick=()=>doBlock('')}
 $('cdots').onclick=()=>{$('menu').innerHTML=`<div class="sheet topmenu">
-<button id="cinfo">${isGroup?'Group info':'View contact'}</button>
-<button id="cedit">✏️ Edit last message</button>
+<button id="cinfo">${isGroup?'Group info':'View contact'}</button><button id="cedit">✏️ Edit last message</button>
 <button id="cmute">Mute notifications</button>
 ${!isGroup?`<button class="danger" id="cblock">${blocked.includes(other)?'Unblock':'🚫 Block'}</button>
 <button class="danger" id="creport">🚩 Report</button>`:''}
 <button onclick="document.getElementById('menu').innerHTML=''">Close</button></div>`;
-$('cinfo').onclick=()=>alert(isGroup?groupName+'\n'+participants.map(p=>'+'+p).join(', '):'Number: +'+other);
+$('cinfo').onclick=()=>alert(isGroup?groupName+'\n'+participants.join(', '):'+'+other);
 $('cedit').onclick=()=>{$('menu').innerHTML='';editMessage(lastOwn)};
-$('cmute').onclick=()=>{
+$('cmute').onclick=()=>{if(!muted.includes(chatId))muted.push(chatId);save('vox_muted',muted);alert('Muted 🔕')};
+const cb=$('cblock');if(cb)cb.onclick=showBlock;
+const cr=$('creport');if(cr)cr.onclick=showReport};
+if(openBlock&&!isGroup)showBlock();
+if(unsubP)unsubP();if(!isGroup)unsubP=onSnapshot(doc(db,'users',other),s=>{const u=s.data()||{};
+online=!!(u.online&&u.lastSeen?.toDate&&(Date.now()-u.lastSeen.toDate())<45000);
+const el=$('pres');if(el)el.textContent=blocked.includes(other)?'blocked':online?'online':u.lastSeen?'last seen '+tm(u.lastSeen):'offline'});
+const inp=$('text'),btn=$('send');inp.oninput=()=>btn.textContent=inp.value.trim()?'➤':'🎤';
+sendMsg=async(data)=>{if(!isGroup&&blocked.includes(other))return alert('🚫 Unblock first');
+await addDoc(collection(db,'chats',chatId,'messages'),{from:me,status:'sent',time:serverTimestamp(),...data});
+await setDoc(doc(db,'chats',chatId),{participants,lastFrom:me,lastText:data.text,updated:serverTimestamp()},{merge:true})};
+btn.onclick=async()=>{const t=inp.value.trim();if(t){inp.value='';btn.textContent='🎤';await sendMsg({type:'text',text:t});return}
+if(rec&&rec.state=='recording'){rec.stop();return}
+try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});rec=new MediaRecorder(stream);chunks=[];
+rec.ondataavailable=e=>chunks.push(e.data);rec.onstop

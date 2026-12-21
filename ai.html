@@ -191,11 +191,11 @@ async function ask(question,file,box){
  }
  const context=history.slice(-4).join('\n');
  parts.unshift({text:'You are VoxChat AI. Answer the question directly, accurately and clearly in simple English. Use concise explanations by default; expand when asked. Use examples only when helpful.\n'+(context?'Recent conversation:\n'+context+'\n':'')+(extra?extra+'\n':'')+'Question: '+question});
- const models=['gemini-3.8-flash','gemini-3.5-flash-lite'];
+ const models=['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-3.6-flash'];
  let lastError='';
  for(let m=0;m<models.length;m++){
   const model=models[m];
-  box.textContent='⚡ '+(m===0?'Generating':'Trying backup AI')+'…';
+  box.textContent='⚡ '+(m===0?'Generating':('Trying backup '+m+' of '+(models.length-1)))+'…';
   try{
    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':streamGenerateContent?alt=sse',{
     method:'POST',
@@ -241,7 +241,7 @@ async function ask(question,file,box){
    lastError=e.message;
   }
  }
- throw new Error('VoxChat AI could not respond. '+(lastError||'Please try again.'));
+ throw new Error('All VoxChat AI models are busy or unavailable right now. Please wait a moment and tap send to try again. '+(lastError||''));
 }
 let isGenerating=false;
 async function send(){

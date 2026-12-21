@@ -52,6 +52,8 @@ import{getFirestore,doc,setDoc,updateDoc,getDocs,deleteDoc,collection,addDoc,onS
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i);
 const q=new URLSearchParams(location.search);
+// Set this to the deployed Cloudflare Worker URL to enable TURN relay.
+const TURN_CREDENTIALS_URL='';
 const clean=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 const peer=clean(q.get('to')||q.get('from')||q.get('phone')||'');
 const incoming=q.get('incoming')=='1'||!!q.get('from');
@@ -265,9 +267,20 @@ async function start(user){
  $('local').srcObject=localStream;
  $('local').style.display=videoOn?'block':'none';
  $('video').classList.toggle('on',videoOn);
- pc=new RTCPeerConnection({iceServers:[
+ const iceServers=[
   {urls:'stun:stun.l.google.com:19302'},
-  {urls:'stun:stun1.l.google.com:19302'}]});
+  {urls:'stun:stun1.l.google.com:19302'}
+ ];
+ if(TURN_CREDENTIALS_URL){
+  try{
+   const turnResponse=await fetch(TURN_CREDENTIALS_URL,{cache:'no-store'});
+   const turnData=await turnResponse.json();
+   if(turnResponse.ok&&Array.isArray(turnData.iceServers)&&turnData.iceServers.length){
+    iceServers.push(...turnData.iceServers);
+   }else toast('TURN relay unavailable. Trying direct connection.');
+  }catch(e){toast('TURN relay unavailable. Trying direct connection.')}
+ }
+ pc=new RTCPeerConnection({iceServers});
  localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
   // Keep voice traffic lightweight on weaker mobile networks.
   for(const sender of pc.getSenders()){

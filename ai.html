@@ -212,7 +212,7 @@ async function ask(question,file,box){
    const reader=res.body.getReader(),decoder=new TextDecoder();
    let buffer='',answer='';
    const consumeEvent=event=>{
-    const dataLine=event.split('\\n').find(line=>line.startsWith('data:'));
+    const dataLine=event.split('\n').find(line=>line.startsWith('data:'));
     if(!dataLine)return;
     const raw=dataLine.slice(5).trim();
     if(!raw||raw==='[DONE]')return;
@@ -227,8 +227,8 @@ async function ask(question,file,box){
     const {value,done}=await reader.read();
     if(done)break;
     buffer+=decoder.decode(value,{stream:true});
-    buffer=buffer.replace(/\\r\\n/g,'\\n');
-    const events=buffer.split('\\n\\n');buffer=events.pop()||'';
+    buffer=buffer.replace(/\r\n/g,'\n');
+    const events=buffer.split('\n\n');buffer=events.pop()||'';
     for(const event of events)consumeEvent(event);
    }
    buffer+=decoder.decode();

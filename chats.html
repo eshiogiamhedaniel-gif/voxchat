@@ -13,11 +13,11 @@
 .fab{position:fixed;right:18px;bottom:92px;width:58px;height:58px;border-radius:17px;border:0;background:#00a884;color:#fff;font-size:30px;z-index:6}
 .sheet{position:fixed;left:12px;right:12px;bottom:160px;background:#1f2c34;border-radius:16px;padding:10px;z-index:7;box-shadow:0 8px 30px #000}
 .sheet button{width:100%;text-align:left;background:none;border:0;color:#fff;padding:16px;font-size:17px;border-radius:10px}
-.sheet button:active{background:#2a3942}
 #msgs{padding:14px 12px 92px;min-height:75vh;background-image:radial-gradient(#ffffff10 1px,transparent 1px);background-size:22px 22px}
 .day{text-align:center;margin:12px}.day span{background:#1f2c34;color:#8696a0;padding:6px 12px;border-radius:8px;font-size:12px}
 .msg{max-width:82%;width:fit-content;padding:6px;border-radius:9px;margin:5px 0;background:#1f2c34;white-space:pre-wrap;word-break:break-word}
-.me{margin-left:auto;background:#005c4b}.meta{text-align:right;color:#ffffff99;font-size:11px;margin-top:3px}.tick{color:#53bdeb}
+.me{margin-left:auto;background:#005c4b}.meta{text-align:right;color:#ffffff99;font-size:11px;margin-top:3px}
+.tick{color:#8696a0}.tick.blue{color:#53bdeb}
 .sender{color:#00a884;font-size:12px;font-weight:700;margin-bottom:2px}
 .msg img,.msg video{max-width:260px;width:100%;border-radius:7px;display:block}.msg audio{width:230px;max-width:70vw}
 .bar{position:fixed;left:0;right:0;bottom:64px;display:flex;gap:6px;padding:7px 8px;background:#0b141a;width:100%}
@@ -38,7 +38,13 @@ const auth=getAuth(app),db=getFirestore(app),main=document.getElementById('main'
 const $=i=>document.getElementById(i),esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 const tm=t=>t?.toDate?t.toDate().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
-let me='',other='',chatId='',unsub=null,sendMsg=null,rec=null,chunks=[],isGroup=false,groupName='',participants=[];
+let me='',other='',chatId='',unsub=null,unsubP=null,sendMsg=null,rec=null,chunks=[],isGroup=false,groupName='',participants=[],otherOnline=false,seenChats={};
+function presence(on){if(me)setDoc(doc(db,'users',me),{online:on,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})}
+setInterval(()=>{if(!document.hidden)presence(true)},20000);
+document.addEventListener('visibilitychange',()=>presence(!document.hidden));
+window.addEventListener('beforeunload',()=>presence(false));
+function notify(title,body){if('Notification'in window&&Notification.permission=='granted'&&document.hidden){
+ try{new Notification(title,{body,icon:'icon.png',tag:'voxchat',renotify:true})}catch(e){}}}
 async function handleFile(f){if(!f||!sendMsg)return;
  try{if(f.type.startsWith('image/')){const img=new Image();img.src=URL.createObjectURL(f);await img.decode();
   const sc=Math.min(1,800/img.width),cv=document.createElement('canvas');cv.width=img.width*sc;cv.height=img.height*sc;
@@ -49,57 +55,65 @@ async function handleFile(f){if(!f||!sendMsg)return;
  }catch(e){alert('No fit send: '+e.message)}}
 $('cam').onchange=e=>handleFile(e.target.files[0]);
 $('file').onchange=e=>handleFile(e.target.files[0]);
-function list(){if(unsub)unsub();sendMsg=null;isGroup=false;
- main.innerHTML=`<div class="top"><h1>VoxChat</h1><span class="icon" id="topcam">📷</span><span class="icon">⋮</span></div>
+function list(){if(unsub)unsub();if(unsubP)unsubP();sendMsg=null;isGroup=false;presence(true);
+ main.innerHTML=`<div class="top"><h1>VoxChat</h1><span class="icon" id="bell">🔔</span><span class="icon" id="topcam">📷</span><span class="icon">⋮</span></div>
  <div class="search">🔍&nbsp; Ask VoxChat AI or Search</div><div id="recent"><p class="muted">Loading chats...</p></div>
  <div id="menu"></div><button class="fab" id="new">＋</button>`;
+ $('bell').onclick=async()=>{if(!('Notification'in window))return alert('This browser no support notification');
+  const p=await Notification.requestPermission();
+  alert(p=='granted'?'✅ Notification don ON. New message go show for top screen.':'❌ Notification no allow. Open browser settings allow am.')};
  const ask=()=>{const n=prompt('Enter person number e.g. 0803...');if(!n)return false;
   other=clean(n);if(other.length<10||other==me){alert('Enter correct number');return false}
   isGroup=false;participants=[me,other];chatId=[me,other].sort().join('_');return true};
- $('new').onclick=()=>{
-  $('menu').innerHTML=`<div class="sheet">
+ $('new').onclick=()=>{$('menu').innerHTML=`<div class="sheet">
    <button id="mchat">👤&nbsp; New chat <span style="color:#8696a0;font-size:13px">add number</span></button>
-   <button id="mgroup">👥&nbsp; Create group</button>
-   <button id="mclose">✕&nbsp; Close</button></div>`;
+   <button id="mgroup">👥&nbsp; Create group</button><button id="mclose">✕&nbsp; Close</button></div>`;
   $('mclose').onclick=()=>$('menu').innerHTML='';
   $('mchat').onclick=()=>{if(ask())openChat()};
-  $('mgroup').onclick=async()=>{
-   const name=prompt('Group name?');if(!name)return;
+  $('mgroup').onclick=async()=>{const name=prompt('Group name?');if(!name)return;
    const nums=prompt('Add members numbers, separate with comma\ne.g. 0803..., 0905...');if(!nums)return;
    let members=[...new Set(nums.split(',').map(clean).filter(n=>n.length>=10&&n!=me))];
    if(!members.length)return alert('Add at least one correct number');
-   isGroup=true;groupName=name;participants=[me,...members];
-   chatId='group_'+Date.now();
-   await setDoc(doc(db,'chats',chatId),{isGroup:true,name,participants,admin:me,lastText:'Group created',updated:serverTimestamp()});
-   openChat();
-  };
- };
+   isGroup=true;groupName=name;participants=[me,...members];chatId='group_'+Date.now();
+   await setDoc(doc(db,'chats',chatId),{isGroup:true,name,participants,admin:me,lastText:'Group created',lastFrom:me,updated:serverTimestamp()});
+   openChat();};};
  $('topcam').onclick=async()=>{if(ask()){await openChat();$('cam').click()}};
  const q=query(collection(db,'chats'),where('participants','array-contains',me));
+ let first=true;
  unsub=onSnapshot(q,s=>{$('recent').innerHTML=s.empty?'<p class="muted">No chat yet. Tap + start chat or create group.</p>':'';
   s.forEach(d=>{const c=d.data(),o=(c.participants||[]).find(p=>p!=me)||'';
+   const up=c.updated?.seconds||0;
+   if(!first&&c.lastFrom&&c.lastFrom!=me&&seenChats[d.id]!=up)
+    notify(c.isGroup?c.name:'+'+c.lastFrom,c.lastText||'New message');
+   seenChats[d.id]=up;
    const div=document.createElement('div');div.className='item';
    div.innerHTML=c.isGroup
     ?`<div class="av">👥</div><div><div class="name">${esc(c.name||'Group')}</div><div class="last">${esc(c.lastText||'Tap to open')}</div></div><div class="time">${tm(c.updated)}</div>`
     :`<div class="av">${esc(o.slice(-2))}</div><div><div class="name">+${esc(o)}</div><div class="last">${esc(c.lastText||'Tap to open')}</div></div><div class="time">${tm(c.updated)}</div>`;
    div.onclick=()=>{chatId=d.id;isGroup=!!c.isGroup;groupName=c.name||'';participants=c.participants||[];other=o;openChat()};
    $('recent').appendChild(div)});
+  first=false;
  },e=>{$('recent').innerHTML='<p class="muted">Error: '+esc(e.message)+'</p>'});}
 async function openChat(){
  if(!isGroup)await setDoc(doc(db,'chats',chatId),{participants:[me,other],updated:serverTimestamp()},{merge:true});
  const title=isGroup?groupName:'+'+other;
- const sub=isGroup?participants.length+' members':'online';
  main.innerHTML=`<div class="top"><span class="icon" id="back">←</span><div class="av s">${isGroup?'👥':esc(other.slice(-2))}</div>
- <div style="flex:1;min-width:0"><div class="name">${esc(title)}</div><div style="color:#8696a0;font-size:12px">${sub}</div></div>
+ <div style="flex:1;min-width:0"><div class="name">${esc(title)}</div><div id="presence" style="color:#8696a0;font-size:12px">${isGroup?participants.length+' members':'...'}</div></div>
  <span class="icon" onclick="location.href='calls.html'">📹</span><span class="icon" onclick="location.href='calls.html'">📞</span><span class="icon">⋮</span></div>
  <div id="msgs">Loading...</div>
  <div class="bar"><div class="box"><span>😊</span><input id="text" placeholder="Message">
  <span class="icon" id="order">🛒</span><span class="icon" id="attach">📎</span><span class="icon" id="camera">📷</span></div>
  <button class="send" id="send">🎤</button></div>`;
  $('back').onclick=list;$('camera').onclick=()=>$('cam').click();$('attach').onclick=()=>$('file').click();
+ if(unsubP)unsubP();otherOnline=false;
+ if(!isGroup)unsubP=onSnapshot(doc(db,'users',other),s=>{const u=s.data()||{};
+  const fresh=u.lastSeen?.toDate&&(Date.now()-u.lastSeen.toDate())<45000;
+  otherOnline=!!(u.online&&fresh);
+  const el=$('presence');if(el)el.textContent=otherOnline?'online':(u.lastSeen?'last seen '+tm(u.lastSeen):'offline');
+ });
  const inp=$('text'),btn=$('send');inp.oninput=()=>btn.textContent=inp.value.trim()?'➤':'🎤';
- sendMsg=async(data)=>{await addDoc(collection(db,'chats',chatId,'messages'),{from:me,time:serverTimestamp(),...data});
-  await setDoc(doc(db,'chats',chatId),{participants,lastText:(isGroup?'+'+me.slice(-4)+': ':'')+data.text,updated:serverTimestamp()},{merge:true})};
+ sendMsg=async(data)=>{await addDoc(collection(db,'chats',chatId,'messages'),{from:me,status:'sent',time:serverTimestamp(),...data});
+  await setDoc(doc(db,'chats',chatId),{participants,lastFrom:me,lastText:(isGroup?'+'+me.slice(-4)+': ':'')+data.text,updated:serverTimestamp()},{merge:true})};
  btn.onclick=async()=>{const t=inp.value.trim();
   if(t){inp.value='';btn.textContent='🎤';try{await sendMsg({type:'text',text:t})}catch(e){alert(e.message)}return}
   if(rec&&rec.state=='recording'){rec.stop();return}
@@ -120,12 +134,17 @@ async function openChat(){
  const q=query(collection(db,'chats',chatId,'messages'),orderBy('time'));
  unsub=onSnapshot(q,s=>{$('msgs').innerHTML='<div class="day"><span>Today</span></div>';
   s.forEach(d=>{const m=d.data(),div=document.createElement('div');div.className='msg'+(m.from==me?' me':'');
+   if(m.from!=me&&m.status!='read'&&m.type!='order')updateDoc(doc(db,'chats',chatId,'messages',d.id),{status:'read'}).catch(()=>{});
    let body=esc(m.text).replace(/\n/g,'<br>');
    if(m.type=='image')body=`<img src="${m.media}">`;
    if(m.type=='video')body=`<video src="${m.media}" controls playsinline></video>`;
    if(m.type=='audio')body=`🎤 <audio src="${m.media}" controls></audio>`;
    const who=(isGroup&&m.from!=me)?`<div class="sender">+${esc(m.from)}</div>`:'';
-   div.innerHTML=who+body+`<div class="meta">${tm(m.time)} ${m.from==me?'<span class="tick">✓✓</span>':''}</div>`;
+   let tick='';
+   if(m.from==me){if(m.status=='read')tick='<span class="tick blue">✓✓</span>';
+    else if(otherOnline||isGroup)tick='<span class="tick">✓✓</span>';
+    else tick='<span class="tick">✓</span>';}
+   div.innerHTML=who+body+`<div class="meta">${tm(m.time)} ${tick}</div>`;
    if(m.type=='order'&&m.from!=me&&m.status=='Pending'){
     const a=document.createElement('button');a.className='btn';a.textContent='✅ Accept Order';
     const r=document.createElement('button');r.className='btn red';r.textContent='❌ Decline Order';
@@ -138,6 +157,6 @@ async function openChat(){
 let done=false;
 onAuthStateChanged(auth,u=>{if(done)return;done=true;
  if(!u){main.innerHTML='<p class="muted">You never login. <a href="index.html" style="color:#00a884">Go login</a></p>';return}
- me=localStorage.getItem('voxnumber')||u.email.split('@')[0];list()});
+ me=localStorage.getItem('voxnumber')||u.email.split('@')[0];presence(true);list()});
 setTimeout(()=>{if(!done){done=true;main.innerHTML='<p class="muted">Network slow. Refresh.</p>'}},8000);
 </script><script src="nav.js?v=24"></script></body></html>

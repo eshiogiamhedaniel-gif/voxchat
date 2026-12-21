@@ -44,7 +44,7 @@ button{border:0;background:none;color:#fff;font:11px Arial;cursor:pointer}
 <button id="share"><span class="circle">⬆️</span>Share</button>
 <button id="end"><span class="circle">📞</span>End</button>
 </div></div>
-<audio id="remoteAudio" autoplay></audio>
+<audio id="remoteAudio" autoplay playsinline></audio><button id="enableAudio" style="display:none;position:fixed;top:12px;left:12px;right:12px;z-index:120;background:#00a884;color:#fff;border:0;border-radius:14px;padding:14px;font-weight:bold">🔊 Tap to enable call sound</button>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
@@ -68,7 +68,7 @@ function contactName(phone,fallback){
 $('remote').srcObject=remoteStream;$('remoteAudio').srcObject=remoteStream;
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';
  setTimeout(()=>$('toast').style.display='none',2600)}
-let audioCtx,ringOsc,ringGain,ringTimer;
+let audioCtx,ringOsc,ringGain,ringTimer;\nasync function playRemoteAudio(){try{$('remoteAudio').muted=false;$('remoteAudio').volume=speakerOn?1:.35;await $('remoteAudio').play();$('enableAudio').style.display='none'}catch(e){$('enableAudio').style.display='block'}}\n$('enableAudio').onclick=async()=>{try{if(audioCtx&&audioCtx.state==='suspended')await audioCtx.resume();await playRemoteAudio();toast('Call sound enabled')}catch(e){toast('Tap again to allow sound')}};
 function startRing(inc){stopRing();try{
  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
  ringOsc=audioCtx.createOscillator();ringGain=audioCtx.createGain();
@@ -258,7 +258,7 @@ async function start(user){
  try{localStream=await navigator.mediaDevices.getUserMedia({audio:audioOptions,video:videoOn?{facingMode:facing}:false})}
  catch(e){if(videoOn){toast('Camera unavailable. Starting voice-only call.');videoOn=false;}localStream=await navigator.mediaDevices.getUserMedia({audio:audioOptions})}
  const micTrack=localStream.getAudioTracks()[0];if(micTrack){try{await micTrack.applyConstraints(audioOptions)}catch(e){}}
- $('remoteAudio').volume=1;
+ $('remoteAudio').volume=1;$('remoteAudio').muted=false;
  const vt=localStream.getVideoTracks()[0];if(vt)vt.enabled=videoOn;
  $('local').srcObject=localStream;
  $('local').style.display=videoOn?'block':'none';

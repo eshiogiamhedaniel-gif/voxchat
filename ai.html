@@ -4,16 +4,16 @@
 *{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial}
 header{position:fixed;top:0;left:0;right:0;background:#202c33;padding:15px 18px;z-index:5}
 header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
-#chat{max-width:700px;margin:auto;padding:86px 12px 150px;display:flex;flex-direction:column;gap:9px}
-.msg{max-width:88%;padding:11px 14px;border-radius:14px;line-height:1.55;white-space:pre-wrap;word-wrap:break-word}
+#chat{max-width:700px;margin:auto;padding:86px 12px 230px;display:flex;flex-direction:column;gap:9px}
+.msg{max-width:88%;padding:11px 14px;border-radius:14px;line-height:1.6;white-space:pre-wrap;word-wrap:break-word}
 .me{align-self:flex-end;background:#005c4b;border-bottom-right-radius:4px}
 .ai{align-self:flex-start;background:#202c33;border-bottom-left-radius:4px}
 .msg img,.msg video{max-width:100%;border-radius:10px;display:block;margin-bottom:7px}
-#preview{position:fixed;left:10px;right:10px;bottom:82px;max-width:680px;margin:auto;background:#202c33;border-radius:14px;padding:10px;display:none;align-items:center;gap:10px;z-index:6}
+#preview{position:fixed;left:10px;right:10px;bottom:152px;max-width:680px;margin:auto;background:#202c33;border-radius:14px;padding:10px;display:none;align-items:center;gap:10px;z-index:20}
 #preview img,#preview video{width:54px;height:54px;object-fit:cover;border-radius:9px}
 #preview span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #preview button{border:0;background:#f51f4b;color:#fff;border-radius:50%;width:32px;height:32px}
-#bar{position:fixed;left:0;right:0;bottom:0;background:#0b141a;padding:10px;display:flex;gap:8px;max-width:700px;margin:auto;z-index:6}
+#bar{position:fixed;left:0;right:0;bottom:72px;background:#0b141a;padding:10px;display:flex;gap:8px;max-width:700px;margin:auto;z-index:20}
 #q{flex:1;border:0;border-radius:26px;background:#202c33;color:#fff;padding:15px 17px;font-size:15px;outline:0;min-width:0}
 .round{width:52px;height:52px;border:0;border-radius:50%;background:#202c33;color:#fff;font-size:22px;flex:none}
 #send{background:#00a884}
@@ -21,7 +21,7 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 </style></head><body>
 <header><b>🤖 VoxChat AI</b><small>Ask anything • Send picture, video or text file</small></header>
 <div id="chat">
-<div class="msg ai">Hello! Ask me any question in the world. You fit also press 📎 send picture, video, or text file, I go explain am with full details.</div>
+<div class="msg ai">Hello! Ask me any question in the world. I go explain am deep and clear. Press 📎 to send picture, video, or text file.</div>
 </div>
 <div id="preview"></div>
 <div id="bar">
@@ -56,8 +56,7 @@ fileInput.onchange=()=>{
  if(!selectedFile)return;
  if(selectedUrl)URL.revokeObjectURL(selectedUrl);
  selectedUrl=URL.createObjectURL(selectedFile);
- preview.style.display='flex';
- preview.innerHTML='';
+ preview.style.display='flex';preview.innerHTML='';
  if(selectedFile.type.startsWith('image/')){
   const img=document.createElement('img');img.src=selectedUrl;preview.appendChild(img);
  }else if(selectedFile.type.startsWith('video/')){
@@ -66,8 +65,7 @@ fileInput.onchange=()=>{
   const i=document.createElement('div');i.textContent='📄';i.style.fontSize='34px';preview.appendChild(i);
  }
  const name=document.createElement('span');name.textContent=selectedFile.name;preview.appendChild(name);
- const x=document.createElement('button');x.textContent='×';
- x.onclick=clearFile;preview.appendChild(x);
+ const x=document.createElement('button');x.textContent='×';x.onclick=clearFile;preview.appendChild(x);
  q.focus();
 };
 function clearFile(){
@@ -106,25 +104,36 @@ async function videoFrame(file){
  return {image:c.toDataURL('image/jpeg',.82),duration:Math.round(v.duration||0)};
 }
 async function ocrImage(image){
- try{
-  const r=await Tesseract.recognize(image,'eng');
-  return r.data.text.trim();
- }catch(e){return ''}
+ try{const r=await Tesseract.recognize(image,'eng');return r.data.text.trim()}
+ catch(e){return ''}
 }
-const SYSTEM=`You are VoxChat AI, the best friendly intelligent assistant.
-Answer every kind of question in the world with FULL DETAILS.
-Use clear headings, explanation, examples, and conclusion when useful.
-For school/assignment questions, teach step by step.
-For maths, show working and final answer.
-For religion, explain respectfully and accurately.
-For coding, give correct code and explain it.
-For picture/video/file, describe what you see/read, extract important text, answer the user question, and explain everything in detail.
-Use simple English unless user asks another language.
-If unsure, say so. Do not invent facts.`;
+const SYSTEM=`You are VoxChat AI, a brilliant teacher and assistant.
+Answer EVERY question with the deepest, clearest explanation ever, like a perfect school assignment answer.
+
+For topic questions, use this structure when it fits:
+📌 Topic title
+1. Definition / Meaning
+2. Full Explanation
+3. Types / Parts / Features
+4. Importance / Uses / Benefits
+5. Examples
+6. Advantages and Disadvantages (if relevant)
+7. Conclusion
+
+Rules:
+- Explain every point well, do not give short answer unless user asks short.
+- Use simple English a student can copy and understand.
+- For maths: show formula, step-by-step working, final answer.
+- For religion: explain respectfully, deeply, with Bible/Quran references if relevant.
+- For science: explain how it works, causes, effects, examples.
+- For coding: give full code and explain each part.
+- For picture/video/file: describe everything you see/read, extract all text, explain meaning deeply, answer the question.
+- Remember conversation context.
+- If unsure, say so. Never invent facts.`;
 
 async function askText(question,extra=''){
  const context=history.slice(-6).map(x=>x.role+': '+x.text).join('\n');
- const prompt=SYSTEM+'\n\nConversation:\n'+context+'\n\n'+extra+'\n\nUser question: '+question+'\n\nDetailed answer:';
+ const prompt=SYSTEM+'\n\nConversation:\n'+context+'\n\n'+extra+'\n\nUser question: '+question+'\n\nDeep detailed answer:';
  const res=await fetch('https://text.pollinations.ai/'+encodeURIComponent(prompt)+'?model=openai');
  if(!res.ok)throw new Error('Server '+res.status);
  const text=(await res.text()).trim();
@@ -140,7 +149,7 @@ async function askVision(question,image,extra=''){
    messages:[
     {role:'system',content:SYSTEM},
     {role:'user',content:[
-     {type:'text',text:extra+'\n\nUser question: '+question+'\nExplain with full details.'},
+     {type:'text',text:extra+'\n\nUser question: '+question+'\nExplain everything with deepest full details.'},
      {type:'image_url',image_url:{url:image}}
     ]}
    ]
@@ -153,26 +162,25 @@ async function askVision(question,image,extra=''){
 }
 async function getAnswer(question,file){
  if(!file)return askText(question);
-
  if(file.type.startsWith('image/')){
   const image=await shrinkImage(await fileToDataUrl(file));
   try{return await askVision(question,image,'This is a picture the user sent.')}
   catch(e){
    const text=await ocrImage(image);
-   return askText(question,'The user sent a picture named '+file.name+'. Text found inside picture by OCR:\n'+(text||'No readable text found.'));
+   return askText(question,'User sent picture named '+file.name+'. Text inside picture:\n'+(text||'No readable text found.'));
   }
  }
  if(file.type.startsWith('video/')){
   const frame=await videoFrame(file);
-  const extra='The user sent a video named '+file.name+', duration about '+frame.duration+' seconds. This image is a frame from the video.';
+  const extra='User sent video named '+file.name+', duration about '+frame.duration+' seconds. This image is a frame from the video.';
   try{return await askVision(question,frame.image,extra)}
   catch(e){
    const text=await ocrImage(frame.image);
-   return askText(question,extra+' Text found in video frame:\n'+(text||'No readable text found.'));
+   return askText(question,extra+' Text in video frame:\n'+(text||'No readable text found.'));
   }
  }
  const content=(await file.text()).slice(0,30000);
- return askText(question,'The user sent a text file named '+file.name+'. File content:\n\n'+content);
+ return askText(question,'User sent text file named '+file.name+'. File content:\n\n'+content);
 }
 async function send(){
  const file=selectedFile;
@@ -186,7 +194,7 @@ async function send(){
  q.value='';sendBtn.disabled=true;
  add(question,'me',file);
  clearFile();
- const wait=add(file?'Checking your file…':'Thinking…','ai');
+ const wait=add(file?'Checking your file…':'Thinking deep…','ai');
  try{
   let answer;
   try{answer=await getAnswer(question,file)}

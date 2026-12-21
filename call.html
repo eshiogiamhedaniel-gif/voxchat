@@ -2,28 +2,30 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VoxChat Call</title><style>
 body{margin:0;background:#07091f;color:#fff;font:15px Arial}
-.app{max-width:600px;margin:auto;padding:16px}
-video{width:100%;height:52vh;object-fit:cover;background:#000;border-radius:18px}
+.app{max-width:600px;margin:auto;padding:16px 16px 170px}
+video{width:100%;height:46vh;object-fit:cover;background:#000;border-radius:18px;pointer-events:none}
 #me{width:110px;height:150px;position:fixed;right:16px;top:76px;border:2px solid #7047ff;z-index:5}
-.btn{border:0;border-radius:999px;padding:13px 16px;background:#7047ff;color:#fff;font-weight:700;margin:5px}
+.btn{border:0;border-radius:999px;padding:14px 16px;background:#7047ff;color:#fff;font-weight:700;margin:5px}
 .red{background:#e53935}.grey{background:#292f5d}
 .card{background:#171b42;border-radius:16px;padding:14px;margin:12px 0}
 input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
 .muted{color:#aeb4d7;font-size:13px}
 #transcript{max-height:180px;overflow:auto;line-height:1.5}
+#controls{position:fixed;left:0;right:0;bottom:74px;z-index:9999;text-align:center;pointer-events:auto}
+#controls button{pointer-events:auto;box-shadow:0 4px 18px #000}
 </style></head><body><div class="app">
 <h2 id="title">📞 Call</h2>
 <video id="remote" autoplay playsinline></video>
 <video id="me" autoplay muted playsinline></video>
 <p id="status" class="muted">Loading...</p>
-<div>
-<button class="btn grey" id="mute">🎤 Mute</button>
-<button class="btn" id="switchBtn">🎥 Switch video</button>
-<button class="btn red" id="end">End call</button>
-</div>
 <div class="card"><b>📝 Live transcription</b>
 <div id="transcript"><p class="muted">Wetin una talk go write here...</p></div></div>
 <main id="main"></main></div>
+<div id="controls">
+<button class="btn grey" id="mute">🎤 Mute</button>
+<button class="btn" id="switchBtn">🎥 Switch video</button>
+<button class="btn red" id="end">🔴 End call</button>
+</div>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
@@ -35,6 +37,11 @@ let user,myPhone='',other=q.get('to')||q.get('from')||'';
 let type=q.get('type')||'voice',isCaller=!!q.get('to');
 let pc,stream,room='',callRef,videoOn=type=='video',recog=null;
 const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
+$('end').onclick=async()=>{
+ try{if(callRef)await updateDoc(callRef,{status:'ended'});}catch(e){}
+ try{if(recog){recog.onend=null;recog.stop();}}catch(e){}
+ try{if(stream)stream.getTracks().forEach(t=>t.stop());}catch(e){}
+ location.href='calls.html';};
 function login(){$('main').innerHTML=`<div class="card"><h3>Sign in</h3>
 <input id="phone" type="tel" placeholder="Your phone number">
 <input id="pass" type="password" placeholder="Password">
@@ -48,25 +55,27 @@ function addTranscript(name,text){
  box.scrollTop=box.scrollHeight;}
 function startTranscription(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){addTranscript('System','Live transcription no support for this browser. Use Chrome.');return;}
+ if(!SR){addTranscript('System','Use Chrome for live transcription.');return;}
  recog=new SR();recog.continuous=true;recog.interimResults=false;recog.lang='en-NG';
  recog.onresult=async e=>{
   const text=e.results[e.results.length-1][0].transcript.trim();
-  if(!text)return;
-  addTranscript('Me',text);
+  if(!text)return;addTranscript('Me',text);
   try{await addDoc(collection(db,'calls',room,'transcript'),
    {from:myPhone,name:user.displayName||myPhone,text,createdAt:serverTimestamp()});}catch(err){}};
  recog.onend=()=>{try{recog.start()}catch(e){}};
  try{recog.start()}catch(e){}}
+function setVideo(on){videoOn=on;
+ if(stream)stream.getVideoTracks().forEach(t=>t.enabled=on);
+ $('me').style.display=on?'block':'none';
+ $('remote').style.display=on?'block':'none';
+ $('switchBtn').textContent=on?'📞 Voice':'🎥 Video';
+ $('title').textContent=(on?'🎥 Video call':'📞 Voice call')+' +'+other;}
 async function start(){
  myPhone=user.email.split('@')[0];
- if(!other){$('status').textContent='No number selected. Go back to Chats press number.';return;}
+ if(!other){$('status').textContent='No number selected. Go Calls press number.';return;}
  room=[myPhone,other].sort().join('_');
  callRef=doc(db,'calls',room);
- $('title').textContent=(videoOn?'🎥 Video call':'📞 Voice call')+' +'+other;
- $('switchBtn').textContent=videoOn?'📞 Switch to voice':'🎥 Switch to video';
- $('me').style.display=videoOn?'block':'none';
- $('remote').style.display=videoOn?'block':'none';
+ setVideo(videoOn);
  stream=await navigator.mediaDevices.getUserMedia({audio:true,video:true});
  stream.getVideoTracks().forEach(t=>t.enabled=videoOn);
  $('me').srcObject=stream;
@@ -84,7 +93,7 @@ async function start(){
   s.docChanges().forEach(c=>{if(c.type=='added'){const m=c.doc.data();
    if(m.from!=myPhone)addTranscript(m.name,m.text);}});});
  onSnapshot(callRef,async s=>{const d=s.data();if(!d)return;
-  if(d.status=='ended'){$('status').textContent='Call ended';}
+  if(d.status=='ended')$('status').textContent='Call ended';
   if(d.switchRequest&&d.switchRequest.from!=myPhone&&!d.switchRequest.done){
    const want=d.switchRequest.to;
    if(confirm(other+' wan switch to '+want+' call. Accept?')){
@@ -101,10 +110,6 @@ async function start(){
   await setDoc(callRef,{caller:myPhone,callee:other,type,status:'ringing',
    offer:{type:offer.type,sdp:offer.sdp},createdAt:serverTimestamp()});
  }else{
-  $('status').textContent='Connecting...';
   const snap=await getDoc(callRef);const d=snap.data();
   if(!d||!d.offer){$('status').textContent='Call no dey again';return;}
-  await pc.setRemoteDescription(d.offer);
-  const answer=await pc.createAnswer();
-  await pc.setLocalDescription(answer);
-  await updateDoc(callRef,{answer:{type:answer.type,sdp:answer.sdp},status:'connected
+  await pc.set

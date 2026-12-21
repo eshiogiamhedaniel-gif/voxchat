@@ -30,10 +30,10 @@ input{width:100%;box-sizing:border-box;border:0;border-radius:12px;background:#2
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,collection,query,where,onSnapshot,doc,updateDoc,getDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getFirestore,collection,query,where,onSnapshot,doc,updateDoc,getDoc,getDocs,setDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
-let user,myPhone='',contacts=[],recent=[],currentCall=null,debugMsg='Starting listener...';
+let user,myPhone='',contacts=[],recent=[],currentCall=null,lastNotifiedCall='',debugMsg='Starting listener...';
 let audioCtx,osc,gain,ringTimer;
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
@@ -115,6 +115,10 @@ function showIncoming(found){
  const box=$('incoming');
  if(currentCall==found.id&&box.style.display=='block')return;
  currentCall=found.id;
+ if(document.hidden&&lastNotifiedCall!==found.id&&'Notification' in window&&Notification.permission==='granted'){
+  lastNotifiedCall=found.id;
+  try{const notice=new Notification('Incoming VoxChat call',{body:nameOf(found.caller)+' is calling you',tag:'voxchat-call'});notice.onclick=()=>{window.focus();notice.close()}}catch(e){}
+ }
  box.style.display='block';
  box.innerHTML=`<div class="avatar">${esc(nameOf(found.caller)[0]).toUpperCase()}</div>
  <h2>${esc(nameOf(found.caller))}</h2>

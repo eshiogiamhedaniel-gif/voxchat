@@ -95,7 +95,7 @@ async function ask(question,file,box){
   extra='User sent file '+file.name+'. Content:\n'+(await file.text()).slice(0,30000);
  }
  parts.unshift({text:'You are VoxChat AI, brilliant teacher. Answer accurate, deep and clear with full explanation, examples and conclusion. Simple English. Current facts must be correct. Conversation:\n'+history.slice(-6).join('\n')+'\n'+extra+'\nQuestion: '+question});
- const models=['gemini-2.5-flash','gemini-2.5-flash-lite'];
+ const models=['gemini-3.5-flash','gemini-3.5-flash-lite'];
  let lastError='';
  for(const model of models){
   for(let attempt=1;attempt<=2;attempt++){
@@ -119,7 +119,7 @@ async function ask(question,file,box){
    await wait(1500);
   }
  }
- throw new Error('All AI models busy now. Wait small try again. Last error: '+lastError);
+ throw new Error('VoxChat AI could not get a response from Gemini. Last error: '+lastError);
 }
 async function send(){
  const file=selected;let question=q.value.trim();

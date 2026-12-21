@@ -232,16 +232,21 @@ async function ask(question,file,box){
  for(let m=0;m<models.length;m++){
   const model=models[m];
   box.textContent='⚡ '+(m===0?'Generating':('Trying backup '+m+' of '+(models.length-1)))+'…';
+  let requestTimer;
   try{
+   const controller=new AbortController();
+   requestTimer=setTimeout(()=>controller.abort(),12000);
    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':streamGenerateContent?alt=sse',{
     method:'POST',
     headers:{'Content-Type':'application/json','x-goog-api-key':key},
+    signal:controller.signal,
     body:JSON.stringify({contents:[{parts}],generationConfig:{maxOutputTokens:768,thinkingConfig:{thinkingLevel:'MINIMAL'}}})
    });
+   clearTimeout(requestTimer);
    if(!res.ok){
     let err={};try{err=await res.json()}catch(e){}
     lastError=err.error?.message||'Gemini error '+res.status;
-    if(res.status===400&&lastError.toLowerCase().includes('api key'))throw new Error(lastError);
+    if([400,401,403,404].includes(res.status))throw new Error(lastError);
     continue;
    }
    if(!res.body)throw new Error('Streaming is unavailable in this browser.');
@@ -280,8 +285,9 @@ async function ask(question,file,box){
    if(lastError)continue;
    throw new Error('The AI returned an empty answer. Please try again.');
   }catch(e){
-   if(e.message.toLowerCase().includes('api key'))throw e;
-   lastError=e.message;
+   clearTimeout(requestTimer);
+   if(e.message.toLowerCase().includes('api key')||/API key|permission|not found|invalid argument/i.test(e.message))throw e;
+   lastError=e.name==='AbortError'?'Timed out waiting 12 seconds for the first response; trying the backup model.':e.message;
   }
  }
  throw new Error('All VoxChat AI models are busy or unavailable right now. Please wait a moment and tap send to try again. '+(lastError||''));

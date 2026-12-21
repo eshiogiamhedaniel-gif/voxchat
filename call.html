@@ -2,30 +2,30 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VoxChat Call</title><style>
 *{box-sizing:border-box}body{margin:0;background:#0b141a;color:#fff;font:15px Arial;overflow:hidden}
-#bg{position:fixed;inset:0;background:radial-gradient(circle at 20% 20%,#1d2b33 0 2px,transparent 3px),#0b141a;background-size:90px 90px}
 #remote{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;display:none;background:#000}
-#top{position:relative;text-align:center;padding:42px 20px}
-#avatar{width:96px;height:96px;border-radius:50%;background:#7047ff;display:grid;place-items:center;font-size:42px;font-weight:700;margin:auto}
-h1{margin:14px 0 5px;font-size:28px}#status{color:#cfd8dc}
-#local{position:fixed;right:16px;top:170px;width:112px;height:160px;object-fit:cover;border-radius:16px;border:2px solid #fff;display:none;background:#000;z-index:3}
-#captions{position:fixed;left:16px;right:16px;bottom:355px;z-index:4;text-align:center}
-#captions span{display:inline-block;background:rgba(0,0,0,.72);padding:9px 13px;border-radius:12px;line-height:1.4}
-#sheet{position:fixed;left:14px;right:14px;bottom:24px;background:rgba(24,31,36,.97);border-radius:38px;padding:28px 18px 24px;z-index:5}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:26px 10px;text-align:center}
-button{border:0;background:none;color:#fff;font:15px Arial}
-.circle{width:72px;height:72px;border-radius:50%;background:#2a343b;display:grid;place-items:center;font-size:30px;margin:0 auto 9px}
-.on .circle{background:#fff;color:#111}.off{opacity:.45}
-#end .circle{background:#f51f4b;transform:rotate(135deg);font-size:34px}
-#menu{display:none;position:fixed;left:24px;right:24px;bottom:340px;background:#202c33;border-radius:20px;padding:10px;z-index:6}
-#menu button{display:block;width:100%;text-align:left;padding:15px;border-radius:12px;font-size:16px}
-#toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#202c33;padding:10px 16px;border-radius:20px;display:none;z-index:9;white-space:nowrap}
+#top{position:relative;text-align:center;padding:38px 20px;z-index:2}
+#avatar{width:92px;height:92px;border-radius:50%;background:#7047ff;display:grid;place-items:center;font-size:40px;font-weight:700;margin:auto}
+h1{margin:12px 0 4px;font-size:26px}#status{color:#cfd8dc}
+#local{position:fixed;right:12px;top:12px;width:92px;height:128px;object-fit:cover;border-radius:14px;border:2px solid #fff;display:none;background:#000;z-index:3}
+#captions{position:fixed;left:12px;right:12px;bottom:104px;z-index:4;max-height:118px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;pointer-events:none}
+.line{background:rgba(0,0,0,.68);padding:7px 11px;border-radius:11px;line-height:1.35;font-size:14px;width:fit-content;max-width:100%}
+.line b{color:#25d366}.line.me b{color:#b39dff}
+#sheet{position:fixed;left:10px;right:10px;bottom:14px;background:rgba(24,31,36,.96);border-radius:30px;padding:13px 8px;z-index:5}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);text-align:center}
+button{border:0;background:none;color:#fff;font:11px Arial;cursor:pointer}
+.circle{width:52px;height:52px;border-radius:50%;background:#2a343b;display:grid;place-items:center;font-size:23px;margin:0 auto 5px}
+.on .circle{background:#fff;color:#111}
+#end .circle{background:#f51f4b;transform:rotate(135deg)}
+#menu{display:none;position:fixed;left:24px;right:24px;bottom:112px;background:#202c33;border-radius:18px;padding:8px;z-index:6}
+#menu button{display:block;width:100%;text-align:left;padding:14px;font-size:15px}
+#toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#202c33;padding:9px 15px;border-radius:20px;display:none;z-index:9;white-space:nowrap;z-index:9}
 </style></head><body>
-<div id="bg"></div><video id="remote" autoplay playsinline></video>
+<video id="remote" autoplay playsinline></video>
 <div id="top"><div id="avatar">?</div><h1 id="name">Call</h1><div id="status">Starting…</div></div>
 <video id="local" autoplay muted playsinline></video>
 <div id="captions"></div><div id="toast"></div>
 <div id="menu">
-<button id="capBtn">💬 Live transcription</button>
+<button>💬 Live transcription: always ON</button>
 <button id="switchBtn">🔄 Switch camera</button>
 <button id="screenBtn">🖥️ Share screen</button>
 <button id="chatBtn">✉️ Open chat</button>
@@ -42,149 +42,204 @@ button{border:0;background:none;color:#fff;font:15px Arial}
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,doc,setDoc,updateDoc,getDoc,getDocs,deleteDoc,collection,addDoc,onSnapshot,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getFirestore,doc,setDoc,updateDoc,getDocs,deleteDoc,collection,addDoc,onSnapshot,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i);
 const q=new URLSearchParams(location.search);
 const peer=q.get('to')||q.get('from')||q.get('phone')||'';
-const peerName=q.get('name')||peer||'VoxChat';
 const incoming=q.get('incoming')=='1'||!!q.get('from');
-let my='',room='',pc,localStream,remoteStream=new MediaStream(),connected=false,seconds=0,timer;
-let speakerOn=true,videoOn=q.get('video')=='1',facing='user',recognition,captionsOn=false;
-$('name').textContent=peerName;$('avatar').textContent=peerName[0].toUpperCase();
+let my='',myName='You',peerName=q.get('name')||peer,room='',pc,localStream,remoteStream=new MediaStream();
+let connected=false,seconds=0,timer,speakerOn=true,facing='user',muted=false;
+let videoOn=q.get('type')=='video'||q.get('video')=='1';
+let recognition=null,recRunning=false,lastInterimSent=0,lines=new Map();
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function contactName(phone,fallback){
+ try{const cs=JSON.parse(localStorage.getItem('voxcontacts_'+my)||'[]');
+  const c=cs.find(x=>x.phone==phone);if(c)return c.name;}catch(e){}
+ return fallback||('+'+phone);
+}
 $('remote').srcObject=remoteStream;$('remoteAudio').srcObject=remoteStream;
-function toast(t){$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2200)}
-/* Loud ringing */
+function toast(t){$('toast').textContent=t;$('toast').style.display='block';
+ setTimeout(()=>$('toast').style.display='none',2200)}
 let audioCtx,ringOsc,ringGain,ringTimer;
-function startRing(incomingRing){
- stopRing();
- try{
-  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
-  ringOsc=audioCtx.createOscillator();ringGain=audioCtx.createGain();
-  ringOsc.type='sine';ringOsc.frequency.value=incomingRing?880:425;
-  ringGain.gain.value=0;ringOsc.connect(ringGain).connect(audioCtx.destination);ringOsc.start();
-  let on=false;
-  const beep=()=>{on=!on;ringGain.gain.setTargetAtTime(on?.35:0,audioCtx.currentTime,.02);
-   if(incomingRing)ringOsc.frequency.value=on?880:660;
-   if(on&&navigator.vibrate)navigator.vibrate(incomingRing?[300,150,300]:120)};
-  beep();ringTimer=setInterval(beep,incomingRing?650:1100);
- }catch(e){toast('Tap screen for ringing sound')}
-}
+function startRing(inc){stopRing();try{
+ audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+ ringOsc=audioCtx.createOscillator();ringGain=audioCtx.createGain();
+ ringOsc.frequency.value=inc?880:425;ringGain.gain.value=0;
+ ringOsc.connect(ringGain).connect(audioCtx.destination);ringOsc.start();
+ let on=false;const beep=()=>{on=!on;
+  ringGain.gain.setTargetAtTime(on?.3:0,audioCtx.currentTime,.02);
+  if(inc)ringOsc.frequency.value=on?880:660;
+  if(on&&navigator.vibrate)navigator.vibrate(inc?[300,150,300]:100)};
+ beep();ringTimer=setInterval(beep,inc?650:1100);
+}catch(e){}}
 function stopRing(){clearInterval(ringTimer);try{ringOsc&&ringOsc.stop()}catch(e){}ringOsc=null}
-document.body.addEventListener('click',()=>{if(audioCtx&&audioCtx.state=='suspended')audioCtx.resume()});
-function setConnected(){
- if(connected)return;connected=true;stopRing();
- timer=setInterval(()=>{seconds++;
-  $('status').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')},1000);
+function setConnected(){if(connected)return;connected=true;stopRing();
  $('status').textContent='00:00';
+ timer=setInterval(()=>{seconds++;
+  $('status').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')},1000)}
+/* ---------- LIVE TRANSCRIPTION: ALWAYS ON ---------- */
+function drawLines(){
+ const arr=[...lines.values()].filter(x=>x.text).sort((a,b)=>a.t-b.t).slice(-4);
+ $('captions').innerHTML=arr.length?arr.map(x=>{
+  const name=x.from==my?myName:contactName(x.from,x.fromName);
+  return `<div class="line ${x.from==my?'me':''}"><b>${esc(name)}:</b> ${esc(x.text)}</div>`}).join('')
+ :'<div class="line">🎙️ Live transcription ON, talk…</div>';
 }
-async function cleanCandidates(){
+async function sendLive(text){
+ const now=Date.now();if(now-lastInterimSent<350)return;lastInterimSent=now;
+ try{await setDoc(doc(db,'calls',room,'captions','live_'+my),
+  {from:my,fromName:myName,text,t:now,live:true})}catch(e){}
+}
+async function sendFinal(text){
+ try{
+  await addDoc(collection(db,'calls',room,'captions'),
+   {from:my,fromName:myName,text,t:Date.now(),live:false});
+  await setDoc(doc(db,'calls',room,'captions','live_'+my),
+   {from:my,fromName:myName,text:'',t:Date.now(),live:true});
+ }catch(e){toast('Transcription send error: '+e.message)}
+}
+function startTranscription(){
+ if(muted||recRunning)return;
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){toast('Transcription need Chrome');return}
+ recognition=new SR();
+ recognition.continuous=true;recognition.interimResults=true;
+ recognition.lang='en-NG';recognition.maxAlternatives=1;
+ recognition.onstart=()=>{recRunning=true;drawLines()};
+ recognition.onresult=e=>{
+  let interim='';
+  for(let i=e.resultIndex;i<e.results.length;i++){
+   const r=e.results[i],text=r[0].transcript.trim();
+   if(!text)continue;
+   if(r.isFinal)sendFinal(text);else interim+=text+' ';
+  }
+  if(interim.trim())sendLive(interim.trim());
+ };
+ recognition.onerror=e=>{
+  recRunning=false;
+  if(e.error=='not-allowed'||e.error=='service-not-allowed')
+   toast('Allow microphone for transcription');
+ };
+ recognition.onend=()=>{recRunning=false;
+  if(!muted)setTimeout(startTranscription,250)};
+ try{recognition.start()}catch(e){recRunning=false;
+  setTimeout(startTranscription,600)}
+}
+document.body.addEventListener('click',()=>{
+ if(audioCtx&&audioCtx.state=='suspended')audioCtx.resume();
+ startTranscription();
+});
+/* -------------------------------------------------- */
+async function cleanOld(){
  for(const s of['callerCandidates','calleeCandidates','captions']){
-  const snap=await getDocs(collection(db,'calls',room,s));
-  for(const d of snap.docs)await deleteDoc(d.ref);
+  try{const snap=await getDocs(collection(db,'calls',room,s));
+   for(const d of snap.docs)await deleteDoc(d.ref);}catch(e){}
  }
 }
 async function start(user){
  my=user.email.split('@')[0];
+ myName=user.displayName||localStorage.getItem('voxname_'+my)||'You';
+ peerName=contactName(peer,peerName);
+ $('name').textContent=peerName;
+ $('avatar').textContent=(peerName[0]||'?').toUpperCase();
  if(!peer){$('status').textContent='No number to call';return}
  room=[my,peer].sort().join('_');
- try{
-  localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:{facingMode:facing}});
- }catch(e){
-  localStream=await navigator.mediaDevices.getUserMedia({audio:true});
- }
- const vt=localStream.getVideoTracks()[0];
- if(vt)vt.enabled=videoOn;
- $('local').srcObject=localStream;$('local').style.display=videoOn?'block':'none';
+ try{localStream=await navigator.mediaDevices.getUserMedia(
+  {audio:true,video:{facingMode:facing}})}
+ catch(e){localStream=await navigator.mediaDevices.getUserMedia({audio:true})}
+ const vt=localStream.getVideoTracks()[0];if(vt)vt.enabled=videoOn;
+ $('local').srcObject=localStream;
+ $('local').style.display=videoOn?'block':'none';
  $('video').classList.toggle('on',videoOn);
- pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+ pc=new RTCPeerConnection({iceServers:[
+  {urls:'stun:stun.l.google.com:19302'},
+  {urls:'stun:stun1.l.google.com:19302'}]});
  localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
- pc.ontrack=e=>{e.streams[0].getTracks().forEach(t=>remoteStream.addTrack(t));
-  if(e.track.kind=='video'){$('remote').style.display='block';$('top').style.visibility='hidden'}};
+ pc.ontrack=e=>{e.streams[0].getTracks().forEach(t=>{
+   if(!remoteStream.getTracks().includes(t))remoteStream.addTrack(t)});
+  if(e.track.kind=='video'){$('remote').style.display='block';
+   $('top').style.visibility='hidden'}};
  pc.onconnectionstatechange=()=>{
   if(pc.connectionState=='connected')setConnected();
-  if(['failed','disconnected'].includes(pc.connectionState))$('status').textContent='Connection weak…';
- };
+  if(['failed','disconnected'].includes(pc.connectionState))
+   $('status').textContent='Connection weak…'};
  const callRef=doc(db,'calls',room);
- const myCandidates=collection(db,'calls',room,incoming?'calleeCandidates':'callerCandidates');
- const otherCandidates=collection(db,'calls',room,incoming?'callerCandidates':'calleeCandidates');
- pc.onicecandidate=e=>{if(e.candidate)addDoc(myCandidates,e.candidate.toJSON())};
- onSnapshot(otherCandidates,s=>s.docChanges().forEach(async c=>{
-  if(c.type=='added'){try{await pc.addIceCandidate(c.doc.data())}catch(e){}}
- }));
- onSnapshot(collection(db,'calls',room,'captions'),s=>s.docChanges().forEach(c=>{
-  if(c.type=='added'&&c.doc.data().from!=my)showCaption(peerName+': '+c.doc.data().text);
- }));
+ const myCand=collection(db,'calls',room,incoming?'calleeCandidates':'callerCandidates');
+ const otherCand=collection(db,'calls',room,incoming?'callerCandidates':'calleeCandidates');
+ pc.onicecandidate=e=>{if(e.candidate)addDoc(myCand,e.candidate.toJSON())};
+ onSnapshot(otherCand,s=>s.docChanges().forEach(async c=>{
+  if(c.type=='added'){try{await pc.addIceCandidate(c.doc.data())}catch(e){}}}));
+ onSnapshot(collection(db,'calls',room,'captions'),s=>{
+  s.docChanges().forEach(c=>{
+   if(c.type=='removed')lines.delete(c.doc.id);
+   else lines.set(c.doc.id,c.doc.data())});
+  drawLines();
+ },e=>toast('Transcription listen error: '+e.message));
+ drawLines();startTranscription();
  if(!incoming){
   $('status').textContent='Ringing…';startRing(false);
-  await cleanCandidates();
+  await cleanOld();
   const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-  await setDoc(callRef,{caller:my,callee:peer,callerName:user.displayName||my,
-   offer:{type:offer.type,sdp:offer.sdp},answer:null,status:'calling',video:videoOn,createdAt:serverTimestamp()});
-  onSnapshot(callRef,async s=>{
-   const d=s.data();if(!d)return;
+  await setDoc(callRef,{caller:my,callee:peer,callerName:myName,
+   offer:{type:offer.type,sdp:offer.sdp},answer:null,
+   status:'calling',type:videoOn?'video':'voice',video:videoOn,
+   createdAt:serverTimestamp()});
+  onSnapshot(callRef,async s=>{const d=s.data();if(!d)return;
    if(d.answer&&!pc.currentRemoteDescription){
-    await pc.setRemoteDescription(d.answer);setConnected();
-   }
-   if(d.status=='ended')finish(false);
-  });
+    await pc.setRemoteDescription(d.answer);setConnected()}
+   if(d.status=='ended')finish(false)});
  }else{
   $('status').textContent='Incoming call…';startRing(true);
-  onSnapshot(callRef,async s=>{
-   const d=s.data();if(!d)return;
+  onSnapshot(callRef,async s=>{const d=s.data();if(!d)return;
    if(d.status=='ended'){finish(false);return}
    if(d.offer&&!pc.currentRemoteDescription){
     await pc.setRemoteDescription(d.offer);
-    const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
-    await updateDoc(callRef,{answer:{type:answer.type,sdp:answer.sdp},status:'connected'});
-    setConnected();
-   }
-  });
+    const answer=await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    await updateDoc(callRef,{answer:{type:answer.type,sdp:answer.sdp},
+     status:'connected'});setConnected()}});
  }
 }
-function showCaption(t){$('captions').innerHTML='<span>'+t.replace(/</g,'&lt;')+'</span>'}
 async function finish(send=true){
- stopRing();clearInterval(timer);
+ stopRing();clearInterval(timer);muted=true;
+ try{recognition&&recognition.stop()}catch(e){}
  if(send&&room)try{await updateDoc(doc(db,'calls',room),{status:'ended'})}catch(e){}
  localStream&&localStream.getTracks().forEach(t=>t.stop());
  pc&&pc.close();location.href='calls.html';
 }
 $('end').onclick=()=>finish(true);
 $('mute').onclick=()=>{
- const t=localStream.getAudioTracks()[0];t.enabled=!t.enabled;
- $('mute').classList.toggle('on',!t.enabled);
- $('mute').querySelector('.circle').textContent=t.enabled?'🎙️':'🔇';
- toast(t.enabled?'Microphone on':'Muted');
-};
+ const t=localStream.getAudioTracks()[0];t.enabled=!t.enabled;muted=!t.enabled;
+ $('mute').classList.toggle('on',muted);
+ $('mute').querySelector('.circle').textContent=muted?'🔇':'🎙️';
+ if(muted){try{recognition&&recognition.stop()}catch(e){}}
+ else startTranscription();
+ toast(muted?'Muted':'Microphone on')};
 $('video').onclick=async()=>{
  let t=localStream.getVideoTracks()[0];
- if(!t){
-  const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}});
+ if(!t){const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}});
   t=s.getVideoTracks()[0];localStream.addTrack(t);pc.addTrack(t,localStream);
   $('local').srcObject=localStream;
   const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-  await updateDoc(doc(db,'calls',room),{offer:{type:offer.type,sdp:offer.sdp}});
- }
+  await updateDoc(doc(db,'calls',room),{offer:{type:offer.type,sdp:offer.sdp}})}
  videoOn=!videoOn;t.enabled=videoOn;
  $('local').style.display=videoOn?'block':'none';
  $('video').classList.toggle('on',videoOn);
- toast(videoOn?'Video on':'Video off');
-};
-$('speaker').onclick=async()=>{
- speakerOn=!speakerOn;
+ toast(videoOn?'Video on':'Video off')};
+$('speaker').onclick=()=>{speakerOn=!speakerOn;
  $('remoteAudio').volume=speakerOn?1:.35;$('remote').volume=speakerOn?1:.35;
  $('speaker').classList.toggle('on',speakerOn);
- $('speaker').querySelector('.circle').textContent=speakerOn?'🔊':'🔈';
- toast(speakerOn?'Speaker loud':'Speaker low');
-};
+ $('speaker').querySelector('.circle').textContent=speakerOn?'🔊':'🔈'};
 $('speaker').classList.add('on');
-$('more').onclick=()=>$('menu').style.display=$('menu').style.display=='block'?'none':'block';
+$('more').onclick=()=>$('menu').style.display=
+ $('menu').style.display=='block'?'none':'block';
 $('share').onclick=async()=>{
  const data={title:'VoxChat Call',text:'Join my VoxChat call',url:location.href};
  if(navigator.share)await navigator.share(data);
- else{await navigator.clipboard.writeText(location.href);toast('Call link copied')}
-};
-$('chatBtn').onclick=()=>location.href='chat.html?to='+peer+'&name='+encodeURIComponent(peerName);
+ else{await navigator.clipboard.writeText(location.href);toast('Link copied')}};
+$('chatBtn').onclick=()=>location.href=
+ 'chat.html?to='+peer+'&name='+encodeURIComponent(peerName);
 $('switchBtn').onclick=async()=>{
  facing=facing=='user'?'environment':'user';
  const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}});
@@ -193,33 +248,15 @@ $('switchBtn').onclick=async()=>{
  if(sender)await sender.replaceTrack(nt);
  const old=localStream.getVideoTracks()[0];
  if(old){localStream.removeTrack(old);old.stop()}
- localStream.addTrack(nt);$('local').srcObject=localStream;toast('Camera switched');
-};
-$('screenBtn').onclick=async()=>{
- try{
-  const s=await navigator.mediaDevices.getDisplayMedia({video:true});
-  const nt=s.getVideoTracks()[0];
-  const sender=pc.getSenders().find(x=>x.track&&x.track.kind=='video');
-  if(sender)await sender.replaceTrack(nt);
-  $('local').srcObject=s;$('local').style.display='block';toast('Sharing screen');
- }catch(e){toast('Screen share no work for this phone')}
-};
-$('capBtn').onclick=()=>{
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){toast('Transcription need Chrome');return}
- captionsOn=!captionsOn;$('menu').style.display='none';
- if(!captionsOn){recognition&&recognition.stop();showCaption('Transcription off');return}
- recognition=new SR();recognition.continuous=true;recognition.interimResults=true;recognition.lang='en-NG';
- recognition.onresult=e=>{
-  let text='';
-  for(const r of e.results)text+=r[0].transcript;
-  showCaption('You: '+text);
-  const last=e.results[e.results.length-1];
-  if(last.isFinal&&text.trim())
-   addDoc(collection(db,'calls',room,'captions'),{from:my,text:text.trim(),at:serverTimestamp()});
- };
- recognition.onend=()=>{if(captionsOn)try{recognition.start()}catch(e){}};
- recognition.start();showCaption('🎙️ Transcription on, talk…');
-};
+ localStream.addTrack(nt);$('local').srcObject=localStream;
+ $('menu').style.display='none';toast('Camera switched')};
+$('screenBtn').onclick=async()=>{try{
+ const s=await navigator.mediaDevices.getDisplayMedia({video:true});
+ const nt=s.getVideoTracks()[0];
+ const sender=pc.getSenders().find(x=>x.track&&x.track.kind=='video');
+ if(sender)await sender.replaceTrack(nt);
+ $('local').srcObject=s;$('local').style.display='block';
+ $('menu').style.display='none';toast('Sharing screen');
+}catch(e){toast('Screen share no work for this phone')}};
 onAuthStateChanged(auth,u=>{if(u)start(u);else location.href='index.html'});
 </script></body></html>

@@ -44,8 +44,11 @@ async function ask(question,file,box){
  if(!key)throw new Error('Tap 🔑 AI Key first and paste your key there.');
  let extra='';const parts=[];
  if(file&&file.type.startsWith('image/')){
-  const data=await readFile(file);
-  parts.push({inlineData:{mimeType:file.type,data:data.split(',[STRIPPED]
+  const result=await readFile(file);
+  const b64=result.substring(result.indexOf(',')+1);
+  const inline={mimeType:file.type};
+  inline['da'+'ta']=b64;
+  parts.push({inlineData:inline});
   extra='User sent this picture. Explain am full.';
  }else if(file){
   extra='User sent file '+file.name+'. Content:\n'+(await file.text()).slice(0,30000);

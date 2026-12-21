@@ -57,7 +57,7 @@ const TURN_CREDENTIALS_URL='';
 const clean=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 const peer=clean(q.get('to')||q.get('from')||q.get('phone')||'');
 const incoming=q.get('incoming')=='1'||!!q.get('from');
-let my='',myName='You',peerName=q.get('name')||peer,room='',pc,localStream,remoteStream=new MediaStream();
+let my='',myName='You',peerName=q.get('name')||peer,room='',pc,localStream,remoteStream=new MediaStream(),videoSender=null;
 let connected=false,seconds=0,timer,speakerOn=true,facing='user',muted=false,ended=false,ringTimeout=null;
 let pendingIceCandidates=[];
 let videoOn=q.get('type')=='video'||q.get('video')=='1';
@@ -268,6 +268,8 @@ async function start(user){
  const vt=localStream.getVideoTracks()[0];if(vt)vt.enabled=videoOn;
  $('local').srcObject=localStream;
  $('local').style.display=videoOn?'block':'none';
+ $('local').playsInline=true;
+ $('local').play().catch(()=>{});
  $('video').classList.toggle('on',videoOn);
  const iceServers=[
   {urls:'stun:stun.l.google.com:19302'},
@@ -287,7 +289,11 @@ async function start(user){
   }catch(e){toast('TURN relay unavailable. Trying direct connection.')}
  }
  pc=new RTCPeerConnection({iceServers});
- localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
+ // Negotiate a video transceiver on every call. This lets either person
+ // enable their camera later without an unsafe mid-call offer collision.
+ videoSender=pc.addTransceiver('video',{direction:'sendrecv'}).sender;
+ localStream.getAudioTracks().forEach(t=>pc.addTrack(t,localStream));
+ if(vt)await videoSender.replaceTrack(vt);
   // Keep voice traffic lightweight on weaker mobile networks.
   for(const sender of pc.getSenders()){
    if(sender.track?.kind!=='audio')continue;
@@ -304,7 +310,16 @@ async function start(user){
   tracks.forEach(t=>{if(t&&!remoteStream.getTracks().some(x=>x.id===t.id))remoteStream.addTrack(t)});
   $('remoteAudio').srcObject=remoteStream;
   playRemoteAudio();
-  if(e.track?.kind=='video'){$('remote').srcObject=remoteStream;$('remote').style.display='block';$('top').style.visibility='hidden'}
+  if(e.track?.kind==='video'){
+   $('remote').srcObject=remoteStream;
+   const showRemoteVideo=()=>{
+    $('remote').style.display='block';
+    $('top').style.visibility='hidden';
+    $('remote').play().catch(()=>{});
+   };
+   e.track.addEventListener('unmute',showRemoteVideo);
+   if(e.track.readyState==='live'&&!e.track.muted)showRemoteVideo();
+  }
  };
  pc.oniceconnectionstatechange=()=>{
   const state=pc.iceConnectionState;
@@ -383,16 +398,24 @@ $('mute').onclick=()=>{
  if(muted){clearTimeout(recognitionRetry);try{recognition&&recognition.stop()}catch(e){}}else startTranscription();
  toast(muted?'Muted':'Microphone on')};
 $('video').onclick=async()=>{
- let t=localStream.getVideoTracks()[0];
- if(!t){const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}});
-  t=s.getVideoTracks()[0];localStream.addTrack(t);pc.addTrack(t,localStream);
-  $('local').srcObject=localStream;
-  const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-  await updateDoc(doc(db,'calls',room),{offer:{type:offer.type,sdp:offer.sdp}})}
- videoOn=!videoOn;t.enabled=videoOn;
- $('local').style.display=videoOn?'block':'none';
- $('video').classList.toggle('on',videoOn);
- toast(videoOn?'Video on':'Video off')};
+ try{
+  let t=localStream.getVideoTracks()[0];
+  if(!t){
+   const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}});
+   t=s.getVideoTracks()[0];
+   if(!t)throw new Error('No camera track was created.');
+   localStream.addTrack(t);
+   $('local').srcObject=localStream;
+  }
+  videoOn=!videoOn;
+  t.enabled=videoOn;
+  await videoSender.replaceTrack(videoOn?t:null);
+  $('local').style.display=videoOn?'block':'none';
+  if(videoOn)$('local').play().catch(()=>{});
+  $('video').classList.toggle('on',videoOn);
+  toast(videoOn?'Video on':'Video off');
+ }catch(error){toast('Could not change camera: '+(error.message||'Check camera permission'))}
+};
 $('speaker').onclick=()=>{speakerOn=!speakerOn;
  $('remoteAudio').volume=speakerOn?1:.35;$('remote').volume=speakerOn?1:.35;
  $('speaker').classList.toggle('on',speakerOn);
@@ -408,8 +431,7 @@ $('switchBtn').onclick=async()=>{
  facing=facing=='user'?'environment':'user';
  const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}});
  const nt=s.getVideoTracks()[0];nt.enabled=videoOn;
- const sender=pc.getSenders().find(x=>x.track&&x.track.kind=='video');
- if(sender)await sender.replaceTrack(nt);
+ if(videoSender)await videoSender.replaceTrack(videoOn?nt:null);
  const old=localStream.getVideoTracks()[0];
  if(old){localStream.removeTrack(old);old.stop()}
  localStream.addTrack(nt);$('local').srcObject=localStream;
@@ -417,8 +439,7 @@ $('switchBtn').onclick=async()=>{
 $('screenBtn').onclick=async()=>{try{
  const s=await navigator.mediaDevices.getDisplayMedia({video:true});
  const nt=s.getVideoTracks()[0];
- const sender=pc.getSenders().find(x=>x.track&&x.track.kind=='video');
- if(sender)await sender.replaceTrack(nt);
+ if(videoSender)await videoSender.replaceTrack(nt);
  $('local').srcObject=s;$('local').style.display='block';
  $('menu').style.display='none';toast('Sharing screen');
 }catch(e){toast('Screen share no work for this phone')}};

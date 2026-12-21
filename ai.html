@@ -311,6 +311,6 @@ async function send(retryQuestion=null,retryFile=null){
  finally{isGenerating=false;sendBtn.disabled=false;sendBtn.textContent='➤'}
  scrollTo(0,document.body.scrollHeight);
 }
-document.getElementById('send').onclick=send;
+document.getElementById('send').onclick=()=>send();
 q.onkeydown=e=>{if(e.key=='Enter')send()};
 </script><script src="nav.js"></script></body></html>

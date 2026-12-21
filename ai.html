@@ -4,88 +4,201 @@
 *{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial}
 header{position:fixed;top:0;left:0;right:0;background:#202c33;padding:15px 18px;z-index:5}
 header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
-#chat{max-width:700px;margin:auto;padding:86px 12px 96px;display:flex;flex-direction:column;gap:9px}
-.msg{max-width:86%;padding:11px 14px;border-radius:14px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word}
+#chat{max-width:700px;margin:auto;padding:86px 12px 150px;display:flex;flex-direction:column;gap:9px}
+.msg{max-width:88%;padding:11px 14px;border-radius:14px;line-height:1.55;white-space:pre-wrap;word-wrap:break-word}
 .me{align-self:flex-end;background:#005c4b;border-bottom-right-radius:4px}
 .ai{align-self:flex-start;background:#202c33;border-bottom-left-radius:4px}
-#bar{position:fixed;left:0;right:0;bottom:0;background:#0b141a;padding:10px;display:flex;gap:8px;max-width:700px;margin:auto}
-#q{flex:1;border:0;border-radius:26px;background:#202c33;color:#fff;padding:15px 17px;font-size:15px;outline:0}
-#send{width:52px;height:52px;border:0;border-radius:50%;background:#00a884;color:#fff;font-size:22px;flex:none}
+.msg img,.msg video{max-width:100%;border-radius:10px;display:block;margin-bottom:7px}
+#preview{position:fixed;left:10px;right:10px;bottom:82px;max-width:680px;margin:auto;background:#202c33;border-radius:14px;padding:10px;display:none;align-items:center;gap:10px;z-index:6}
+#preview img,#preview video{width:54px;height:54px;object-fit:cover;border-radius:9px}
+#preview span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#preview button{border:0;background:#f51f4b;color:#fff;border-radius:50%;width:32px;height:32px}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#0b141a;padding:10px;display:flex;gap:8px;max-width:700px;margin:auto;z-index:6}
+#q{flex:1;border:0;border-radius:26px;background:#202c33;color:#fff;padding:15px 17px;font-size:15px;outline:0;min-width:0}
+.round{width:52px;height:52px;border:0;border-radius:50%;background:#202c33;color:#fff;font-size:22px;flex:none}
+#send{background:#00a884}
 #send:disabled{opacity:.5}
 </style></head><body>
-<header><b>🤖 VoxChat AI</b><small>Ask me anything in the world</small></header>
+<header><b>🤖 VoxChat AI</b><small>Ask anything • Send picture, video or text file</small></header>
 <div id="chat">
-<div class="msg ai">Hello! Ask me any question: school work, religion, science, maths, history, coding, health, business, or anything. I go explain am clear.</div>
+<div class="msg ai">Hello! Ask me any question in the world. You fit also press 📎 send picture, video, or text file, I go explain am with full details.</div>
 </div>
+<div id="preview"></div>
 <div id="bar">
+<button class="round" id="attach">📎</button>
+<input id="file" type="file" accept="image/*,video/*,.txt,.md,.csv,.json,.html,.css,.js,.py,.java,.c,.cpp" hidden>
 <input id="q" placeholder="Ask VoxChat AI..." autocomplete="off">
-<button id="send">➤</button>
+<button class="round" id="send">➤</button>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
-const chat=document.getElementById('chat'),q=document.getElementById('q'),sendBtn=document.getElementById('send');
-let history=[];
-function add(text,who){
+const chat=document.getElementById('chat'),q=document.getElementById('q'),
+sendBtn=document.getElementById('send'),fileInput=document.getElementById('file'),
+preview=document.getElementById('preview');
+let history=[],selectedFile=null,selectedUrl='';
+
+function add(text,who,file){
  const d=document.createElement('div');
- d.className='msg '+who;d.textContent=text;
+ d.className='msg '+who;
+ if(file&&file.type.startsWith('image/')){
+  const img=document.createElement('img');img.src=URL.createObjectURL(file);d.appendChild(img);
+ }
+ if(file&&file.type.startsWith('video/')){
+  const v=document.createElement('video');v.src=URL.createObjectURL(file);v.controls=true;d.appendChild(v);
+ }
+ const s=document.createElement('span');s.textContent=text;d.appendChild(s);
  chat.appendChild(d);window.scrollTo(0,document.body.scrollHeight);
  return d;
 }
-async function askAI(question){
+document.getElementById('attach').onclick=()=>fileInput.click();
+fileInput.onchange=()=>{
+ selectedFile=fileInput.files[0]||null;
+ if(!selectedFile)return;
+ if(selectedUrl)URL.revokeObjectURL(selectedUrl);
+ selectedUrl=URL.createObjectURL(selectedFile);
+ preview.style.display='flex';
+ preview.innerHTML='';
+ if(selectedFile.type.startsWith('image/')){
+  const img=document.createElement('img');img.src=selectedUrl;preview.appendChild(img);
+ }else if(selectedFile.type.startsWith('video/')){
+  const v=document.createElement('video');v.src=selectedUrl;v.muted=true;preview.appendChild(v);
+ }else{
+  const i=document.createElement('div');i.textContent='📄';i.style.fontSize='34px';preview.appendChild(i);
+ }
+ const name=document.createElement('span');name.textContent=selectedFile.name;preview.appendChild(name);
+ const x=document.createElement('button');x.textContent='×';
+ x.onclick=clearFile;preview.appendChild(x);
+ q.focus();
+};
+function clearFile(){
+ selectedFile=null;fileInput.value='';preview.style.display='none';preview.innerHTML='';
+}
+function fileToDataUrl(file){
+ return new Promise((resolve,reject)=>{
+  const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);
+ });
+}
+function shrinkImage(dataUrl){
+ return new Promise(resolve=>{
+  const img=new Image();
+  img.onload=()=>{
+   const scale=Math.min(1,1024/img.width);
+   const c=document.createElement('canvas');
+   c.width=img.width*scale;c.height=img.height*scale;
+   c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+   resolve(c.toDataURL('image/jpeg',.82));
+  };
+  img.onerror=()=>resolve(dataUrl);
+  img.src=dataUrl;
+ });
+}
+async function videoFrame(file){
+ const url=URL.createObjectURL(file);
+ const v=document.createElement('video');
+ v.src=url;v.muted=true;v.playsInline=true;
+ await new Promise((res,rej)=>{v.onloadedmetadata=res;v.onerror=rej});
+ v.currentTime=Math.min(1,(v.duration||2)/2);
+ await new Promise(res=>v.onseeked=res);
+ const c=document.createElement('canvas');
+ const scale=Math.min(1,1024/v.videoWidth);
+ c.width=v.videoWidth*scale;c.height=v.videoHeight*scale;
+ c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+ return {image:c.toDataURL('image/jpeg',.82),duration:Math.round(v.duration||0)};
+}
+async function ocrImage(image){
+ try{
+  const r=await Tesseract.recognize(image,'eng');
+  return r.data.text.trim();
+ }catch(e){return ''}
+}
+const SYSTEM=`You are VoxChat AI, the best friendly intelligent assistant.
+Answer every kind of question in the world with FULL DETAILS.
+Use clear headings, explanation, examples, and conclusion when useful.
+For school/assignment questions, teach step by step.
+For maths, show working and final answer.
+For religion, explain respectfully and accurately.
+For coding, give correct code and explain it.
+For picture/video/file, describe what you see/read, extract important text, answer the user question, and explain everything in detail.
+Use simple English unless user asks another language.
+If unsure, say so. Do not invent facts.`;
+
+async function askText(question,extra=''){
  const context=history.slice(-6).map(x=>x.role+': '+x.text).join('\n');
- const prompt=
-`You are VoxChat AI, a friendly and intelligent assistant.
-Answer every kind of question clearly and accurately.
-Explain in simple English, but give enough detail.
-If the question is for assignment or school, explain it like a teacher with headings and examples.
-If the question is religious, explain respectfully according to that religion.
-If you are not sure, say so instead of inventing facts.
-Use the conversation context if it helps.
-
-Conversation:
-${context}
-
-User question: ${question}
-
-Answer:`;
- const url='https://text.pollinations.ai/'+encodeURIComponent(prompt)+'?model=openai';
- const res=await fetch(url);
- if(!res.ok)throw new Error('AI server '+res.status);
+ const prompt=SYSTEM+'\n\nConversation:\n'+context+'\n\n'+extra+'\n\nUser question: '+question+'\n\nDetailed answer:';
+ const res=await fetch('https://text.pollinations.ai/'+encodeURIComponent(prompt)+'?model=openai');
+ if(!res.ok)throw new Error('Server '+res.status);
  const text=(await res.text()).trim();
- if(!text)throw new Error('Empty answer');
+ if(!text)throw new Error('Empty');
  return text;
 }
-async function wikiFallback(question){
- const topic=question
-  .replace(/^(what is|who is|explain|define|tell me about)\s+/i,'')
-  .replace(/[?.,]/g,'').trim();
- const search=await fetch('https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=1&srsearch='+encodeURIComponent(topic));
- const data=await search.json();
- const title=data.query?.search?.[0]?.title;
- if(!title)throw new Error('No result');
- const page=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(title));
- const info=await page.json();
- if(!info.extract)throw new Error('No summary');
- return info.extract;
+async function askVision(question,image,extra=''){
+ const res=await fetch('https://text.pollinations.ai/',{
+  method:'POST',
+  headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({
+   model:'openai',
+   messages:[
+    {role:'system',content:SYSTEM},
+    {role:'user',content:[
+     {type:'text',text:extra+'\n\nUser question: '+question+'\nExplain with full details.'},
+     {type:'image_url',image_url:{url:image}}
+    ]}
+   ]
+  })
+ });
+ if(!res.ok)throw new Error('Vision server '+res.status);
+ const text=(await res.text()).trim();
+ if(!text)throw new Error('Empty vision');
+ return text;
+}
+async function getAnswer(question,file){
+ if(!file)return askText(question);
+
+ if(file.type.startsWith('image/')){
+  const image=await shrinkImage(await fileToDataUrl(file));
+  try{return await askVision(question,image,'This is a picture the user sent.')}
+  catch(e){
+   const text=await ocrImage(image);
+   return askText(question,'The user sent a picture named '+file.name+'. Text found inside picture by OCR:\n'+(text||'No readable text found.'));
+  }
+ }
+ if(file.type.startsWith('video/')){
+  const frame=await videoFrame(file);
+  const extra='The user sent a video named '+file.name+', duration about '+frame.duration+' seconds. This image is a frame from the video.';
+  try{return await askVision(question,frame.image,extra)}
+  catch(e){
+   const text=await ocrImage(frame.image);
+   return askText(question,extra+' Text found in video frame:\n'+(text||'No readable text found.'));
+  }
+ }
+ const content=(await file.text()).slice(0,30000);
+ return askText(question,'The user sent a text file named '+file.name+'. File content:\n\n'+content);
 }
 async function send(){
- const question=q.value.trim();
- if(!question)return;
+ const file=selectedFile;
+ let question=q.value.trim();
+ if(!question&&!file)return;
+ if(!question)question=file.type.startsWith('video/')
+  ?'Explain this video with full details'
+  :file.type.startsWith('image/')
+  ?'Explain this picture with full details'
+  :'Explain this file with full details';
  q.value='';sendBtn.disabled=true;
- add(question,'me');
- const wait=add('Thinking…','ai');
+ add(question,'me',file);
+ clearFile();
+ const wait=add(file?'Checking your file…':'Thinking…','ai');
  try{
   let answer;
-  try{answer=await askAI(question)}
+  try{answer=await getAnswer(question,file)}
   catch(e){
    await new Promise(r=>setTimeout(r,1500));
-   try{answer=await askAI(question)}
-   catch(e2){answer=await wikiFallback(question)}
+   answer=await getAnswer(question,file);
   }
   wait.textContent=answer;
   history.push({role:'User',text:question});
   history.push({role:'VoxChat AI',text:answer});
  }catch(e){
-  wait.textContent='Sorry, network/server busy. Check your internet and try again.';
+  wait.textContent='Sorry, server/network busy. Try again. Error: '+e.message;
  }
  sendBtn.disabled=false;q.focus();
  window.scrollTo(0,document.body.scrollHeight);

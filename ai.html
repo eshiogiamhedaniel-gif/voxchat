@@ -251,6 +251,10 @@ async function ask(question,file,box){
    }
    if(!res.body)throw new Error('Streaming is unavailable in this browser.');
    const reader=res.body.getReader(),decoder=new TextDecoder();
+   const readChunk=()=>Promise.race([
+    reader.read(),
+    new Promise((_,reject)=>{idleTimer=setTimeout(()=>{controller.abort();reject(new Error('AI stream paused for 15 seconds. Switching model.'));},15000);})
+   ]).finally(()=>clearTimeout(idleTimer));
    let buffer='',answer='',lastPaint=0;
    const paintAnswer=force=>{
     const now=Date.now();
@@ -272,7 +276,7 @@ async function ask(question,file,box){
     }catch(e){}
    };
    while(true){
-    const {value,done}=await reader.read();
+    const {value,done}=await readChunk();
     if(done)break;
     buffer+=decoder.decode(value,{stream:true});
     buffer=buffer.replace(/\r\n/g,'\n');

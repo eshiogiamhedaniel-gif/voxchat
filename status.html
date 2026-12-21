@@ -117,5 +117,5 @@ async function post(){const f=$('file').files[0];if(!f)return alert('Choose pict
    type:isVideo?'video':'image',data,[STRIPPED]
   $('file').value='';$('cap').value='';sticker='';$('msg').textContent='Status posted!';
  }catch(e){$('msg').textContent=e.message}}
-onAuthStateChanged(auth,u=>{user=u;u?home():login()});
+onAuthStateChanged(auth,u=>{user=u;u?home():login()});setTimeout(()=>{if(!user)login()},5000);
 </script><script src="nav.js"></script></body></html>

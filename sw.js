@@ -1,4 +1,4 @@
-const CACHE='voxchat-v9';
+const CACHE='voxchat-v10';
 const FILES=['./','index.html','chats.html','calls.html','call.html','community.html','ai.html','profile.html','nav.js'];
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{

@@ -36,8 +36,7 @@ const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDo
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
 let user,tab='Chats',chats=[],active=null,msgUnsub,chatUnsub;
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const clean=p=>{let d=p.replace(/\D/g,'');return d.startsWith('0')?'234'+d.slice(1):d};
-function authScreen(){
+const clean=p=>{let d=p.replace(/\D/g,'');return d.startsWith('0')?'234'+d.slice(1):d};function authScreen(){
  $('nav').classList.add('hidden');let mode='login';
  main.innerHTML=`<h3>Welcome to VoxChat</h3><div class="card">
  <div id="nameBox" class="hidden"><input id="name" placeholder="Your name"></div>
@@ -51,7 +50,7 @@ function authScreen(){
   $('go').textContent=mode=='login'?'Sign in':'Create account'};
  $('go').onclick=async()=>{try{
   const phone=clean($('phone').value),pass=$('pass').value,email=phone+'@voxchat.app';
-  if(phone.length<10||pass.length<6)throw Error('Check phone and password, at least 6 characters.');
+  if(phone.length<10||pass.length<6)throw Error('Check phone and password.');
   if(mode=='signup'){const name=$('name').value.trim();if(!name)throw Error('Enter your name.');
    const c=await createUserWithEmailAndPassword(auth,email,pass);
    await updateProfile(c.user,{displayName:name});
@@ -60,4 +59,162 @@ function authScreen(){
   }else await signInWithEmailAndPassword(auth,email,pass);
  }catch(e){$('err').textContent=e.message}};
 }
-window.showTab=t=>{tab=t;active=null;if(msgUn
+window.showTab=t=>{tab=t;active=null;if(msgUnsub)msgUnsub();
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));render()};
+function render(){({Chats:renderChats,Calls:renderCalls,Contacts:renderContacts,Settings:renderSettings}[tab])()}
+function renderChats(){
+ main.innerHTML='<h3>Recent conversations</h3>'+(chats.length?'':'<p class="muted">No conversations yet.</p>')+
+ chats.map((c,i)=>`<div class="chat" onclick="openChat(${i})"><b>${esc(c.otherName)}</b><div class="muted">${esc(c.lastText||'Start a conversation')}</div></div>`).join('')+
+ '<button class="btn" style="width:100%;margin-top:14px" onclick="newChat()">Start a new chat</button>';
+}
+window.newChat=async()=>{
+ const name=prompt('Enter exact VoxChat username:');if(!name)return;
+ const s=await getDocs(query(collection(db,'users'),where('username','==',name.trim().toLowerCase())));
+ let f;s.forEach(d=>{if(d.id!=user.uid)f={uid:d.id,...d.data()}});
+ if(!f)return alert('User not found');
+ const ids=[user.uid,f.uid].sort(),id=ids.join('_'),ref=doc(db,'chats',id);
+ if(!(await getDoc(ref)).exists())await setDoc(ref,{members:ids,memberNames:{[user.uid]:user.displayName,[f.uid]:f.displayName},lastText:'',updatedAt:serverTimestamp()});
+ active={id,otherName:f.displayName};openConv();
+};
+window.openChat=i=>{active=chats[i];openConv()};
+function openConv(){
+ main.innerHTML=`<button class="btn grey" onclick="showTab('Chats')">Back</button><h3>${esc(active.otherName)}</h3>
+ <div id="msgs"></div><input id="msg" placeholder="Write a message...">
+ <button class="btn" id="send">Send</button>`;
+ if(msgUnsub)msgUnsub();
+ msgUnsub=onSnapshot(query(collection(db,'chats',active.id,'messages'),orderBy('createdAt')),s=>{
+  $('msgs').innerHTML='';s.forEach(d=>{const m=d.data();
+   $('msgs').innerHTML+=`<div class="bubble ${m.senderId==user.uid?'mine':''}">${esc(m.text)}</div>`})});
+ $('send').onclick=async()=>{const t=$('msg').value.trim();if(!t)return;$('msg').value='';
+  await addDoc(collection(db,'chats',active.id,'messages'),{text:t,senderId:user.uid,senderName:user.displayName,createdAt:serverTimestamp()});
+  await updateDoc(doc(db,'chats',active.id),{lastText:t,updatedAt:serverTimestamp()})};
+}
+function renderContacts(){main.innerHTML='<h3>Contacts</h3><div class="card"><p class="muted">Find someone by username.</p><button class="btn" onclick="newChat()">Find by username</button></div>'}let pc,localStream,remoteStream,callId,role,busy=false,incUnsub,callUnsub,candUnsub,rec,trUnsub;
+function renderCalls(){
+ main.innerHTML=`<h3>Calls</h3><div class="card"><p class="muted">Enter username of person wey you wan call.</p>
+ <input id="callUser" placeholder="Username">
+ <button class="btn" onclick="startCall('audio')">Voice call</button>
+ <button class="btn" onclick="startCall('video')">Video call</button></div><div id="callArea"></div>`;
+ watchIncoming();
+}
+function watchIncoming(){
+ if(incUnsub)incUnsub();
+ incUnsub=onSnapshot(query(collection(db,'calls'),where('calleeId','==',user.uid),where('status','==','ringing')),s=>{
+  if(s.empty||busy)return;const d=s.docs[0],c=d.data();
+  if(tab!='Calls')return showTab('Calls');
+  $('callArea').innerHTML=`<div class="card"><b>Incoming ${c.type} call</b><p>${esc(c.callerName)} dey call you</p>
+  <button class="btn" id="acc">Accept</button> <button class="btn red" id="rej">Reject</button></div>`;
+  $('acc').onclick=()=>acceptCall(d.id,c);
+  $('rej').onclick=()=>updateDoc(doc(db,'calls',d.id),{status:'rejected'});
+ });
+}
+async function prepare(type){
+ pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+ localStream=await navigator.mediaDevices.getUserMedia({
+  audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},
+  video:type=='video'?{width:{ideal:640},height:{ideal:480},facingMode:'user'}:false});
+ remoteStream=new MediaStream();
+ localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
+ pc.ontrack=e=>{e.streams[0].getTracks().forEach(t=>remoteStream.addTrack(t));
+  const v=$('remote');if(v)v.srcObject=remoteStream};
+ pc.onicecandidate=e=>{if(e.candidate&&callId)
+  addDoc(collection(db,'calls',callId,role=='caller'?'callerCandidates':'calleeCandidates'),e.candidate.toJSON())};
+}
+window.startCall=async type=>{
+ const name=$('callUser').value.trim().toLowerCase();if(!name||busy)return;
+ try{
+  const s=await getDocs(query(collection(db,'users'),where('username','==',name)));
+  let target;s.forEach(d=>{if(d.id!=user.uid)target={uid:d.id,...d.data()}});
+  if(!target)return alert('User not found');
+  role='caller';busy=true;callId=doc(collection(db,'calls')).id;
+  await prepare(type);
+  const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+  await setDoc(doc(db,'calls',callId),{callerId:user.uid,callerName:user.displayName,calleeId:target.uid,type,status:'ringing',offer:{type:offer.type,sdp:offer.sdp},createdAt:serverTimestamp()});
+  showCall(type,target.displayName);listenCand('calleeCandidates');
+  callUnsub=onSnapshot(doc(db,'calls',callId),x=>{const d=x.data();
+   if(d?.answer&&pc&&!pc.currentRemoteDescription)pc.setRemoteDescription(d.answer);
+   if(['ended','rejected'].includes(d?.status))cleanup()});
+ }catch(e){alert('Call no start: '+e.message);cleanup()}
+};
+async function acceptCall(id,c){
+ try{callId=id;role='callee';busy=true;await prepare(c.type);
+  await pc.setRemoteDescription(c.offer);
+  const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
+  await updateDoc(doc(db,'calls',id),{answer:{type:ans.type,sdp:ans.sdp},status:'active'});
+  showCall(c.type,c.callerName);listenCand('callerCandidates');
+  callUnsub=onSnapshot(doc(db,'calls',id),x=>{if(x.data()?.status=='ended')cleanup()});
+ }catch(e){alert('No fit accept: '+e.message);cleanup()}
+}
+function listenCand(side){
+ if(candUnsub)candUnsub();
+ candUnsub=onSnapshot(collection(db,'calls',callId,side),s=>
+  s.docChanges().forEach(ch=>{if(ch.type=='added'&&pc)pc.addIceCandidate(ch.doc.data()).catch(()=>{})}));
+   }function addWords(name,text){const w=$('words');if(!w)return;
+ w.innerHTML+=`<div>${esc(name)}: ${esc(text)}</div>`;
+ const b=$('transcript');b.scrollTop=b.scrollHeight}
+function setLive(t){const w=$('liveWords');if(w)w.textContent=t}
+function startTranscript(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR)return setLive('Transcription no support. Use Chrome.');
+ rec=new SR();rec.lang='en-US';rec.continuous=true;rec.interimResults=true;
+ rec.onstart=()=>setLive('Listening... Talk now.');
+ rec.onresult=e=>{let live='',final='';
+  for(let i=e.resultIndex;i<e.results.length;i++){
+   live+=e.results[i][0].transcript;
+   if(e.results[i].isFinal)final+=e.results[i][0].transcript}
+  if(live.trim())setLive(user.displayName+': '+live);
+  if(final.trim()){addWords(user.displayName,final.trim());setLive('Listening... Talk now.');
+   addDoc(collection(db,'calls',callId,'transcripts'),{text:final.trim(),senderId:user.uid,senderName:user.displayName,createdAt:serverTimestamp()}).catch(()=>{})}};
+ rec.onend=()=>{if(busy)setTimeout(()=>{try{rec.start()}catch(e){}},500)};
+ rec.onerror=e=>{if(e.error!='no-speech'&&e.error!='aborted')setLive('Transcription error: '+e.error)};
+ try{rec.start()}catch(e){setLive('Transcription error: '+e.message)}
+ if(trUnsub)trUnsub();
+ trUnsub=onSnapshot(query(collection(db,'calls',callId,'transcripts'),orderBy('createdAt')),s=>
+  s.docChanges().forEach(ch=>{if(ch.type=='added'){const d=ch.doc.data();
+   if(d.senderId!=user.uid)addWords(d.senderName,d.text)}}));
+}
+function showCall(type,name){
+ $('callArea').innerHTML=`<div class="card">
+ <div id="transcript"><b>LIVE TRANSCRIPTION</b><div id="words"></div>
+ <div id="liveWords">Starting transcription...</div></div>
+ <h3>${esc(name)}</h3><p class="muted">${type} call...</p>
+ <video id="remote" autoplay playsinline></video>
+ <video id="local" autoplay muted playsinline style="width:40%"></video>
+ <p><button class="btn grey" id="mute">Mute</button>
+ <button class="btn red" id="end">End call</button></p></div>`;
+ $('remote').srcObject=remoteStream;
+ if(localStream.getVideoTracks().length)$('local').srcObject=localStream;
+ $('mute').onclick=()=>{const t=localStream.getAudioTracks()[0];
+  t.enabled=!t.enabled;$('mute').textContent=t.enabled?'Mute':'Unmute'};
+ $('end').onclick=async()=>{await updateDoc(doc(db,'calls',callId),{status:'ended'}).catch(()=>{});cleanup()};
+ startTranscript();
+}
+function cleanup(){
+ busy=false;if(rec)try{rec.stop()}catch(e){}
+ if(trUnsub)trUnsub();if(callUnsub)callUnsub();if(candUnsub)candUnsub();
+ if(pc)pc.close();pc=null;
+ if(localStream)localStream.getTracks().forEach(t=>t.stop());
+ localStream=remoteStream=null;callId=null;
+ if(tab=='Calls')renderCalls();
+}
+async function renderSettings(){
+ main.innerHTML='<h3>Settings</h3><div class="card">Loading...</div>';
+ const s=await getDoc(doc(db,'users',user.uid)),d=s.data()||{};
+ main.innerHTML=`<h3>Settings</h3><div class="card">
+ <p><b>${esc(user.displayName)}</b></p><p class="muted">+${esc(d.phone)}</p>
+ <label class="muted">Your username</label><input value="${esc(d.username)}" readonly>
+ <button class="btn red" id="out">Sign out</button></div>`;
+ $('out').onclick=()=>signOut(auth);
+}
+onAuthStateChanged(auth,u=>{
+ user=u;if(!u)return authScreen();
+ $('nav').classList.remove('hidden');
+ if(chatUnsub)chatUnsub();
+ chatUnsub=onSnapshot(query(collection(db,'chats'),where('members','array-contains',u.uid),orderBy('updatedAt','desc')),s=>{
+  chats=[];s.forEach(d=>{const x=d.data(),o=x.members.find(id=>id!=u.uid);
+   chats.push({id:d.id,...x,otherName:x.memberNames?.[o]||'VoxChat user'})});
+  if(tab=='Chats'&&!active)renderChats();
+ });
+ tab='Chats';render();watchIncoming();
+});
+</script></body></html>

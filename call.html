@@ -1,0 +1,110 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoxChat Call</title><style>
+body{margin:0;background:#07091f;color:#fff;font:15px Arial}
+.app{max-width:600px;margin:auto;padding:16px}
+video{width:100%;height:52vh;object-fit:cover;background:#000;border-radius:18px}
+#me{width:110px;height:150px;position:fixed;right:16px;top:76px;border:2px solid #7047ff;z-index:5}
+.btn{border:0;border-radius:999px;padding:13px 16px;background:#7047ff;color:#fff;font-weight:700;margin:5px}
+.red{background:#e53935}.grey{background:#292f5d}
+.card{background:#171b42;border-radius:16px;padding:14px;margin:12px 0}
+input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
+.muted{color:#aeb4d7;font-size:13px}
+#transcript{max-height:180px;overflow:auto;line-height:1.5}
+</style></head><body><div class="app">
+<h2 id="title">📞 Call</h2>
+<video id="remote" autoplay playsinline></video>
+<video id="me" autoplay muted playsinline></video>
+<p id="status" class="muted">Loading...</p>
+<div>
+<button class="btn grey" id="mute">🎤 Mute</button>
+<button class="btn" id="switchBtn">🎥 Switch video</button>
+<button class="btn red" id="end">End call</button>
+</div>
+<div class="card"><b>📝 Live transcription</b>
+<div id="transcript"><p class="muted">Wetin una talk go write here...</p></div></div>
+<main id="main"></main></div>
+<script type="module">
+import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import{getAuth,onAuthStateChanged,signInWithEmailAndPassword}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getFirestore,doc,getDoc,setDoc,updateDoc,collection,addDoc,onSnapshot,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
+const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i);
+const q=new URLSearchParams(location.search);
+let user,myPhone='',other=q.get('to')||q.get('from')||'';
+let type=q.get('type')||'voice',isCaller=!!q.get('to');
+let pc,stream,room='',callRef,videoOn=type=='video',recog=null;
+const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
+function login(){$('main').innerHTML=`<div class="card"><h3>Sign in</h3>
+<input id="phone" type="tel" placeholder="Your phone number">
+<input id="pass" type="password" placeholder="Password">
+<button class="btn" id="go">Sign in</button><p id="err" class="muted"></p></div>`;
+$('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,clean($('phone').value)+'@voxchat.app',$('pass').value)}
+catch(e){$('err').textContent=e.message}};}
+function addTranscript(name,text){
+ const box=$('transcript');
+ if(box.querySelector('.muted'))box.innerHTML='';
+ box.innerHTML+='<p><b>'+name+':</b> '+text+'</p>';
+ box.scrollTop=box.scrollHeight;}
+function startTranscription(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){addTranscript('System','Live transcription no support for this browser. Use Chrome.');return;}
+ recog=new SR();recog.continuous=true;recog.interimResults=false;recog.lang='en-NG';
+ recog.onresult=async e=>{
+  const text=e.results[e.results.length-1][0].transcript.trim();
+  if(!text)return;
+  addTranscript('Me',text);
+  try{await addDoc(collection(db,'calls',room,'transcript'),
+   {from:myPhone,name:user.displayName||myPhone,text,createdAt:serverTimestamp()});}catch(err){}};
+ recog.onend=()=>{try{recog.start()}catch(e){}};
+ try{recog.start()}catch(e){}}
+async function start(){
+ myPhone=user.email.split('@')[0];
+ if(!other){$('status').textContent='No number selected. Go back to Chats press number.';return;}
+ room=[myPhone,other].sort().join('_');
+ callRef=doc(db,'calls',room);
+ $('title').textContent=(videoOn?'🎥 Video call':'📞 Voice call')+' +'+other;
+ $('switchBtn').textContent=videoOn?'📞 Switch to voice':'🎥 Switch to video';
+ $('me').style.display=videoOn?'block':'none';
+ $('remote').style.display=videoOn?'block':'none';
+ stream=await navigator.mediaDevices.getUserMedia({audio:true,video:true});
+ stream.getVideoTracks().forEach(t=>t.enabled=videoOn);
+ $('me').srcObject=stream;
+ pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+ stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+ pc.ontrack=e=>{$('remote').srcObject=e.streams[0]};
+ const myCand=isCaller?'callerCandidates':'calleeCandidates';
+ const otherCand=isCaller?'calleeCandidates':'callerCandidates';
+ pc.onicecandidate=async e=>{if(e.candidate)
+  await addDoc(collection(db,'calls',room,myCand),e.candidate.toJSON());};
+ onSnapshot(collection(db,'calls',room,otherCand),s=>{
+  s.docChanges().forEach(async c=>{if(c.type=='added')
+   try{await pc.addIceCandidate(c.doc.data())}catch(e){}});});
+ onSnapshot(collection(db,'calls',room,'transcript'),s=>{
+  s.docChanges().forEach(c=>{if(c.type=='added'){const m=c.doc.data();
+   if(m.from!=myPhone)addTranscript(m.name,m.text);}});});
+ onSnapshot(callRef,async s=>{const d=s.data();if(!d)return;
+  if(d.status=='ended'){$('status').textContent='Call ended';}
+  if(d.switchRequest&&d.switchRequest.from!=myPhone&&!d.switchRequest.done){
+   const want=d.switchRequest.to;
+   if(confirm(other+' wan switch to '+want+' call. Accept?')){
+    setVideo(want=='video');
+    await updateDoc(callRef,{'switchRequest.done':true,type:want});
+   }else await updateDoc(callRef,{'switchRequest.done':true});}
+  if(isCaller&&d.answer&&!pc.currentRemoteDescription){
+   await pc.setRemoteDescription(d.answer);
+   $('status').textContent='Connected ✅';}});
+ if(isCaller){
+  $('status').textContent='Calling +'+other+'...';
+  const offer=await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await setDoc(callRef,{caller:myPhone,callee:other,type,status:'ringing',
+   offer:{type:offer.type,sdp:offer.sdp},createdAt:serverTimestamp()});
+ }else{
+  $('status').textContent='Connecting...';
+  const snap=await getDoc(callRef);const d=snap.data();
+  if(!d||!d.offer){$('status').textContent='Call no dey again';return;}
+  await pc.setRemoteDescription(d.offer);
+  const answer=await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+  await updateDoc(callRef,{answer:{type:answer.type,sdp:answer.sdp},status:'connected

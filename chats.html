@@ -5,6 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chats | VoxChat</title>
 <link rel="stylesheet" href="style.css?v=2">
+<style>
+#msgs{background:#ece5dd;min-height:55vh;padding:10px;border-radius:10px;margin-bottom:70px}
+.bubble{display:inline-block;max-width:75%;padding:8px 12px;border-radius:10px;margin:3px 0;text-align:left;word-break:break-word}
+.mine{background:#dcf8c6}.theirs{background:#fff}
+.bubble img{max-width:220px;border-radius:8px}
+#bar{position:fixed;left:8px;right:8px;bottom:58px;display:flex;gap:6px;align-items:center;z-index:5}
+#box{flex:1;display:flex;align-items:center;background:#fff;border-radius:28px;padding:4px 8px;box-shadow:0 1px 3px #0003}
+#box button{background:none;border:none;font-size:21px;padding:4px}
+#text{flex:1;border:none;outline:none;font-size:16px;min-width:0}
+#send,#mic{width:50px;height:50px;border-radius:50%;border:none;background:#00a884;color:#fff;font-size:21px;flex:none}
+#emojis{display:none;position:fixed;left:8px;bottom:118px;background:#fff;border-radius:12px;padding:8px;box-shadow:0 2px 8px #0003;z-index:6}
+#emojis button{background:none;border:none;font-size:24px}
+</style>
 </head>
 <body>
 <main id="main"><p>Loading...</p></main>
@@ -24,23 +37,18 @@ function login(){
  <input id="phone" placeholder="Phone (new users)">
  <input id="email" type="email" placeholder="Email">
  <input id="pass" type="password" placeholder="Password">
- <button id="go">Login</button>
- <button id="reg">Register</button>
- <p id="err"></p>`;
+ <button id="go">Login</button><button id="reg">Register</button><p id="err"></p>`;
  $('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,$('email').value.trim(),$('pass').value)}catch(e){$('err').textContent=e.message}};
- $('reg').onclick=async()=>{
-  try{
-   const r=await createUserWithEmailAndPassword(auth,$('email').value.trim(),$('pass').value);
-   await updateProfile(r.user,{displayName:$('name').value.trim()});
-   await setDoc(doc(db,'users',r.user.uid),{name:$('name').value.trim(),phone:$('phone').value.trim(),email:$('email').value.trim()});
-  }catch(e){$('err').textContent=e.message}
- };
+ $('reg').onclick=async()=>{try{
+  const r=await createUserWithEmailAndPassword(auth,$('email').value.trim(),$('pass').value);
+  await updateProfile(r.user,{displayName:$('name').value.trim()});
+  await setDoc(doc(db,'users',r.user.uid),{name:$('name').value.trim(),phone:$('phone').value.trim(),email:$('email').value.trim()});
+ }catch(e){$('err').textContent=e.message}};
 }
 async function home(){
  $('main').innerHTML=`<h2>Chats</h2>
  <input id="addPhone" placeholder="Add by phone number">
- <button id="add">Add</button>
- <div id="list"><p>Loading users...</p></div>`;
+ <button id="add">Add</button><div id="list"><p>Loading users...</p></div>`;
  try{
   const snap=await getDocs(collection(db,'users'));
   allUsers=snap.docs.filter(d=>d.id!==user.uid).map(d=>({uid:d.id,...d.data()}));
@@ -48,32 +56,68 @@ async function home(){
   document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>openChat(allUsers[+b.dataset.i]));
  }catch(e){$('list').innerHTML='<p>'+esc(e.message)+'</p>'}
  $('add').onclick=()=>{
-  const p=digits($('addPhone').value);
-  const c=allUsers.find(x=>digits(x.phone)===p);
+  const c=allUsers.find(x=>digits(x.phone)===digits($('addPhone').value));
   c?openChat(c):alert('No user with that phone. Tap name from list below.');
  };
 }
 function chatId(){return[user.uid,peer.uid].sort().join('_')}
+async function sendMsg(data){await addDoc(collection(db,'chats',chatId(),'messages'),{from:user.uid,...data,t:serverTimestamp()})}
+function sendFile(file){
+ if(!file)return;
+ if(file.size>700000){alert('File too big, use small picture');return}
+ const r=new FileReader();
+ r.onload=()=>sendMsg({image:r.result});
+ r.readAsDataURL(file);
+}
 function openChat(c){
  peer=c;
  $('main').innerHTML=`<button id="back">Back</button><h2>${esc(c.name||c.phone||'Chat')}</h2>
  <div id="msgs"></div>
- <input id="text" placeholder="Message">
- <button id="send">Send</button>
- <button id="mic">Mic</button>`;
+ <div id="emojis">${'😀😂😍😎😭🙏🔥❤️👍👏'.split('').map(e=>`<button>${e}</button>`).join('')}</div>
+ <div id="bar">
+  <div id="box">
+   <button id="emojiBtn">😊</button>
+   <input id="text" placeholder="Message">
+   <button id="attachBtn">📎</button>
+   <button id="camBtn">📷</button>
+  </div>
+  <button id="send" style="display:none">➤</button>
+  <button id="mic">🎤</button>
+ </div>
+ <input id="file" type="file" accept="image/*" hidden>
+ <input id="cam" type="file" accept="image/*" capture="environment" hidden>`;
  $('back').onclick=()=>{if(unsub)unsub();home()};
  unsub=onSnapshot(query(collection(db,'chats',chatId(),'messages'),orderBy('t')),snap=>{
   $('msgs').innerHTML=snap.docs.map(d=>{
    const m=d.data(),mine=m.from===user.uid;
-   return`<p style="text-align:${mine?'right':'left'}">${m.audio?`<audio controls src="${m.audio}"></audio>`:esc(m.text)}</p>`;
+   const body=m.audio?`<audio controls src="${m.audio}"></audio>`:m.image?`<img src="${m.image}">`:esc(m.text);
+   return`<p style="text-align:${mine?'right':'left'}"><span class="bubble ${mine?'mine':'theirs'}">${body}</span></p>`;
   }).join('');
+  window.scrollTo(0,document.body.scrollHeight);
  });
+ const toggle=()=>{
+  const has=$('text').value.trim();
+  $('send').style.display=has?'block':'none';
+  $('mic').style.display=has?'none':'block';
+ };
+ $('text').oninput=toggle;
  const sendText=async()=>{
-  const text=$('text').value.trim();if(!text)return;$('text').value='';
-  await addDoc(collection(db,'chats',chatId(),'messages'),{from:user.uid,text,t:serverTimestamp()});
+  const text=$('text').value.trim();if(!text)return;
+  $('text').value='';toggle();await sendMsg({text});
  };
  $('send').onclick=sendText;
  $('text').onkeydown=e=>{if(e.key==='Enter')sendText()};
+ $('emojiBtn').onclick=()=>{
+  const p=$('emojis');
+  p.style.display=p.style.display==='block'?'none':'block';
+ };
+ document.querySelectorAll('#emojis button').forEach(b=>b.onclick=()=>{
+  $('text').value+=b.textContent;toggle();$('text').focus();
+ });
+ $('attachBtn').onclick=()=>$('file').click();
+ $('camBtn').onclick=()=>$('cam').click();
+ $('file').onchange=e=>sendFile(e.target.files[0]);
+ $('cam').onchange=e=>sendFile(e.target.files[0]);
  $('mic').onclick=async()=>{
   if(rec&&rec.state==='recording'){rec.stop();return}
   try{
@@ -81,14 +125,14 @@ function openChat(c){
    rec=new MediaRecorder(stream);chunks=[];
    rec.ondataavailable=e=>chunks.push(e.data);
    rec.onstop=()=>{
-    stream.getTracks().forEach(t=>t.stop());$('mic').textContent='Mic';
+    stream.getTracks().forEach(t=>t.stop());$('mic').textContent='🎤';
     const blob=new Blob(chunks,{type:rec.mimeType});
     if(blob.size>700000){alert('Voice note too long');return}
     const r=new FileReader();
-    r.onload=()=>addDoc(collection(db,'chats',chatId(),'messages'),{from:user.uid,audio:r.result,t:serverTimestamp()});
+    r.onload=()=>sendMsg({audio:r.result});
     r.readAsDataURL(blob);
    };
-   rec.start();$('mic').textContent='Stop';
+   rec.start();$('mic').textContent='⏹';
   }catch(e){alert('Mic error: '+e.message)}
  };
 }

@@ -1,0 +1,63 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoxChat Chats</title><style>
+body{margin:0;background:#0d102d;color:#fff;font:15px Arial}
+.app{max-width:600px;margin:auto;padding:16px}
+.card{background:#171b42;border:1px solid #30365f;border-radius:16px;padding:16px;margin:12px 0}
+input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
+.btn{border:0;border-radius:12px;padding:12px 15px;background:#7047ff;color:#fff;font-weight:700}
+.muted{color:#aeb4d7;font-size:13px}
+#msgs{display:flex;flex-direction:column;gap:8px;min-height:45vh}
+.msg{max-width:78%;padding:10px 13px;border-radius:16px;background:#252a56;align-self:flex-start;word-break:break-word}
+.msg.me{background:#7047ff;align-self:flex-end}
+.msg small{display:block;opacity:.75;font-size:11px;margin-bottom:3px}
+.row{display:flex;gap:8px}.row input{flex:1}
+</style></head><body><div class="app">
+<h1>💬 Chats</h1><main id="main">Loading...</main></div>
+<script type="module">
+import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import{getAuth,onAuthStateChanged,signInWithEmailAndPassword}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getFirestore,collection,addDoc,query,orderBy,onSnapshot,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
+const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
+let user,room='',stop=null;
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clean=p=>{let d=p.replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
+function login(){main.innerHTML=`<div class="card"><h3>Sign in</h3>
+<input id="phone" type="tel" placeholder="Your phone number">
+<input id="pass" type="password" placeholder="Password">
+<p id="err" class="muted"></p>
+<button class="btn" id="go">Sign in</button></div>`;
+$('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,clean($('phone').value)+'@voxchat.app',$('pass').value)}
+catch(e){$('err').textContent=e.message}};}
+function home(){const myPhone=user.email.split('@')[0];
+main.innerHTML=`<div class="card">
+<input id="friend" type="tel" placeholder="Friend phone number">
+<button class="btn" id="open">Open chat</button>
+<p class="muted">Your number: ${myPhone}</p></div>
+<div class="card"><h3 id="title">No chat open</h3>
+<div id="msgs"></div>
+<div class="row"><input id="text" placeholder="Type message...">
+<button class="btn" id="send">Send</button></div>
+<p id="msg" class="muted"></p></div>`;
+$('open').onclick=()=>{
+ const f=clean($('friend').value);
+ if(f.length<10)return alert('Enter correct friend number');
+ room=[myPhone,f].sort().join('_');
+ $('title').textContent='Chat with '+f;
+ if(stop)stop();
+ stop=onSnapshot(query(collection(db,'chats',room,'messages'),orderBy('createdAt')),
+ s=>{$('msgs').innerHTML='';s.forEach(d=>{const m=d.data();
+  $('msgs').innerHTML+=`<div class="msg ${m.from==myPhone?'me':''}">
+  <small>${esc(m.name||m.from)}</small>${esc(m.text)}</div>`;});
+  scrollTo(0,document.body.scrollHeight);},
+ e=>{$('msg').textContent=e.message});};
+$('send').onclick=async()=>{
+ const t=$('text').value.trim();
+ if(!room)return alert('Open chat first');
+ if(!t)return;
+ try{await addDoc(collection(db,'chats',room,'messages'),
+ {from:myPhone,name:user.displayName||myPhone,text:t,createdAt:serverTimestamp()});
+ $('text').value='';}catch(e){$('msg').textContent=e.message}};}
+onAuthStateChanged(auth,u=>{user=u;u?home():login()});
+</script><script src="nav.js"></script></body></html>

@@ -9,6 +9,16 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 .msg{max-width:88%;padding:11px 14px;border-radius:14px;line-height:1.6;white-space:pre-wrap;word-wrap:break-word}
 .me{align-self:flex-end;background:#005c4b}.ai{align-self:flex-start;background:#202c33}
 .msg img{max-width:100%;border-radius:10px;display:block;margin-bottom:7px}
+.msg.ai{white-space:normal;overflow-wrap:anywhere}
+.msg.ai h1,.msg.ai h2,.msg.ai h3{line-height:1.3;margin:12px 0 7px;color:#fff}
+.msg.ai h1{font-size:1.3em}.msg.ai h2{font-size:1.18em}.msg.ai h3{font-size:1.08em}
+.msg.ai p{margin:0 0 10px}.msg.ai p:last-child{margin-bottom:0}
+.msg.ai ul,.msg.ai ol{margin:5px 0 12px;padding-left:23px}
+.msg.ai li{margin:4px 0}
+.msg.ai pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b141a;padding:12px;border-radius:9px;overflow-x:auto}
+.msg.ai code{font-family:monospace;background:#0b141a;padding:2px 5px;border-radius:4px}
+.msg.ai pre code{padding:0;background:transparent}
+.msg.ai blockquote{border-left:3px solid #00a884;margin:8px 0;padding:4px 0 4px 12px;color:#cbd5da}
 #bar{position:fixed;left:0;right:0;bottom:72px;background:#0b141a;padding:10px;display:flex;gap:8px;max-width:700px;margin:auto;z-index:20}
 #q{flex:1;border:0;border-radius:26px;background:#202c33;color:#fff;padding:15px;font-size:15px;outline:0;min-width:0}
 .round{width:52px;height:52px;border:0;border-radius:50%;background:#202c33;color:#fff;font-size:22px;flex:none}
@@ -78,6 +88,53 @@ function add(text,who,file){
  const s=document.createElement('span');s.textContent=text;d.appendChild(s);
  chat.appendChild(d);scrollTo(0,document.body.scrollHeight);return d;
 }
+function renderInline(parent,text){
+ const pattern=/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|__[^_]+__|_[^_]+_)/g;
+ let last=0,match;
+ while((match=pattern.exec(text))){
+  if(match.index>last)parent.appendChild(document.createTextNode(text.slice(last,match.index)));
+  const token=match[0],el=document.createElement(token.startsWith('`')?'code':(token.startsWith('**')||token.startsWith('__')?'strong':'em'));
+  el.textContent=token.startsWith('`')?token.slice(1,-1):token.slice(2*(token.startsWith('**')||token.startsWith('__')?1:0),-2*(token.startsWith('**')||token.startsWith('__')?1:0));
+  parent.appendChild(el);last=pattern.lastIndex;
+ }
+ if(last<text.length)parent.appendChild(document.createTextNode(text.slice(last)));
+}
+function renderMarkdown(container,source){
+ container.replaceChildren();
+ const lines=String(source).replace(/\\r/g,'').split('\\n');
+ let i=0,paragraph=[];
+ const flush=()=>{
+  if(!paragraph.length)return;
+  const p=document.createElement('p');renderInline(p,paragraph.join(' '));container.appendChild(p);paragraph=[];
+ };
+ while(i<lines.length){
+  const line=lines[i],trim=line.trim();
+  if(!trim){flush();i++;continue;}
+  if(trim.startsWith('```')){
+   flush();i++;const code=[];
+   while(i<lines.length&&!lines[i].trim().startsWith('```'))code.push(lines[i++]);
+   if(i<lines.length)i++;
+   const pre=document.createElement('pre'),c=document.createElement('code');c.textContent=code.join('\\n');pre.appendChild(c);container.appendChild(pre);continue;
+  }
+  const heading=trim.match(/^(#{1,3})\\s+(.+)$/);
+  if(heading){flush();const h=document.createElement('h'+heading[1].length);renderInline(h,heading[2]);container.appendChild(h);i++;continue;}
+  if(/^[-*+]\\s+/.test(trim)){
+   flush();const list=document.createElement('ul');
+   while(i<lines.length&&/^\\s*[-*+]\\s+/.test(lines[i])){const li=document.createElement('li');renderInline(li,lines[i].trim().replace(/^[-*+]\\s+/,''));list.appendChild(li);i++;}
+   container.appendChild(list);continue;
+  }
+  if(/^\\d+[.)]\\s+/.test(trim)){
+   flush();const list=document.createElement('ol');
+   while(i<lines.length&&/^\\s*\\d+[.)]\\s+/.test(lines[i])){const li=document.createElement('li');renderInline(li,lines[i].trim().replace(/^\\d+[.)]\\s+/,''));list.appendChild(li);i++;}
+   container.appendChild(list);continue;
+  }
+  if(trim.startsWith('>')){
+   flush();const b=document.createElement('blockquote');renderInline(b,trim.replace(/^>\\s?/,''));container.appendChild(b);i++;continue;
+  }
+  paragraph.push(trim);i++;
+ }
+ flush();
+}
 function readFile(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)})}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function ask(question,file,box){
@@ -128,7 +185,7 @@ async function send(){
  q.value='';selected=null;fileInput.value='';q.placeholder='Ask VoxChat AI...';
  add(question,'me',file);
  const box=add('Thinking deep...','ai');
- try{const a=await ask(question,file,box);box.textContent=a;history.push('User: '+question,'AI: '+a)}
+ try{const a=await ask(question,file,box);renderMarkdown(box,a);history.push('User: '+question,'AI: '+a)}
  catch(e){box.textContent='❌ '+e.message}
  scrollTo(0,document.body.scrollHeight);
 }

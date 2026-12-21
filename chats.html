@@ -178,10 +178,12 @@ if(unsubP)unsubP();if(!isGroup)unsubP=onSnapshot(doc(db,'users',other),s=>{const
 online=!!(u.online&&u.lastSeen?.toDate&&(Date.now()-u.lastSeen.toDate())<45000);
 const el=$('pres');if(el)el.textContent=blocked.includes(other)?'blocked':online?'online':u.lastSeen?'last seen '+tm(u.lastSeen):'offline'});
 const inp=$('text'),btn=$('send');inp.oninput=()=>btn.textContent=inp.value.trim()?'➤':'🎤';
-sendMsg=async(data)=>{if(!isGroup&&blocked.includes(other))return alert('🚫 Unblock first');
+sendMsg=async(data)=>{if(!isGroup&&blocked.includes(other))throw new Error('Unblock this contact before sending a message.');
+if(data.type==='text'&&(!data.text||!data.text.trim()))return;
+if(data.type==='text'&&data.text.length>5000)throw new Error('Message is too long. Maximum is 5,000 characters.');
 await addDoc(collection(db,'chats',chatId,'messages'),{from:me,status:'sent',time:serverTimestamp(),...data});
-await setDoc(doc(db,'chats',chatId),{participants,lastFrom:me,lastText:data.text,updated:serverTimestamp()},{merge:true})};
-btn.onclick=async()=>{const t=inp.value.trim();if(t){inp.value='';btn.textContent='🎤';await sendMsg({type:'text',text:t});return}
+await setDoc(doc(db,'chats',chatId),{participants,lastFrom:me,lastText:data.text||(data.type==='audio'?'🎤 Voice message':data.type==='image'?'📷 Photo':data.type==='video'?'🎥 Video':'Attachment'),updated:serverTimestamp()},{merge:true})};
+btn.onclick=async()=>{if(btn.dataset.busy==='1')return;const t=inp.value.trim();if(t){btn.dataset.busy='1';btn.disabled=true;try{await sendMsg({type:'text',text:t});inp.value='';btn.textContent='🎤'}catch(e){alert('Message not sent: '+(e.message||'Check your connection and try again.'))}finally{btn.dataset.busy='0';btn.disabled=false;inp.focus()}return}
 if(rec&&rec.state=='recording'){rec.stop();return}
 try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});rec=new MediaRecorder(stream);chunks=[];
 rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=()=>{stream.getTracks().forEach(x=>x.stop());btn.textContent='🎤';

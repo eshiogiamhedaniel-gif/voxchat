@@ -2,21 +2,25 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VoxChat</title><style>
 *{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial;overflow-x:hidden}
-.top{position:sticky;top:0;z-index:5;background:#1f2c34;padding:14px 16px;display:flex;align-items:center;gap:12px}
+.top{position:sticky;top:0;z-index:5;background:#1f2c34;padding:14px 16px;display:flex;align-items:center;gap:16px}
 .top h1{font-size:21px;margin:0;flex:1}.icon{font-size:19px;cursor:pointer;flex:none}
 .search{margin:10px 14px;background:#1f2c34;border-radius:24px;padding:12px 16px;color:#8696a0}
-.item{display:flex;gap:13px;padding:13px 16px;cursor:pointer}.item:active{background:#1f2c34}
-.av{width:50px;height:50px;border-radius:50%;background:#00a884;color:#fff;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:700;flex:none}
+.item{display:flex;gap:13px;padding:13px 16px;cursor:pointer;user-select:none;-webkit-user-select:none}
+.item:active{background:#1f2c34}.item.selected{background:#005c4b}
+.av{width:50px;height:50px;border-radius:50%;background:#00a884;color:#fff;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:700;flex:none;position:relative}
 .av.s{width:40px;height:40px;font-size:17px}.name{font-size:17px}
 .last{color:#8696a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw;margin-top:3px}
-.time{margin-left:auto;color:#8696a0;font-size:12px}
+.time{margin-left:auto;color:#8696a0;font-size:12px;text-align:right}
 .fab{position:fixed;right:18px;bottom:92px;width:58px;height:58px;border-radius:17px;border:0;background:#00a884;color:#fff;font-size:30px;z-index:6}
-.sheet{position:fixed;left:12px;right:12px;bottom:160px;background:#1f2c34;border-radius:16px;padding:10px;z-index:7;box-shadow:0 8px 30px #000}
-.sheet button{width:100%;text-align:left;background:none;border:0;color:#fff;padding:16px;font-size:17px;border-radius:10px}
+.sheet{position:fixed;left:12px;right:12px;bottom:160px;background:#1f2c34;border-radius:16px;padding:10px;z-index:7;box-shadow:0 8px 30px #000;max-height:70vh;overflow:auto}
+.sheet.topmenu{bottom:auto;top:62px;left:auto;width:270px}
+.sheet button{width:100%;text-align:left;background:none;border:0;color:#fff;padding:15px;font-size:16px;border-radius:10px}
 .sheet h3{margin:10px 14px 4px}
 .sheet input{width:calc(100% - 28px);margin:10px 14px;background:#0b141a;border:1px solid #ffffff22;border-radius:10px;color:#fff;padding:14px;font-size:16px}
 .sheet .go{background:#00a884;text-align:center;font-weight:700;width:calc(100% - 28px);margin:4px 14px 12px}
-#msgs{padding:14px 12px 92px;min-height:75vh;background-image:radial-gradient(#ffffff10 1px,transparent 1px);background-size:22px 22px}
+.walls{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:12px}
+.wall{height:86px;border-radius:12px;cursor:pointer;border:2px solid #ffffff22}
+#msgs{padding:14px 12px 92px;min-height:75vh;background-size:cover;background-position:center;background-attachment:fixed}
 .day{text-align:center;margin:12px}.day span{background:#1f2c34;color:#8696a0;padding:6px 12px;border-radius:8px;font-size:12px}
 .msg{max-width:82%;width:fit-content;padding:6px;border-radius:9px;margin:5px 0;background:#1f2c34;white-space:pre-wrap;word-break:break-word}
 .me{margin-left:auto;background:#005c4b}.meta{text-align:right;color:#ffffff99;font-size:11px;margin-top:3px}
@@ -32,10 +36,11 @@
 </style></head><body><main id="main">Loading...</main>
 <input id="cam" type="file" accept="image/*,video/*" capture="environment" hidden>
 <input id="file" type="file" accept="image/*,video/*" hidden>
+<input id="wallfile" type="file" accept="image/*" hidden>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,collection,doc,setDoc,addDoc,updateDoc,query,where,onSnapshot,orderBy,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getAuth,onAuthStateChanged,signOut}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getFirestore,collection,doc,setDoc,addDoc,updateDoc,deleteDoc,query,where,onSnapshot,orderBy,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import{getMessaging,getToken,onMessage,isSupported}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),main=document.getElementById('main');
@@ -44,6 +49,10 @@ const $=i=>document.getElementById(i),esc=s=>String(s||'').replace(/[&<>"]/g,c=>
 const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 const tm=t=>t?.toDate?t.toDate().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
 let me='',other='',chatId='',unsub=null,unsubP=null,sendMsg=null,rec=null,chunks=[],isGroup=false,groupName='',participants=[],otherOnline=false,seenChats={};
+let selectedChat=null,chatCache=[];
+const store=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+let pinned=load('vox_pinned',[]),muted=load('vox_muted',[]),archived=load('vox_archived',[]);
 function presence(on){if(me)setDoc(doc(db,'users',me),{online:on,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})}
 setInterval(()=>{if(!document.hidden)presence(true)},20000);
 document.addEventListener('visibilitychange',()=>presence(!document.hidden));
@@ -54,33 +63,48 @@ async function registerPush(show){
  try{
   if(!('Notification'in window)||!('serviceWorker'in navigator))throw Error('Browser no support push');
   const p=await Notification.requestPermission();
-  if(p!='granted')throw Error('Notification no allow. Allow am for browser settings.');
+  if(p!='granted')throw Error('Notification no allow.');
   if(!(await isSupported()))throw Error('Push no support for this browser');
   const reg=await navigator.serviceWorker.register('firebase-messaging-sw.js');
   const messaging=getMessaging(app);
   const token=await getToken(messaging,{vapidKey:VAPID,serviceWorkerRegistration:reg});
-  if(!token)throw Error('No push token. Try again.');
+  if(!token)throw Error('No push token.');
   await setDoc(doc(db,'users',me),{fcmToken:token,pushOn:true,lastSeen:serverTimestamp()},{merge:true});
-  onMessage(messaging,payload=>notify(payload.notification?.title||'VoxChat',payload.notification?.body||payload.data?.body||'New message'));
-  if(show)alert('✅ Push notification don ON for this phone.');
-  return true;
- }catch(e){if(show)alert('❌ '+e.message);return false}
+  onMessage(messaging,payload=>notify(payload.notification?.title||'VoxChat',payload.notification?.body||'New message'));
+  if(show)alert('✅ Push notification don ON.');
+ }catch(e){if(show)alert('❌ '+e.message)}
 }
 async function handleFile(f){if(!f||!sendMsg)return;
  try{if(f.type.startsWith('image/')){const img=new Image();img.src=URL.createObjectURL(f);await img.decode();
   const sc=Math.min(1,800/img.width),cv=document.createElement('canvas');cv.width=img.width*sc;cv.height=img.height*sc;
   cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
   await sendMsg({type:'image',media:cv.toDataURL('image/jpeg',.6),text:'📷 Photo'});
- }else if(f.type.startsWith('video/')){if(f.size>700000)return alert('Video too big. Choose under 700KB.');
+ }else if(f.type.startsWith('video/')){if(f.size>700000)return alert('Video too big.');
   const r=new FileReader();r.onload=()=>sendMsg({type:'video',media:r.result,text:'🎥 Video'});r.readAsDataURL(f);}
- }catch(e){alert('No fit send: '+e.message)}}
+ }catch(e){alert(e.message)}}
 $('cam').onchange=e=>handleFile(e.target.files[0]);
 $('file').onchange=e=>handleFile(e.target.files[0]);
-function list(){if(unsub)unsub();if(unsubP)unsubP();sendMsg=null;isGroup=false;presence(true);
- main.innerHTML=`<div class="top"><h1>VoxChat</h1><span class="icon" id="bell">🔔</span><span class="icon" id="topcam">📷</span><span class="icon">⋮</span></div>
- <div class="search">🔍&nbsp; Ask VoxChat AI or Search</div><div id="recent"><p class="muted">Loading chats...</p></div>
+function applyWallpaper(el){
+ const w=localStorage.getItem('vox_wallpaper')||'';
+ if(!w){el.style.backgroundImage='radial-gradient(#ffffff10 1px,transparent 1px)';el.style.backgroundSize='22px 22px';return}
+ if(w.startsWith('gradient:')){el.style.background=w.slice(9);return}
+ el.style.backgroundImage=`url("${w}")`;el.style.backgroundSize='cover';el.style.backgroundPosition='center';
+}
+function setWallpaper(v){localStorage.setItem('vox_wallpaper',v);alert('Wallpaper don set ✅ Open any chat see am.')}
+$('wallfile').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;
+ const img=new Image();img.src=URL.createObjectURL(f);
+ img.onload=()=>{const sc=Math.min(1,900/img.width),cv=document.createElement('canvas');
+  cv.width=img.width*sc;cv.height=img.height*sc;
+  cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+  setWallpaper(cv.toDataURL('image/jpeg',.7));};
+};
+function list(){if(unsub)unsub();if(unsubP)unsubP();sendMsg=null;isGroup=false;selectedChat=null;presence(true);
+ main.innerHTML=`<div class="top" id="topbar"><h1>VoxChat</h1><span class="icon" id="bell">🔔</span><span class="icon" id="topcam">📷</span><span class="icon" id="dots">⋮</span></div>
+ <div class="search" id="search">🔍&nbsp; Ask VoxChat AI or Search</div><div id="recent"><p class="muted">Loading chats...</p></div>
  <div id="menu"></div><button class="fab" id="new">＋</button>`;
  $('bell').onclick=()=>registerPush(true);
+ $('search').onclick=()=>location.href='ai.html';
  function showMenu(){
   $('menu').innerHTML=`<div class="sheet">
    <button id="mchat">💬&nbsp; Add new chat</button>
@@ -90,60 +114,144 @@ function list(){if(unsub)unsub();if(unsubP)unsubP();sendMsg=null;isGroup=false;p
   $('mchat').onclick=()=>showNewChat(false);
   $('mgroup').onclick=showGroup;
  }
- function showNewChat(camera){
+ function showDots(){
+  $('menu').innerHTML=`<div class="sheet topmenu">
+   <button id="dgroup">New group</button>
+   <button id="dcommunity">New community</button>
+   <button id="dbroadcast">Broadcast lists</button>
+   <button id="dlinked">Linked devices</button>
+   <button id="dstar">Starred messages</button>
+   <button id="dwall">🖼️ Wallpaper</button>
+   <button id="darch">Archived chats (${archived.length})</button>
+   <button id="dsettings">Settings</button>
+   <button id="dlogout">Log out</button></div>`;
+  $('dgroup').onclick=showGroup;
+  $('dcommunity').onclick=()=>location.href='community.html';
+  $('dbroadcast').onclick=()=>alert('Broadcast: create group, message go reach all members.');
+  $('dlinked').onclick=()=>alert('Linked devices: sign in with same account for another phone, chats go show.');
+  $('dstar').onclick=()=>alert('Starred messages go come. Long-press message later.');
+  $('dwall').onclick=showWallpaper;
+  $('darch').onclick=()=>{archived=[];store('vox_archived',archived);alert('Archived chats don return ✅');list()};
+  $('dsettings').onclick=()=>alert('Settings\nName: '+(localStorage.getItem('voxname')||'')+'\nNumber: +'+me);
+  $('dlogout').onclick=async()=>{if(confirm('Log out?')){await signOut(auth);location.href='index.html'}};
+ }
+ function showWallpaper(){
+  const grads=[
+   'linear-gradient(160deg,#0b141a,#005c4b)',
+   'linear-gradient(160deg,#1a0533,#7047ff)',
+   'linear-gradient(160deg,#330505,#e53935)',
+   'linear-gradient(160deg,#001f3f,#0074d9)',
+   'linear-gradient(160deg,#3a2a00,#ff851b)',
+   'linear-gradient(160deg,#052e16,#00a884)',
+   'linear-gradient(160deg,#2b0a2e,#e91e63)',
+   'linear-gradient(160deg,#111,#444)'];
   $('menu').innerHTML=`<div class="sheet">
-   <h3>Add new chat</h3>
-   <input id="newnum" type="tel" inputmode="tel" placeholder="Enter number e.g. 0803...">
+   <h3>🖼️ Chat wallpaper</h3>
+   <div class="walls">${grads.map((g,i)=>`<div class="wall" data-g="${i}" style="background:${g}"></div>`).join('')}</div>
+   <input id="aiprompt" placeholder="AI wallpaper: describe am e.g. Lagos beach sunset">
+   <button class="go" id="aiwall">🤖 Create AI wallpaper</button>
+   <button id="mywall">📷 Use my picture</button>
+   <button id="nowall">✕ Remove wallpaper</button>
+   <button id="mclose">Close</button></div>`;
+  document.querySelectorAll('.wall').forEach(el=>el.onclick=()=>setWallpaper('gradient:'+grads[el.dataset.g]));
+  $('aiwall').onclick=()=>{
+   const p=$('aiprompt').value.trim();
+   if(!p)return alert('Describe the wallpaper first');
+   setWallpaper('https://image.pollinations.ai/prompt/'+encodeURIComponent(p+', beautiful phone chat wallpaper, no text')+'?width=720&height=1280&seed='+Date.now());
+  };
+  $('mywall').onclick=()=>$('wallfile').click();
+  $('nowall').onclick=()=>{localStorage.removeItem('vox_wallpaper');alert('Wallpaper removed')};
+  $('mclose').onclick=()=>$('menu').innerHTML='';
+ }
+ function showNewChat(camera){
+  $('menu').innerHTML=`<div class="sheet"><h3>Add new chat</h3>
+   <input id="newnum" type="tel" placeholder="Enter number e.g. 0803...">
    <button class="go" id="startchat">Start chat</button>
    <button id="mback">←&nbsp; Back</button></div>`;
-  $('newnum').focus();
-  $('mback').onclick=showMenu;
-  const start=async()=>{
-   other=clean($('newnum').value);
+  $('newnum').focus();$('mback').onclick=showMenu;
+  const start=async()=>{other=clean($('newnum').value);
    if(other.length<10||other==me)return alert('Enter correct number');
    isGroup=false;participants=[me,other];chatId=[me,other].sort().join('_');
-   $('menu').innerHTML='';
-   await openChat();
-   if(camera)$('cam').click();
-  };
+   $('menu').innerHTML='';await openChat();if(camera)$('cam').click();};
   $('startchat').onclick=start;
   $('newnum').onkeydown=e=>{if(e.key=='Enter')start()};
  }
  function showGroup(){
-  $('menu').innerHTML=`<div class="sheet">
-   <h3>Create group</h3>
+  $('menu').innerHTML=`<div class="sheet"><h3>Create group</h3>
    <input id="gname" placeholder="Group name">
    <input id="gnums" type="tel" placeholder="Members numbers, comma separate">
    <button class="go" id="startgroup">Create group</button>
    <button id="mback">←&nbsp; Back</button></div>`;
-  $('gname').focus();
-  $('mback').onclick=showMenu;
+  $('gname').focus();$('mback').onclick=showMenu;
   $('startgroup').onclick=async()=>{
-   const name=$('gname').value.trim();
-   if(!name)return alert('Write group name');
+   const name=$('gname').value.trim();if(!name)return alert('Write group name');
    let members=[...new Set($('gnums').value.split(',').map(clean).filter(n=>n.length>=10&&n!=me))];
    if(!members.length)return alert('Add at least one correct number');
    isGroup=true;groupName=name;participants=[me,...members];chatId='group_'+Date.now();
    $('menu').innerHTML='';
    await setDoc(doc(db,'chats',chatId),{isGroup:true,name,participants,admin:me,lastText:'Group created',lastFrom:me,updated:serverTimestamp()});
-   openChat();
-  };
+   openChat();};
  }
  $('new').onclick=showMenu;
+ $('dots').onclick=showDots;
  $('topcam').onclick=()=>showNewChat(true);
+ function selectMode(c,div){
+  selectedChat=c;
+  document.querySelectorAll('.item').forEach(x=>x.classList.remove('selected'));
+  div.classList.add('selected');
+  $('topbar').innerHTML=`<span class="icon" id="selback">←</span><h1>1</h1>
+   <span class="icon" id="selpin" title="Pin">📌</span>
+   <span class="icon" id="seldel" title="Delete">🗑️</span>
+   <span class="icon" id="selmute" title="Mute">🔕</span>
+   <span class="icon" id="selarch" title="Archive">🗄️</span>
+   <span class="icon" id="seldots">⋮</span>`;
+  $('selback').onclick=list;
+  $('selpin').onclick=()=>{
+   pinned=pinned.includes(c.id)?pinned.filter(x=>x!=c.id):[c.id,...pinned];
+   store('vox_pinned',pinned);alert(pinned.includes(c.id)?'Chat pinned 📌':'Chat unpinned');list();};
+  $('seldel').onclick=async()=>{
+   if(!confirm('Delete this chat?'))return;
+   try{await deleteDoc(doc(db,'chats',c.id));alert('Chat deleted 🗑️')}catch(e){alert(e.message)}
+   list();};
+  $('selmute').onclick=()=>{
+   muted=muted.includes(c.id)?muted.filter(x=>x!=c.id):[...muted,c.id];
+   store('vox_muted',muted);alert(muted.includes(c.id)?'Chat muted 🔕':'Chat unmuted');list();};
+  $('selarch').onclick=()=>{
+   if(!archived.includes(c.id))archived.push(c.id);
+   store('vox_archived',archived);alert('Chat archived 🗄️');list();};
+  $('seldots').onclick=()=>{
+   $('menu').innerHTML=`<div class="sheet topmenu">
+    <button id="xinfo">View contact / group info</button>
+    <button id="xwall">🖼️ Wallpaper</button>
+    <button id="xclose">Close</button></div>`;
+   $('xinfo').onclick=()=>alert(c.isGroup?('Group: '+c.name+'\nMembers: '+(c.participants||[]).map(p=>'+'+p).join(', ')):('Number: +'+c.other));
+   $('xwall').onclick=showWallpaper;
+   $('xclose').onclick=()=>$('menu').innerHTML='';
+  };
+ }
  const q=query(collection(db,'chats'),where('participants','array-contains',me));
  let first=true;
- unsub=onSnapshot(q,s=>{$('recent').innerHTML=s.empty?'<p class="muted">No chat yet. Tap + start chat or create group.</p>':'';
-  s.forEach(d=>{const c=d.data(),o=(c.participants||[]).find(p=>p!=me)||'';
-   const up=c.updated?.seconds||0;
-   if(!first&&c.lastFrom&&c.lastFrom!=me&&seenChats[d.id]!=up)
+ unsub=onSnapshot(q,s=>{
+  chatCache=[];
+  s.forEach(d=>{const c={id:d.id,...d.data()};c.other=(c.participants||[]).find(p=>p!=me)||'';chatCache.push(c)});
+  chatCache.sort((a,b)=>(pinned.includes(b.id)-pinned.includes(a.id))||((b.updated?.seconds||0)-(a.updated?.seconds||0)));
+  const visible=chatCache.filter(c=>!archived.includes(c.id));
+  $('recent').innerHTML=visible.length?'':'<p class="muted">No chat yet. Tap + start chat or create group.</p>';
+  visible.forEach(c=>{
+   const o=c.other,up=c.updated?.seconds||0;
+   if(!first&&c.lastFrom&&c.lastFrom!=me&&seenChats[c.id]!=up&&!muted.includes(c.id))
     notify(c.isGroup?c.name:'+'+c.lastFrom,c.lastText||'New message');
-   seenChats[d.id]=up;
+   seenChats[c.id]=up;
    const div=document.createElement('div');div.className='item';
+   const icons=(pinned.includes(c.id)?' 📌':'')+(muted.includes(c.id)?' 🔕':'');
    div.innerHTML=c.isGroup
-    ?`<div class="av">👥</div><div><div class="name">${esc(c.name||'Group')}</div><div class="last">${esc(c.lastText||'Tap to open')}</div></div><div class="time">${tm(c.updated)}</div>`
-    :`<div class="av">${esc(o.slice(-2))}</div><div><div class="name">+${esc(o)}</div><div class="last">${esc(c.lastText||'Tap to open')}</div></div><div class="time">${tm(c.updated)}</div>`;
-   div.onclick=()=>{chatId=d.id;isGroup=!!c.isGroup;groupName=c.name||'';participants=c.participants||[];other=o;openChat()};
+    ?`<div class="av">👥</div><div><div class="name">${esc(c.name||'Group')}${icons}</div><div class="last">${esc(c.lastText||'Tap to open')}</div></div><div class="time">${tm(c.updated)}</div>`
+    :`<div class="av">${esc(o.slice(-2))}</div><div><div class="name">+${esc(o)}${icons}</div><div class="last">${esc(c.lastText||'Tap to open')}</div></div><div class="time">${tm(c.updated)}</div>`;
+   let timer=null,long=false;
+   div.onpointerdown=()=>{long=false;timer=setTimeout(()=>{long=true;selectMode(c,div)},550)};
+   div.onpointerup=div.onpointerleave=()=>clearTimeout(timer);
+   div.onclick=()=>{if(long||selectedChat)return;
+    chatId=c.id;isGroup=!!c.isGroup;groupName=c.name||'';participants=c.participants||[];other=o;openChat()};
    $('recent').appendChild(div)});
   first=false;
  },e=>{$('recent').innerHTML='<p class="muted">Error: '+esc(e.message)+'</p>'});}
@@ -152,65 +260,29 @@ async function openChat(){
  const title=isGroup?groupName:'+'+other;
  main.innerHTML=`<div class="top"><span class="icon" id="back">←</span><div class="av s">${isGroup?'👥':esc(other.slice(-2))}</div>
  <div style="flex:1;min-width:0"><div class="name">${esc(title)}</div><div id="presence" style="color:#8696a0;font-size:12px">${isGroup?participants.length+' members':'...'}</div></div>
- <span class="icon" onclick="location.href='calls.html'">📹</span><span class="icon" onclick="location.href='calls.html'">📞</span><span class="icon">⋮</span></div>
- <div id="msgs">Loading...</div>
+ <span class="icon" onclick="location.href='calls.html'">📹</span><span class="icon" onclick="location.href='calls.html'">📞</span><span class="icon" id="chatdots">⋮</span></div>
+ <div id="menu"></div><div id="msgs">Loading...</div>
  <div class="bar"><div class="box"><span>😊</span><input id="text" placeholder="Message">
  <span class="icon" id="order">🛒</span><span class="icon" id="attach">📎</span><span class="icon" id="camera">📷</span></div>
  <button class="send" id="send">🎤</button></div>`;
+ applyWallpaper($('msgs'));
  $('back').onclick=list;$('camera').onclick=()=>$('cam').click();$('attach').onclick=()=>$('file').click();
+ $('chatdots').onclick=()=>{
+  $('menu').innerHTML=`<div class="sheet topmenu">
+   <button id="cinfo">View contact / group info</button>
+   <button id="cwall">🖼️ Wallpaper</button>
+   <button id="cmute">Mute notifications</button>
+   <button id="cclear">Clear chat</button>
+   <button id="cclose">Close</button></div>`;
+  $('cinfo').onclick=()=>alert(isGroup?('Group: '+groupName+'\nMembers: '+participants.map(p=>'+'+p).join(', ')):('Number: +'+other));
+  $('cwall').onclick=()=>{list();setTimeout(()=>document.getElementById('dots')?.click(),300)};
+  $('cmute').onclick=()=>{if(!muted.includes(chatId))muted.push(chatId);store('vox_muted',muted);alert('Muted 🔕');$('menu').innerHTML=''};
+  $('cclear').onclick=()=>alert('Clear chat: long-press chat for list, delete am.');
+  $('cclose').onclick=()=>$('menu').innerHTML='';
+ };
  if(unsubP)unsubP();otherOnline=false;
  if(!isGroup)unsubP=onSnapshot(doc(db,'users',other),s=>{const u=s.data()||{};
   const fresh=u.lastSeen?.toDate&&(Date.now()-u.lastSeen.toDate())<45000;
   otherOnline=!!(u.online&&fresh);
-  const el=$('presence');if(el)el.textContent=otherOnline?'online':(u.lastSeen?'last seen '+tm(u.lastSeen):'offline');
- });
- const inp=$('text'),btn=$('send');inp.oninput=()=>btn.textContent=inp.value.trim()?'➤':'🎤';
- sendMsg=async(data)=>{await addDoc(collection(db,'chats',chatId,'messages'),{from:me,status:'sent',time:serverTimestamp(),...data});
-  await setDoc(doc(db,'chats',chatId),{participants,lastFrom:me,lastText:(isGroup?'+'+me.slice(-4)+': ':'')+data.text,updated:serverTimestamp()},{merge:true})};
- btn.onclick=async()=>{const t=inp.value.trim();
-  if(t){inp.value='';btn.textContent='🎤';try{await sendMsg({type:'text',text:t})}catch(e){alert(e.message)}return}
-  if(rec&&rec.state=='recording'){rec.stop();return}
-  try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-   rec=new MediaRecorder(stream);chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
-   rec.onstop=()=>{stream.getTracks().forEach(x=>x.stop());btn.classList.remove('rec');btn.textContent='🎤';
-    const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});
-    if(blob.size>700000)return alert('Voice note too long.');
-    const r=new FileReader();r.onload=()=>sendMsg({type:'audio',media:r.result,text:'🎤 Voice message'});r.readAsDataURL(blob)};
-   rec.start();btn.classList.add('rec');btn.textContent='⏹';
-  }catch(e){alert('Allow microphone: '+e.message)}};
- inp.onkeydown=e=>{if(e.key=='Enter')btn.click()};
- $('order').onclick=async()=>{const item=prompt('Wetin you wan order?');if(!item)return;
-  const qty=prompt('Quantity?','1');if(!qty)return;const price=prompt('Price for one? ₦');if(price===null)return;
-  const addr=prompt('Delivery address?');if(addr===null)return;const total=(Number(qty)||1)*(Number(price)||0);
-  await sendMsg({type:'order',item,qty,price,total,addr,status:'Pending',text:`🛒 NEW ORDER\nItem: ${item}\nQuantity: ${qty}\nPrice: ₦${price}\nTotal: ₦${total}\nAddress: ${addr}\nStatus: Pending`})};
- if(unsub)unsub();
- const q=query(collection(db,'chats',chatId,'messages'),orderBy('time'));
- unsub=onSnapshot(q,s=>{$('msgs').innerHTML='<div class="day"><span>Today</span></div>';
-  s.forEach(d=>{const m=d.data(),div=document.createElement('div');div.className='msg'+(m.from==me?' me':'');
-   if(m.from!=me&&m.status!='read'&&m.type!='order')updateDoc(doc(db,'chats',chatId,'messages',d.id),{status:'read'}).catch(()=>{});
-   let body=esc(m.text).replace(/\n/g,'<br>');
-   if(m.type=='image')body=`<img src="${m.media}">`;
-   if(m.type=='video')body=`<video src="${m.media}" controls playsinline></video>`;
-   if(m.type=='audio')body=`🎤 <audio src="${m.media}" controls></audio>`;
-   const who=(isGroup&&m.from!=me)?`<div class="sender">+${esc(m.from)}</div>`:'';
-   let tick='';
-   if(m.from==me){if(m.status=='read')tick='<span class="tick blue">✓✓</span>';
-    else if(otherOnline||isGroup)tick='<span class="tick">✓✓</span>';
-    else tick='<span class="tick">✓</span>';}
-   div.innerHTML=who+body+`<div class="meta">${tm(m.time)} ${tick}</div>`;
-   if(m.type=='order'&&m.from!=me&&m.status=='Pending'){
-    const a=document.createElement('button');a.className='btn';a.textContent='✅ Accept Order';
-    const r=document.createElement('button');r.className='btn red';r.textContent='❌ Decline Order';
-    const setS=async(st)=>{await updateDoc(doc(db,'chats',chatId,'messages',d.id),{status:st,text:m.text.replace('Status: Pending','Status: '+st)});
-     await sendMsg({type:'text',text:'Order '+st.toLowerCase()})};
-    a.onclick=()=>setS('Accepted');r.onclick=()=>setS('Declined');div.append(a,r)}
-   $('msgs').appendChild(div)});
-  window.scrollTo(0,document.body.scrollHeight);
- },e=>{$('msgs').textContent='Error: '+e.message});}
-let done=false;
-onAuthStateChanged(auth,u=>{if(done)return;done=true;
- if(!u){main.innerHTML='<p class="muted">You never login. <a href="index.html" style="color:#00a884">Go login</a></p>';return}
- me=localStorage.getItem('voxnumber')||u.email.split('@')[0];presence(true);list();
- if('Notification'in window&&Notification.permission=='granted')registerPush(false);});
-setTimeout(()=>{if(!done){done=true;main.innerHTML='<p class="muted">Network slow. Refresh.</p>'}},8000);
-</script><script src="nav.js?v=24"></script></body></html>
+  const el=$('presence');if(el)el.textContent=otherOnline?'online':(u.lastSeen?'last seen '+tm(u.lastSeen):'offline');});
+ con

@@ -246,7 +246,14 @@ async function ask(question,file,box){
    }
    if(!res.body)throw new Error('Streaming is unavailable in this browser.');
    const reader=res.body.getReader(),decoder=new TextDecoder();
-   let buffer='',answer='';
+   let buffer='',answer='',lastPaint=0;
+   const paintAnswer=force=>{
+    const now=Date.now();
+    if(force||now-lastPaint>=55){
+     box.textContent=answer;lastPaint=now;
+     scrollTo(0,document.body.scrollHeight);
+    }
+   };
    const consumeEvent=event=>{
     const dataLine=event.split('\n').find(line=>line.startsWith('data:'));
     if(!dataLine)return;
@@ -255,7 +262,7 @@ async function ask(question,file,box){
     try{
      const chunk=JSON.parse(raw);
      const piece=chunk.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';
-     if(piece){answer+=piece;box.textContent=answer;scrollTo(0,document.body.scrollHeight);}
+     if(piece){answer+=piece;paintAnswer(false);}
      if(chunk.error)lastError=chunk.error.message||'Gemini streaming error';
     }catch(e){}
    };
@@ -269,7 +276,7 @@ async function ask(question,file,box){
    }
    buffer+=decoder.decode();
    if(buffer.trim())consumeEvent(buffer);
-   if(answer.trim())return answer.trim();
+   if(answer.trim()){paintAnswer(true);return answer.trim();}
    if(lastError)continue;
    throw new Error('The AI returned an empty answer. Please try again.');
   }catch(e){

@@ -58,7 +58,7 @@ const incoming=q.get('incoming')=='1'||!!q.get('from');
 let my='',myName='You',peerName=q.get('name')||peer,room='',pc,localStream,remoteStream=new MediaStream();
 let connected=false,seconds=0,timer,speakerOn=true,facing='user',muted=false,ended=false,ringTimeout=null;
 let videoOn=q.get('type')=='video'||q.get('video')=='1';
-let recognition=null,recRunning=false,lastInterimSent=0,lines=new Map(),ccOn=true,ccStatus='🎙️ Live transcription ON, talk…';
+let recognition=null,recRunning=false,lastInterimSent=0,lines=new Map(),ccOn=true,ccStatus='🎙️ Live transcription ON, talk…',recognitionRetry=null,recognitionRetryDelay=500;
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function contactName(phone,fallback){
  try{const cs=JSON.parse(localStorage.getItem('voxcontacts_'+my)||'[]');
@@ -131,14 +131,20 @@ async function sendFinal(text){
    {from:my,fromName:myName,text:'',t:Date.now(),live:true});
  }catch(e){toast('Transcription send error: '+e.message)}
 }
+function scheduleTranscription(delay){
+ clearTimeout(recognitionRetry);
+ if(!ccOn||muted||ended)return;
+ recognitionRetry=setTimeout(()=>{recognitionRetry=null;startTranscription()},delay);
+}
 function startTranscription(){
  if(!ccOn||muted||ended||recRunning||!my)return;
+ clearTimeout(recognitionRetry);recognitionRetry=null;
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){ccStatus='❌ Live transcription need Chrome';drawLines();return}
+ if(!SR){ccStatus='❌ Live transcription needs a supported Chrome browser';drawLines();return}
  recognition=new SR();
  recognition.continuous=false;recognition.interimResults=true;
  recognition.lang='en-US';recognition.maxAlternatives=1;
- recognition.onstart=()=>{recRunning=true;ccStatus='🎙️ Listening… talk now';drawLines()};
+ recognition.onstart=()=>{recRunning=true;recognitionRetryDelay=500;ccStatus='🎙️ Listening… talk now';drawLines()};
  recognition.onresult=e=>{
   let interim='';
   for(let i=e.resultIndex;i<e.results.length;i++){
@@ -151,14 +157,27 @@ function startTranscription(){
  recognition.onerror=e=>{
   recRunning=false;
   if(e.error=='not-allowed'||e.error=='service-not-allowed'){
-   ccStatus='❌ Allow microphone for Chrome';drawLines();
+   ccStatus='❌ Allow microphone access for this site in Chrome';
+   ccOn=false;$('ccBtn').textContent='💬 Live transcription: OFF';
+   clearTimeout(recognitionRetry);drawLines();
+  }else if(e.error=='audio-capture'){
+   ccStatus='❌ Microphone unavailable. Check microphone permission';drawLines();
   }else if(e.error=='network'){
-   ccStatus='⚠️ Transcription network error, retrying…';drawLines();
+   ccStatus='⚠️ Transcription network error; retrying…';drawLines();
+   scheduleTranscription(recognitionRetryDelay);
+   recognitionRetryDelay=Math.min(recognitionRetryDelay*2,8000);
+  }else{
+   ccStatus='⚠️ Transcription paused ('+e.error+'); retrying…';drawLines();
   }
  };
- recognition.onend=()=>{recRunning=false;
-  if(ccOn&&!muted&&!ended)setTimeout(startTranscription,300)};
- try{recognition.start()}catch(e){recRunning=false;setTimeout(startTranscription,700)}
+ recognition.onend=()=>{
+  recRunning=false;
+  if(ccOn&&!muted&&!ended)scheduleTranscription(recognitionRetryDelay);
+ };
+ try{recognition.start()}catch(e){
+  recRunning=false;scheduleTranscription(recognitionRetryDelay);
+  recognitionRetryDelay=Math.min(recognitionRetryDelay*2,8000);
+ }
 }
 document.body.addEventListener('click',()=>{
  if(audioCtx&&audioCtx.state=='suspended')audioCtx.resume();
@@ -181,7 +200,7 @@ $('ccBtn').onclick=()=>{
  ccOn=!ccOn;
  $('ccBtn').textContent='💬 Live transcription: '+(ccOn?'ON':'OFF');
  if(ccOn)startTranscription();
- else{try{recognition&&recognition.stop()}catch(e){}ccStatus='Live transcription OFF';lines.clear();drawLines()}
+ else{clearTimeout(recognitionRetry);try{recognition&&recognition.stop()}catch(e){}ccStatus='Live transcription OFF';drawLines();drawTranscript()}
  $('menu').style.display='none';
 };
 async function cleanOld(){
@@ -289,7 +308,7 @@ $('mute').onclick=()=>{
  const t=localStream.getAudioTracks()[0];t.enabled=!t.enabled;muted=!t.enabled;
  $('mute').classList.toggle('on',muted);
  $('mute').querySelector('.circle').textContent=muted?'🔇':'🎙️';
- if(muted){try{recognition&&recognition.stop()}catch(e){}}else startTranscription();
+ if(muted){clearTimeout(recognitionRetry);try{recognition&&recognition.stop()}catch(e){}}else startTranscription();
  toast(muted?'Muted':'Microphone on')};
 $('video').onclick=async()=>{
  let t=localStream.getVideoTracks()[0];

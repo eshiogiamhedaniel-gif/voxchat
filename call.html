@@ -284,10 +284,18 @@ async function start(user){
    if(!remoteStream.getTracks().includes(t))remoteStream.addTrack(t)});
   $('remoteAudio').srcObject=remoteStream;playRemoteAudio();
   if(e.track.kind=='video'){$('remote').style.display='block';$('top').style.visibility='hidden'}};
+ pc.oniceconnectionstatechange=()=>{
+  const state=pc.iceConnectionState;
+  if(state==='connected'||state==='completed'){setConnected();return}
+  if(state==='checking')$('status').textContent='Connecting through your network…';
+  else if(state==='disconnected')$('status').textContent='Network unstable — trying to reconnect…';
+  else if(state==='failed')$('status').textContent='Could not connect. This network may require a TURN relay.';
+ };
  pc.onconnectionstatechange=()=>{
-  if(pc.connectionState=='connected')setConnected();
-  if(['failed','disconnected'].includes(pc.connectionState)&&!connected)
-   $('status').textContent='Ringing…'};
+  if(pc.connectionState==='connected')setConnected();
+  else if(pc.connectionState==='disconnected')$('status').textContent='Call connection interrupted — reconnecting…';
+  else if(pc.connectionState==='failed')$('status').textContent='Call connection failed. A TURN relay may be needed on this network.';
+ };
  const callRef=doc(db,'calls',room);
  const myCand=collection(db,'calls',room,incoming?'calleeCandidates':'callerCandidates');
  const otherCand=collection(db,'calls',room,incoming?'callerCandidates':'calleeCandidates');

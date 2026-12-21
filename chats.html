@@ -22,8 +22,16 @@
 #preview{width:100%;height:82%;object-fit:cover}
 #cameraView button{font-size:17px;padding:12px 16px;margin:6px;border:none;border-radius:24px}
 #snapBtn{background:#fff}#recBtn{background:red;color:#fff}
-#aiBtn{width:100%;padding:14px;font-size:18px;border:none;border-radius:12px;background:#00a884;color:#fff;margin:10px 0}
-.card{background:#e7f6f1;padding:12px;border-radius:12px;margin:10px 0}
+.topbar{position:sticky;top:0;background:#008069;color:#fff;display:flex;align-items:center;gap:8px;padding:12px;margin:-8px -8px 10px;z-index:10}
+.topbar h2{flex:1;margin:0;color:#fff}
+.topbar button{background:none;border:none;color:#fff;font-size:24px}
+.chatHead{position:sticky;top:0;background:#008069;color:#fff;display:flex;align-items:center;gap:10px;padding:12px;margin:-8px -8px 10px;z-index:10}
+.chatHead h2{margin:0;color:#fff;font-size:20px}
+.chatHead button{background:none;border:none;color:#fff;font-size:22px}
+#aiBtn{width:100%;text-align:left;padding:14px;font-size:18px;border:none;border-radius:12px;background:#e7f6f1;margin:6px 0}
+#addPanel{display:none;background:#e7f6f1;padding:12px;border-radius:12px;margin:10px 0}
+#addPanel input{display:block;width:95%;padding:10px;margin:6px 0}
+.card{background:#f2f2f2;padding:10px;border-radius:12px;margin:10px 0;font-size:14px}
 </style>
 </head>
 <body>
@@ -67,16 +75,28 @@ async function home(){
  await ensureProfile();
  const myNum=myProfile.phone||'';
  const inviteLink=location.origin+location.pathname+'?phone='+encodeURIComponent(myNum);
- $('main').innerHTML=`<h2>Chats</h2>
- <div class="card"><b>My VoxChat number:</b><br>${esc(myNum||'No number yet')}<br>
- <button id="shareNum">Share my number</button></div>
- <button id="aiBtn">🤖 VoxChat AI</button>
- <h3>Add contact</h3>
- <input id="addName" placeholder="Contact name (optional)">
- <input id="addPhone" placeholder="Phone number e.g. 0916...">
- <button id="add">Add / Message</button>
- <div id="list"><p>Loading users...</p></div>`;
+ $('main').innerHTML=`
+ <div class="topbar"><h2>VoxChat</h2>
+  <button id="topAI" title="VoxChat AI">🤖</button>
+  <button id="topAdd" title="Add contact">➕</button>
+ </div>
+ <div id="addPanel">
+  <h3>Add contact</h3>
+  <input id="addName" placeholder="Contact name (optional)">
+  <input id="addPhone" placeholder="Phone number e.g. 0916...">
+  <button id="add">Add / Message</button>
+ </div>
+ <button id="aiBtn">🤖 <b>VoxChat AI</b><br><small>Ask me anything</small></button>
+ <div id="list"><p>Loading users...</p></div>
+ <div class="card"><b>My VoxChat number:</b> ${esc(myNum||'No number yet')}
+ <button id="shareNum">Share my number</button></div>`;
+ $('topAI').onclick=openAI;
  $('aiBtn').onclick=openAI;
+ $('topAdd').onclick=()=>{
+  const p=$('addPanel');
+  p.style.display=p.style.display==='block'?'none':'block';
+  if(p.style.display==='block')$('addPhone').focus();
+ };
  $('shareNum').onclick=async()=>{
   const text='Add me for VoxChat with my number '+myNum+' or tap: '+inviteLink;
   if(navigator.share){try{await navigator.share({title:'VoxChat',text,url:inviteLink});return}catch(e){}}
@@ -104,6 +124,7 @@ async function home(){
  };
  const wanted=new URLSearchParams(location.search).get('phone');
  if(wanted&&digits(wanted)!==digits(myNum)){
+  $('addPanel').style.display='block';
   $('addPhone').value=wanted;
   if(!addByPhone(wanted))alert('That number never register yet, or na wrong number.');
  }
@@ -113,8 +134,7 @@ function addBubble(text,mine){
  window.scrollTo(0,document.body.scrollHeight);
 }
 async function askAI(q){
- const clean=q.trim();
- const low=clean.toLowerCase();
+ const clean=q.trim(),low=clean.toLowerCase();
  if(/^(hi|hello|hey)\b/.test(low))return'Hello! How I fit help you today?';
  if(low.includes('your name'))return'I be VoxChat AI, your assistant inside VoxChat.';
  try{
@@ -139,8 +159,7 @@ async function askAI(q){
   const s=await fetch('https://en.wikipedia.org/w/api.php?action=opensearch&limit=1&namespace=0&format=json&origin=*&search='+encodeURIComponent(topic));
   const data=await s.json();
   if(data[1]&&data[1][0]){
-   const title=data[1][0];
-   const r=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(title));
+   const r=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(data[1][0]));
    if(r.ok){
     const page=await r.json();
     if(page.extract)return page.extract;
@@ -152,7 +171,8 @@ async function askAI(q){
 }
 function openAI(){
  if(unsub)unsub();
- $('main').innerHTML=`<button id="back">Back</button><h2>🤖 VoxChat AI</h2>
+ $('main').innerHTML=`
+ <div class="chatHead"><button id="back">←</button><h2>🤖 VoxChat AI</h2></div>
  <div id="msgs"></div>
  <div id="bar"><div id="box"><input id="text" placeholder="Ask VoxChat AI anything"></div>
  <button id="send">➤</button></div>`;
@@ -162,8 +182,7 @@ function openAI(){
   const q=$('text').value.trim();if(!q)return;
   $('text').value='';addBubble(q,true);addBubble('Typing...',false);
   const typing=$('msgs').lastElementChild;
-  const answer=await askAI(q);
-  typing.innerHTML=`<span class="bubble theirs">${esc(answer)}</span>`;
+  typing.innerHTML=`<span class="bubble theirs">${esc(await askAI(q))}</span>`;
   window.scrollTo(0,document.body.scrollHeight);
  };
  $('send').onclick=ask;
@@ -219,7 +238,8 @@ async function openCamera(){
 }
 function openChat(c){
  peer=c;
- $('main').innerHTML=`<button id="back">Back</button><h2>${esc(c.name||c.phone||'Chat')}</h2>
+ $('main').innerHTML=`
+ <div class="chatHead"><button id="back">←</button><h2>${esc(c.name||c.phone||'Chat')}</h2></div>
  <div id="msgs"></div>
  <div id="emojis" class="panel">${'😀😂😍😎😭🙏🔥❤️👍👏'.split('').map(e=>`<button>${e}</button>`).join('')}</div>
  <div id="attach" class="panel">

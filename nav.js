@@ -27,29 +27,43 @@ async function notify(title,body,url){
  try{
   const{initializeApp}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js');
   const{getAuth,onAuthStateChanged}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js');
-  const{getFirestore,collection,query,where,onSnapshot}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
+  const{getFirestore,collection,query,where,onSnapshot,getDoc,doc}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
   const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'},'notify');
   const auth=getAuth(app),db=getFirestore(app);
   let firstChats=true,firstCalls=true;
-  onAuthStateChanged(auth,u=>{
+  onAuthStateChanged(auth,async u=>{
    if(!u)return;
-   const me=u.email.split('@')[0];
-   onSnapshot(query(collection(db,'chats'),where('participants','array-contains',me)),s=>{
-    if(firstChats){firstChats=false;return}
-    s.docChanges().forEach(ch=>{
-     if(ch.type=='modified'&&document.hidden){
-      const c=ch.doc.data(),other=(c.participants||[]).find(p=>p!=me)||'VoxChat';
-      notify('💬 +'+other,c.lastText||'New message','chats.html');
-     }});
-   });
-   onSnapshot(query(collection(db,'calls'),where('to','==',me)),s=>{
-    if(firstCalls){firstCalls=false;return}
-    s.docChanges().forEach(ch=>{
-     if(ch.type=='added'){
-      const c=ch.doc.data();
-      notify('📞 Incoming VoxChat Call','+'+(c.from||'Unknown')+' dey call you','calls.html');
-     }});
-   },()=>{});
+   try{
+    const profileSnap=await getDoc(doc(db,'users',u.uid));
+    let profile=profileSnap.exists()?profileSnap.data():{};
+    const clean=p=>{let d=String(p||'').replace(/\\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
+    let phone=clean(profile.number||profile.phone||profile.phoneNumber||u.phoneNumber||
+      (localStorage.getItem('voxuid')===u.uid?localStorage.getItem('voxnumber'):''));
+    if(!phone){
+     const matches=await getDocs(query(collection(db,'users'),where('uid','==',u.uid)));
+     if(!matches.empty)phone=clean(matches.docs[0].data().number||matches.docs[0].data().phone||'');
+    }
+    if(!phone)return;
+    let firstChats=true,firstCalls=true;
+    onSnapshot(query(collection(db,'chats'),where('participants','array-contains',phone)),s=>{
+     if(firstChats){firstChats=false;return}
+     s.docChanges().forEach(ch=>{
+      if(ch.type=='modified'&&document.hidden){
+       const c=ch.doc.data(),other=(c.participants||[]).find(p=>p!=phone)||'VoxChat';
+       notify('💬 +'+other,c.lastText||'New message','chats.html');
+      }});
+    });
+    onSnapshot(query(collection(db,'calls'),where('callee','==',phone)),s=>{
+     if(firstCalls){firstCalls=false;return}
+     s.docChanges().forEach(ch=>{
+      if(ch.type=='added'){
+       const c=ch.doc.data();
+       if(['ringing','calling'].includes(c.status)&&clean(c.callee)===phone){
+        notify('📞 Incoming VoxChat Call','+'+clean(c.caller)+' is calling you','calls.html');
+       }
+      }});
+    },()=>{});
+   }catch(e){}
   });
  }catch(e){}
 })();self.addEventListener('notificationclick',e=>{

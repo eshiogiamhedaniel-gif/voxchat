@@ -20,8 +20,12 @@ const clean=p=>String(p||'').replace(/\D/g,'');
 onAuthStateChanged(auth,async user=>{
  current=user;if(!user){$('name').textContent='Not signed in';$('status').innerHTML='<a href="index.html" style="color:#00a884">Sign in to VoxChat</a>';return;}
  try{const s=await getDoc(doc(db,'users',user.uid));profile=s.exists()?s.data():{};
- if(!profile.number){const q=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));if(!q.empty)profile=q.docs[0].data();}
- phone=clean(profile.number||localStorage.getItem('voxnumber'));if(phone){const p=await getDoc(doc(db,'users',phone));if(p.exists())profile={...profile,...p.data()};}
+ if(!profile.number&&!profile.phone&&!profile.phoneNumber){const q=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));if(!q.empty)profile={...profile,...q.docs[0].data()};}
+ phone=clean(profile.number||profile.phone||profile.phoneNumber||user.phoneNumber||localStorage.getItem('voxnumber'));
+ if(phone){const p=await getDoc(doc(db,'users',phone));if(p.exists())profile={...profile,...p.data()};
+  if(!profile.number)await setDoc(doc(db,'users',user.uid),{uid:user.uid,number:phone},{merge:true});
+  localStorage.setItem('voxnumber',phone);
+ }
  const name=profile.name||user.displayName||'VoxChat user';$('name').textContent=name;$('avatar').textContent=name.charAt(0).toUpperCase();
  $('status').textContent='Your VoxChat account';$('phone').textContent=phone?'+'+phone:'Not set';$('email').textContent=user.email||'Not available';
  $('accountStatus').textContent=profile.status||'active';$('newName').value=name;localStorage.setItem('voxnumber',phone);localStorage.setItem('voxname',name);

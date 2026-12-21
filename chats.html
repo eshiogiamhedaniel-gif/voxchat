@@ -1,17 +1,26 @@
 <!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chats - VoxChat</title><style>
-body{margin:0;background:#0d102d;color:#fff;font:15px Arial}
-.app{max-width:600px;margin:auto;padding:18px 16px 100px}
-.card{background:#171b42;border:1px solid #30365f;border-radius:16px;padding:14px;margin:10px 0;cursor:pointer}
-input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
-.btn{border:0;border-radius:12px;padding:13px;background:#7047ff;color:#fff;font-weight:700;width:100%;margin:6px 0}
-.green{background:#1faa59}.red{background:#c0392b}.grey{background:#292f5d}
-.muted{color:#aeb4d7}.msg{max-width:82%;padding:11px;border-radius:15px;margin:8px 0;background:#22285c;white-space:pre-wrap;word-break:break-word}
-.me{margin-left:auto;background:#7047ff}.small{font-size:12px;color:#cfd4ff}
-.row{display:flex;gap:8px}.row input{flex:1}.row button{width:auto;padding:0 18px}
-</style></head><body><div class="app">
-<h1>💬 Chats</h1><main id="main">Loading...</main></div>
+<title>VoxChat</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial}
+.top{position:sticky;top:0;z-index:5;background:#1f2c34;padding:14px 16px;display:flex;align-items:center;gap:14px}
+.top h1{font-size:21px;margin:0;flex:1}.icon{font-size:21px;cursor:pointer}
+.search{margin:10px 14px;background:#1f2c34;border-radius:24px;padding:12px 16px;color:#8696a0}
+.item{display:flex;gap:13px;padding:13px 16px;cursor:pointer}.item:active{background:#1f2c34}
+.av{width:50px;height:50px;border-radius:50%;background:#00a884;color:#fff;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:700;flex:none}
+.av.s{width:40px;height:40px;font-size:17px}
+.name{font-size:17px}.last{color:#8696a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65vw;margin-top:3px}
+.time{margin-left:auto;color:#8696a0;font-size:12px}.fab{position:fixed;right:18px;bottom:92px;width:58px;height:58px;border-radius:17px;border:0;background:#00a884;color:#fff;font-size:30px}
+#msgs{padding:14px 12px 92px;min-height:75vh;background:#0b141a;background-image:radial-gradient(#ffffff10 1px,transparent 1px);background-size:22px 22px}
+.day{text-align:center;margin:12px}.day span{background:#1f2c34;color:#8696a0;padding:6px 12px;border-radius:8px;font-size:12px}
+.msg{max-width:82%;width:fit-content;padding:8px 10px 5px;border-radius:9px;margin:5px 0;background:#1f2c34;white-space:pre-wrap;word-break:break-word;box-shadow:0 1px 1px #0008}
+.me{margin-left:auto;background:#005c4b}.meta{text-align:right;color:#ffffff99;font-size:11px;margin-top:3px}.tick{color:#53bdeb}
+.bar{position:fixed;left:0;right:0;bottom:64px;display:flex;gap:7px;padding:7px;background:#0b141a}
+.box{flex:1;background:#1f2c34;border-radius:26px;display:flex;align-items:center;padding:0 13px;gap:11px}
+.box input{flex:1;background:none;border:0;outline:0;color:#fff;padding:14px 0;font-size:16px;min-width:0}
+.send{width:50px;height:50px;border-radius:50%;border:0;background:#00a884;color:#fff;font-size:21px;flex:none}
+.btn{border:0;border-radius:8px;padding:10px;background:#00a884;color:#fff;font-weight:700;width:100%;margin-top:7px}
+.red{background:#c0392b}.muted{color:#8696a0;padding:16px}
+</style></head><body><main id="main">Loading...</main>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
@@ -20,67 +29,75 @@ const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDo
 const auth=getAuth(app),db=getFirestore(app),main=document.getElementById('main');
 const $=i=>document.getElementById(i),esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
+const tm=t=>t?.toDate?t.toDate().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
 let me='',other='',chatId='',unsub=null;
 function list(){
  if(unsub)unsub();
- main.innerHTML=`<input id="num" type="tel" placeholder="Enter person number e.g. 0803...">
- <button class="btn" id="start">Start chat</button><p id="err" class="muted"></p><div id="recent">Loading chats...</div>`;
- $('start').onclick=()=>{other=clean($('num').value);if(other.length<10||other==me){$('err').textContent='Enter correct number, no be your own.';return}openChat()};
+ main.innerHTML=`<div class="top"><h1>VoxChat</h1><span class="icon">📷</span><span class="icon">⋮</span></div>
+ <div class="search">🔍&nbsp; Ask Meta AI or Search</div><div id="recent"><p class="muted">Loading chats...</p></div>
+ <button class="fab" id="new">＋</button>`;
+ $('new').onclick=()=>{const n=prompt('Enter person number e.g. 0803...');if(!n)return;
+  other=clean(n);if(other.length<10||other==me)return alert('Enter correct number');openChat()};
  const q=query(collection(db,'chats'),where('participants','array-contains',me));
  unsub=onSnapshot(q,s=>{
-  if(s.empty){$('recent').innerHTML='<p class="muted">No chat yet. Enter number above start.</p>';return}
-  $('recent').innerHTML='';
+  $('recent').innerHTML=s.empty?'<p class="muted">No chat yet. Tap + start chat.</p>':'';
   s.forEach(d=>{const c=d.data(),o=(c.participants||[]).find(p=>p!=me)||'';
-   const div=document.createElement('div');div.className='card';
-   div.innerHTML=`<b>+${esc(o)}</b><br><span class="muted">${esc(c.lastText||'Tap to open')}</span>`;
+   const div=document.createElement('div');div.className='item';
+   div.innerHTML=`<div class="av">${esc(o.slice(-2))}</div><div><div class="name">+${esc(o)}</div>
+   <div class="last">${esc(c.lastText||'Tap to open')}</div></div><div class="time">${tm(c.updated)}</div>`;
    div.onclick=()=>{other=o;openChat()};$('recent').appendChild(div)});
- },e=>{$('recent').textContent='Error: '+e.message});
+ },e=>{$('recent').innerHTML='<p class="muted">Error: '+esc(e.message)+'</p>'});
 }
 async function openChat(){
  chatId=[me,other].sort().join('_');
  await setDoc(doc(db,'chats',chatId),{participants:[me,other],updated:serverTimestamp()},{merge:true});
- main.innerHTML=`<button class="btn grey" id="back">← Back</button>
- <h3>+${esc(other)}</h3><div id="msgs">Loading messages...</div>
- <button class="btn green" id="order">🛒 Send Order</button>
- <div class="row"><input id="text" placeholder="Type message"><button class="btn" id="send">Send</button></div>
- <p id="err" class="muted"></p>`;
+ main.innerHTML=`<div class="top"><span class="icon" id="back">←</span><div class="av s">${esc(other.slice(-2))}</div>
+ <div style="flex:1"><div class="name">+${esc(other)}</div><div style="color:#8696a0;font-size:12px">online</div></div>
+ <span class="icon" onclick="location.href='calls.html'">📹</span>
+ <span class="icon" onclick="location.href='calls.html'">📞</span><span class="icon">⋮</span></div>
+ <div id="msgs">Loading...</div>
+ <div class="bar"><div class="box"><span>😊</span><input id="text" placeholder="Message">
+ <span class="icon" id="order" title="Order">🛒</span><span>📎</span><span>📷</span></div>
+ <button class="send" id="send">🎤</button></div>`;
  $('back').onclick=list;
+ const inp=$('text');
+ inp.oninput=()=>$('send').textContent=inp.value.trim()?'➤':'🎤';
  const sendMsg=async(data)=>{
   await addDoc(collection(db,'chats',chatId,'messages'),{from:me,time:serverTimestamp(),...data});
   await setDoc(doc(db,'chats',chatId),{participants:[me,other],lastText:data.text,updated:serverTimestamp()},{merge:true})};
- $('send').onclick=async()=>{const t=$('text').value.trim();if(!t)return;$('text').value='';
-  try{await sendMsg({type:'text',text:t})}catch(e){$('err').textContent=e.message}};
+ $('send').onclick=async()=>{const t=inp.value.trim();if(!t)return;inp.value='';$('send').textContent='🎤';
+  try{await sendMsg({type:'text',text:t})}catch(e){alert(e.message)}};
+ inp.onkeydown=e=>{if(e.key=='Enter')$('send').click()};
  $('order').onclick=async()=>{
   const item=prompt('Wetin you wan order?');if(!item)return;
   const qty=prompt('Quantity?','1');if(!qty)return;
   const price=prompt('Price for one? ₦');if(price===null)return;
   const addr=prompt('Delivery address?');if(addr===null)return;
   const total=(Number(qty)||1)*(Number(price)||0);
-  const text=`🛒 NEW ORDER\nItem: ${item}\nQuantity: ${qty}\nPrice: ₦${price}\nTotal: ₦${total}\nAddress: ${addr}\nStatus: Pending`;
-  try{await sendMsg({type:'order',text,item,qty,price,total,addr,status:'Pending'})}
-  catch(e){$('err').textContent=e.message}};
+  await sendMsg({type:'order',item,qty,price,total,addr,status:'Pending',
+   text:`🛒 NEW ORDER\nItem: ${item}\nQuantity: ${qty}\nPrice: ₦${price}\nTotal: ₦${total}\nAddress: ${addr}\nStatus: Pending`})};
  if(unsub)unsub();
  const q=query(collection(db,'chats',chatId,'messages'),orderBy('time'));
  unsub=onSnapshot(q,s=>{
-  $('msgs').innerHTML=s.empty?'<p class="muted">No message yet. Say hello 👋</p>':'';
+  $('msgs').innerHTML='<div class="day"><span>Today</span></div>';
   s.forEach(d=>{const m=d.data(),div=document.createElement('div');
    div.className='msg'+(m.from==me?' me':'');
-   div.innerHTML=esc(m.text).replace(/\n/g,'<br>');
+   div.innerHTML=esc(m.text).replace(/\n/g,'<br>')+
+    `<div class="meta">${tm(m.time)} ${m.from==me?'<span class="tick">✓✓</span>':''}</div>`;
    if(m.type=='order'&&m.from!=me&&m.status=='Pending'){
-    const a=document.createElement('button');a.className='btn green';a.textContent='✅ Accept Order';
+    const a=document.createElement('button');a.className='btn';a.textContent='✅ Accept Order';
     const r=document.createElement('button');r.className='btn red';r.textContent='❌ Decline Order';
-    const setStatus=async(st)=>{await updateDoc(doc(db,'chats',chatId,'messages',d.id),
+    const setS=async(st)=>{await updateDoc(doc(db,'chats',chatId,'messages',d.id),
       {status:st,text:m.text.replace('Status: Pending','Status: '+st)});
-      await sendMsg({type:'text',text:'Order '+st.toLowerCase()+' ✅'})};
-    a.onclick=()=>setStatus('Accepted');r.onclick=()=>setStatus('Declined');
-    div.append(a,r)}
+      await sendMsg({type:'text',text:'Order '+st.toLowerCase()})};
+    a.onclick=()=>setS('Accepted');r.onclick=()=>setS('Declined');div.append(a,r)}
    $('msgs').appendChild(div)});
   window.scrollTo(0,document.body.scrollHeight);
  },e=>{$('msgs').textContent='Error: '+e.message});
 }
 let done=false;
 onAuthStateChanged(auth,u=>{if(done)return;done=true;
- if(!u){main.innerHTML='<p>You never login.</p><a href="index.html" style="color:#9d86ff">Go login</a>';return}
+ if(!u){main.innerHTML='<p class="muted">You never login. <a href="index.html" style="color:#00a884">Go login</a></p>';return}
  me=u.email.split('@')[0];list()});
-setTimeout(()=>{if(!done){done=true;main.innerHTML='<p>Network slow. Refresh page.</p>'}},8000);
+setTimeout(()=>{if(!done){done=true;main.innerHTML='<p class="muted">Network slow. Refresh.</p>'}},8000);
 </script><script src="nav.js"></script></body></html>

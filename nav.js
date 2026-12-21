@@ -1,6 +1,6 @@
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});
 const mf=document.createElement('link');mf.rel='manifest';mf.href='manifest.json';document.head.appendChild(mf);
-document.body.insertAdjacentHTML('beforeend',`
+document.body.insertAdjacentHTML('beforeend',`<style>#voxIncoming{display:none;position:fixed;inset:0;background:#08131b;color:#fff;z-index:999999;text-align:center;padding:18vh 22px 20px;font:16px Arial}.voxVbtn{border:0;border-radius:28px;padding:15px 24px;margin:22px 7px;font-weight:bold;font-size:16px;color:#fff}</style><div id="voxIncoming"><div style="font-size:58px">📞</div><h2 id="voxCaller">Incoming VoxChat call</h2><p>Someone is calling you</p><button class="voxVbtn" id="voxReject" style="background:#e53935">Reject</button><button class="voxVbtn" id="voxAccept" style="background:#00a884">Accept</button></div>
 <nav style="position:fixed;left:0;right:0;bottom:0;height:64px;background:#1f2c34;display:flex;z-index:99;border-top:1px solid #ffffff18">
 <a href="chats.html" style="flex:1;color:#e9edef;text-decoration:none;text-align:center;padding-top:8px;font:12px Arial">💬<br>Chats</a>
 <a href="calls.html" style="flex:1;color:#e9edef;text-decoration:none;text-align:center;padding-top:8px;font:12px Arial">📞<br>Calls</a>
@@ -27,7 +27,7 @@ async function notify(title,body,url){
  try{
   const{initializeApp}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js');
   const{getAuth,onAuthStateChanged}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js');
-  const{getFirestore,collection,query,where,onSnapshot,getDoc,getDocs,doc}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
+  const{getFirestore,collection,query,where,onSnapshot,getDoc,getDocs,doc,updateDoc}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
   const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'},'notify');
   const auth=getAuth(app),db=getFirestore(app);
   let firstChats=true,firstCalls=true;
@@ -53,15 +53,31 @@ async function notify(title,body,url){
        notify('💬 +'+other,c.lastText||'New message','chats.html');
       }});
     });
+    let activeIncoming=null;
+    const incomingBox=document.getElementById('voxIncoming');
+    const onCallPage=location.pathname.endsWith('calls.html')||location.pathname.endsWith('call.html');
     onSnapshot(query(collection(db,'calls'),where('callee','==',phone)),s=>{
-     if(firstCalls){firstCalls=false;return}
      s.docChanges().forEach(ch=>{
-      if(ch.type=='added'){
-       const c=ch.doc.data();
-       if(['ringing','calling'].includes(c.status)&&clean(c.callee)===phone){
-        notify('📞 Incoming VoxChat Call','+'+clean(c.caller)+' is calling you','calls.html');
-       }
-      }});
+      const c=ch.doc.data(),id=ch.doc.id;
+      if(ch.type==='removed'||['ended','missed'].includes(c.status)){
+       if(activeIncoming===id){activeIncoming=null;if(incomingBox)incomingBox.style.display='none'}
+       return;
+      }
+      if(!['ringing','calling'].includes(c.status)||clean(c.callee)!==phone)return;
+      const created=c.createdAt?.toDate?c.createdAt.toDate().getTime():0;
+      if(created&&Date.now()-created>120000)return;
+      if(!onCallPage&&incomingBox){
+       activeIncoming=id;
+       document.getElementById('voxCaller').textContent='Incoming call from +'+clean(c.caller);
+       incomingBox.style.display='block';
+       document.getElementById('voxAccept').onclick=()=>{location.href='call.html?from='+clean(c.caller)+'&type='+(c.type||'voice')};
+       document.getElementById('voxReject').onclick=async()=>{
+        try{await updateDoc(doc(db,'calls',id),{status:'ended'})}catch(e){}
+        incomingBox.style.display='none';activeIncoming=null;
+       };
+      }
+      if(document.hidden)notify('📞 Incoming VoxChat Call','+'+clean(c.caller)+' is calling you','calls.html');
+     });
     },()=>{});
    }catch(e){}
   });

@@ -1,0 +1,114 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoxChat Communities</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial}
+.app{max-width:650px;margin:auto;padding:16px 16px 110px}
+h1{font-size:24px;margin:6px 0 18px}
+.card{background:#202c33;border-radius:16px;padding:16px;margin:12px 0;cursor:pointer}
+.row{display:flex;align-items:center;gap:13px}
+.avatar{width:52px;height:52px;border-radius:16px;background:#7047ff;display:flex;align-items:center;justify-content:center;font-size:23px;font-weight:700;flex:none}
+.card b{display:block;font-size:17px}.card small{color:#8696a0;line-height:1.5}
+input{width:100%;border:0;border-radius:12px;background:#202c33;color:#fff;padding:14px;margin:6px 0;font-size:15px}
+.btn{border:0;border-radius:24px;padding:13px 18px;background:#00a884;color:#fff;font-weight:700;margin:6px 4px}
+.purple{background:#7047ff}.danger{background:#e53935}
+.muted{color:#8696a0}
+#chatBox{display:none}
+#msgs{display:flex;flex-direction:column;gap:8px;padding:10px 0 90px}
+.msg{max-width:85%;padding:10px 13px;border-radius:13px;background:#202c33;line-height:1.5;white-space:pre-wrap;word-wrap:break-word}
+.me{align-self:flex-end;background:#005c4b}
+.msg small{display:block;color:#25d366;font-weight:700;margin-bottom:3px}
+#bar{position:fixed;left:0;right:0;bottom:72px;max-width:650px;margin:auto;padding:10px;display:none;gap:8px;background:#0b141a}
+#bar input{flex:1;border-radius:26px;margin:0}
+#bar button{width:52px;height:52px;border:0;border-radius:50%;background:#00a884;color:#fff;font-size:21px;flex:none}
+</style></head><body><div class="app">
+<div id="home">
+<h1>Communities</h1>
+<div class="card" style="cursor:default">
+<div class="row"><div class="avatar">＋</div>
+<div><b>Create community</b><small>Bring people together for school, church, family, business, anything.</small></div></div>
+<input id="cname" placeholder="Community name">
+<input id="cdesc" placeholder="Description">
+<button class="btn" id="create">Create community</button>
+</div>
+<h3>All communities</h3>
+<div id="list"><p class="muted">Loading...</p></div>
+</div>
+<div id="chatBox">
+<button class="btn purple" id="back">← Back</button>
+<h1 id="chatTitle"></h1>
+<p class="muted" id="chatDesc"></p>
+<div id="msgs"></div>
+</div>
+</div>
+<div id="bar"><input id="text" placeholder="Message community..."><button id="send">➤</button></div>
+<script type="module">
+import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getFirestore,collection,addDoc,onSnapshot,query,orderBy,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
+const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i);
+let myPhone='',current=null,unsub=null;
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+onAuthStateChanged(auth,u=>{
+ if(u)myPhone=u.email.split('@')[0];
+});
+onSnapshot(query(collection(db,'communities'),orderBy('createdAt','desc')),s=>{
+ if(s.empty){$('list').innerHTML='<p class="muted">No community yet. Create the first one.</p>';return}
+ $('list').innerHTML='';
+ s.forEach(d=>{
+  const c=d.data(),div=document.createElement('div');
+  div.className='card';
+  div.innerHTML=`<div class="row"><div class="avatar">${esc((c.name||'?')[0]).toUpperCase()}</div>
+  <div><b>${esc(c.name)}</b><small>${esc(c.desc||'No description')}<br>Created by +${esc(c.owner||'')}</small></div></div>`;
+  div.onclick=()=>openChat(d.id,c);
+  $('list').appendChild(div);
+ });
+},e=>{$('list').innerHTML='<p class="muted">Error: '+esc(e.message)+'</p>'});
+$('create').onclick=async()=>{
+ const name=$('cname').value.trim(),desc=$('cdesc').value.trim();
+ if(!name)return alert('Write community name');
+ if(!myPhone)return alert('Sign in first from Chats page');
+ try{
+  await addDoc(collection(db,'communities'),{name,desc,owner:myPhone,createdAt:serverTimestamp()});
+  $('cname').value='';$('cdesc').value='';
+  alert('Community created ✅');
+ }catch(e){alert(e.message)}
+};
+function openChat(id,c){
+ current=id;
+ $('home').style.display='none';
+ $('chatBox').style.display='block';
+ $('bar').style.display='flex';
+ $('chatTitle').textContent=c.name;
+ $('chatDesc').textContent=c.desc||'';
+ if(unsub)unsub();
+ unsub=onSnapshot(query(collection(db,'communities',id,'messages'),orderBy('createdAt','asc')),s=>{
+  $('msgs').innerHTML=s.empty?'<p class="muted">No message yet. Start conversation.</p>':'';
+  s.forEach(d=>{
+   const m=d.data(),div=document.createElement('div');
+   div.className='msg'+(m.sender==myPhone?' me':'');
+   div.innerHTML=`<small>+${esc(m.sender)}</small>${esc(m.text)}`;
+   $('msgs').appendChild(div);
+  });
+  scrollTo(0,document.body.scrollHeight);
+ });
+}
+$('back').onclick=()=>{
+ $('home').style.display='block';
+ $('chatBox').style.display='none';
+ $('bar').style.display='none';
+ current=null;if(unsub)unsub();
+};
+async function send(){
+ const text=$('text').value.trim();
+ if(!text||!current)return;
+ if(!myPhone)return alert('Sign in first from Chats page');
+ $('text').value='';
+ try{
+  await addDoc(collection(db,'communities',current,'messages'),
+  {text,sender:myPhone,createdAt:serverTimestamp()});
+ }catch(e){alert(e.message)}
+}
+$('send').onclick=send;
+$('text').onkeydown=e=>{if(e.key=='Enter')send()};
+</script><script src="nav.js"></script></body></html>

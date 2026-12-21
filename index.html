@@ -3,38 +3,61 @@
 h1{color:#00a884;text-align:center}.card{background:#1f2c34;border-radius:14px;padding:18px;max-width:420px;margin:auto}
 input{width:100%;box-sizing:border-box;background:#0b141a;border:1px solid #ffffff22;border-radius:9px;color:#fff;padding:14px;margin:7px 0;font-size:16px}
 button{width:100%;border:0;border-radius:9px;padding:14px;margin-top:10px;background:#00a884;color:#fff;font-weight:700;font-size:16px}
-.blue{background:#1976d2}#msg{color:#ffb74d;min-height:22px}</style></head><body>
+.blue{background:#1976d2}.link{background:none;color:#00a884}#msg{color:#ffb74d;min-height:22px}</style></head><body>
 <h1>💬 VoxChat</h1><div class="card">
 <input id="name" placeholder="Your name">
 <input id="num" placeholder="Phone number e.g. 0803..." inputmode="tel">
+<input id="email" placeholder="Email address" type="email">
 <input id="pass" type="password" placeholder="Password (6+ characters)">
 <p id="msg"></p>
 <button id="login">Sign in</button>
 <button id="create" class="blue">Create account</button>
+<button id="forgot" class="link">Forgot password?</button>
 </div>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import{getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getFirestore,doc,setDoc,getDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),$=i=>document.getElementById(i);
-function email(){let d=$('num').value.replace(/\D/g,'');
+const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i);
+function number(){let d=$('num').value.replace(/\D/g,'');
  if(d.startsWith('0'))d='234'+d.slice(1);
- if(d.length!=13)throw Error('Enter correct 11-digit number e.g. 0803...');
- return d+'@voxchat.app'}
-function check(){if($('pass').value.length<6)throw Error('Password must reach 6 characters')}
-async function go(create){
- try{$('msg').textContent='Wait...';check();
-  if(create)await createUserWithEmailAndPassword(auth,email(),$('pass').value);
-  else await signInWithEmailAndPassword(auth,email(),$('pass').value);
-  localStorage.setItem('voxname',$('name').value.trim());
-  location.href='chats.html';
- }catch(e){
-  $('msg').textContent=
-   e.code=='auth/email-already-in-use'?'Account don already dey. Tap Sign in with your correct password.':
-   e.code=='auth/invalid-credential'?'Account no dey or password wrong. First tap Create account.':
-   e.message;
- }
+ if(d.length!=13)throw Error('Enter correct 11-digit number');
+ return d}
+async function save(u){
+ let n=number();
+ await setDoc(doc(db,'users',u.uid),{name:$('name').value.trim(),number:n,email:$('email').value.trim()},{merge:true});
+ localStorage.setItem('voxnumber',n);
+ localStorage.setItem('voxname',$('name').value.trim());
 }
-$('login').onclick=()=>go(false);
-$('create').onclick=()=>go(true);
+$('create').onclick=async()=>{
+ try{$('msg').textContent='Creating account...';
+  if($('pass').value.length<6)throw Error('Password must reach 6 characters');
+  number();
+  const r=await createUserWithEmailAndPassword(auth,$('email').value.trim(),$('pass').value);
+  await save(r.user);
+  await sendEmailVerification(r.user);
+  $('msg').textContent='✅ Account created. Check your email, tap verification link. Then Sign in.';
+ }catch(e){$('msg').textContent=e.code=='auth/email-already-in-use'?'Email don already get account. Tap Sign in or Forgot password.':e.message}
+};
+$('login').onclick=async()=>{
+ try{$('msg').textContent='Signing in...';
+  const r=await signInWithEmailAndPassword(auth,$('email').value.trim(),$('pass').value);
+  if(!r.user.emailVerified){
+   await sendEmailVerification(r.user);
+   $('msg').textContent='📧 Verify your email first. We don send link again, check inbox/spam.';
+   return;
+  }
+  const p=await getDoc(doc(db,'users',r.user.uid));
+  if(p.exists()){localStorage.setItem('voxnumber',p.data().number);localStorage.setItem('voxname',p.data().name||'')}
+  else await save(r.user);
+  location.href='chats.html';
+ }catch(e){$('msg').textContent=e.code=='auth/invalid-credential'?'Email or password wrong. Or tap Forgot password.':e.message}
+};
+$('forgot').onclick=async()=>{
+ try{if(!$('email').value.trim())throw Error('Enter your email first');
+  await sendPasswordResetEmail(auth,$('email').value.trim());
+  $('msg').textContent='📧 Password reset link don go your email. Check inbox/spam.';
+ }catch(e){$('msg').textContent=e.message}
+};
 </script><script src="nav.js?v=24"></script></body></html>

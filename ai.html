@@ -240,7 +240,7 @@ async function ask(question,file,box){
     method:'POST',
     headers:{'Content-Type':'application/json','x-goog-api-key':key},
     signal:controller.signal,
-    body:JSON.stringify({contents:[{parts}],generationConfig:{maxOutputTokens:768,thinkingConfig:{thinkingLevel:'MINIMAL'}}})
+    body:JSON.stringify({contents:[{parts}],generationConfig:{maxOutputTokens:768,thinkingConfig:{thinkingLevel:model==='gemini-3.5-flash-lite'?'MINIMAL':'LOW'}}})
    });
    clearTimeout(requestTimer);
    if(!res.ok){

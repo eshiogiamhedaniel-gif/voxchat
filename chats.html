@@ -215,10 +215,10 @@ onAuthStateChanged(auth,async u=>{
    const matches=await getDocs(query(collection(db,'users'),where('uid','==',u.uid)));
    if(!matches.empty)profile={...profile,...matches.docs[0].data()};
   }
-  me=clean(profile.number||profile.phone||profile.phoneNumber||u.phoneNumber||localStorage.getItem('voxnumber')||'');
+  me=clean(profile.number||profile.phone||profile.phoneNumber||u.phoneNumber||(localStorage.getItem('voxuid')===u.uid?localStorage.getItem('voxnumber'):'')||'');
   if(!me)throw new Error('Your phone number is not saved. Return to the login page and use Restore account to add it.');
   await setDoc(doc(db,'users',u.uid),{uid:u.uid,number:me},{merge:true});
-  localStorage.setItem('voxnumber',me);
+  localStorage.setItem('voxnumber',me);localStorage.setItem('voxuid',u.uid);
   if(profile.name)localStorage.setItem('voxname',profile.name);
   presence(true);list();
  }catch(e){main.innerHTML='<p class="muted">Could not load your account: '+esc(e.message)+'</p>'}

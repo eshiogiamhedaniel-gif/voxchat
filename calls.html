@@ -68,7 +68,8 @@ function stopRing(){
  try{osc&&osc.stop()}catch(e){}
  osc=null;gain=null;document.title='VoxChat Calls';
 }
-document.body.addEventListener('click',()=>{unlockAudio();if(currentCall)startRing()},{once:true});\ndocument.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentCall)startRing()});
+document.body.addEventListener('click',()=>{unlockAudio();if(currentCall)startRing()},{once:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentCall)startRing()});
 window.callNum=(phone,type)=>location.href='call.html?to='+clean(phone)+'&type='+type;
 window.openSheet=()=>{const s=$('sheet');s.style.display='block';
 s.innerHTML=`<h3>Save number</h3><input id="cname" placeholder="Person name">

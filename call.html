@@ -102,7 +102,8 @@ function drawTranscript(){
   const row=document.createElement('div');row.className='transcript-line '+(x.from==my?'me':'');
   const who=document.createElement('b');who.textContent=(x.from==my?myName:contactName(x.from,x.fromName))+': ';
   const words=document.createElement('span');words.textContent=x.text;
-  row.append(who,words);body.appendChild(row);
+  const stamp=document.createElement('small');stamp.textContent='  '+new Date(x.t||Date.now()).toLocaleTimeString();stamp.style.color='#9aabb4';stamp.style.fontSize='11px';
+  row.append(who,words,stamp);body.appendChild(row);
  });
 }
 function drawLines(){
@@ -165,7 +166,17 @@ document.body.addEventListener('click',()=>{
 });
 $('transcriptBtn').onclick=()=>{$('transcriptPanel').classList.toggle('open');$('menu').style.display='none';drawTranscript()};
 $('closeTranscript').onclick=()=>$('transcriptPanel').classList.remove('open');
-$('copyTranscript').onclick=async()=>{const arr=[...lines.values()].filter(x=>x.text).sort((a,b)=>a.t-b.t);const text=arr.map(x=>(x.from==my?myName:contactName(x.from,x.fromName))+': '+x.text).join('\\n');if(!text)return toast('No transcript to copy yet');try{await navigator.clipboard.writeText(text);toast('Transcript copied')}catch(e){toast('Copy not supported in this browser')}};
+$('copyTranscript').onclick=async()=>{
+ const arr=[...lines.values()].filter(x=>x.text).sort((a,b)=>a.t-b.t);
+ const text=arr.map(x=>'['+new Date(x.t||Date.now()).toLocaleTimeString()+'] '+(x.from==my?myName:contactName(x.from,x.fromName))+': '+x.text).join('\n');
+ if(!text)return toast('No transcript to copy yet');
+ try{await navigator.clipboard.writeText(text);toast('Transcript copied')}
+ catch(e){
+  const area=document.createElement('textarea');area.value=text;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();
+  try{document.execCommand('copy');toast('Transcript copied')}catch(err){toast('Copy not supported in this browser')}
+  area.remove();
+ }
+};
 $('ccBtn').onclick=()=>{
  ccOn=!ccOn;
  $('ccBtn').textContent='💬 Live transcription: '+(ccOn?'ON':'OFF');

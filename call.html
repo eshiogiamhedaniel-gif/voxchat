@@ -42,7 +42,7 @@ button{border:0;background:none;color:#fff;font:11px Arial;cursor:pointer}
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,doc,setDoc,updateDoc,getDocs,deleteDoc,collection,addDoc,onSnapshot,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getFirestore,doc,setDoc,updateDoc,getDocs,deleteDoc,collection,addDoc,onSnapshot,serverTimestamp,getDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i);
 const q=new URLSearchParams(location.search);
@@ -159,8 +159,12 @@ async function cleanOld(){
  }
 }
 async function start(user){
- my=clean(user.email.split('@')[0]);
- myName=user.displayName||localStorage.getItem('voxname_'+my)||'You';
+ const profileSnap=await getDoc(doc(db,'users',user.uid));
+ const profile=profileSnap.exists()?profileSnap.data():{};
+ my=clean(localStorage.getItem('voxnumber')||profile.number||'');
+ if(!my){toast('Your phone number is missing. Please sign in again.');location.href='index.html';return}
+ myName=profile.name||localStorage.getItem('voxname')||user.displayName||'You';
+ localStorage.setItem('voxnumber',my);
  peerName=contactName(peer,peerName);
  $('name').textContent=peerName;
  $('avatar').textContent=(peerName[0]||'?').toUpperCase();

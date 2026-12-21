@@ -149,20 +149,26 @@
     }
     async function saveProfile(user){
       const phone=getPhone(),name=$('name').value.trim();
-      await setDoc(doc(db,'users',user.uid),{name,number:phone,email:$('email').value.trim()},{merge:true});
+      const profile={uid:user.uid,name,number:phone,email:$('email').value.trim(),status:'active',createdAt:Date.now()};
+      await setDoc(doc(db,'users',user.uid),profile,{merge:true});
+      await setDoc(doc(db,'users',phone),profile,{merge:true});
       localStorage.setItem('voxnumber',phone);
       localStorage.setItem('voxname',name);
     }
     async function checkAccount(user){
-      const profile=await getDoc(doc(db,'users',user.uid));
-      if(profile.exists()&&(profile.data().suspended||profile.data().deleted)){
+      const uidSnap=await getDoc(doc(db,'users',user.uid));
+      const uidProfile=uidSnap.exists()?uidSnap.data():{};
+      const phone=digits(localStorage.getItem('voxnumber')||uidProfile.number||'');
+      const phoneSnap=phone?await getDoc(doc(db,'users',phone)):null;
+      const profile=phoneSnap&&phoneSnap.exists()?phoneSnap.data():uidProfile;
+      const status=String(profile.status||'active').toLowerCase();
+      if(profile.suspended||profile.deleted||status==='suspended'||status==='banned'||status==='deleted'){
         await signOut(auth);
-        throw new Error('This account has been suspended or deleted. Please contact VoxChat support.');
+        localStorage.removeItem('voxnumber');localStorage.removeItem('voxname');
+        throw new Error(profile.suspensionMessage||'This account is not active. Please contact VoxChat support.');
       }
-      if(profile.exists()){
-        localStorage.setItem('voxnumber',profile.data().number||'');
-        localStorage.setItem('voxname',profile.data().name||'');
-      }
+      if(phone)localStorage.setItem('voxnumber',phone);
+      if(profile.name)localStorage.setItem('voxname',profile.name);
     }
     $('loginTab').addEventListener('click',()=>setMode('login'));
     $('signupTab').addEventListener('click',()=>setMode('signup'));

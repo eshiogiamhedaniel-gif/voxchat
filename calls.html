@@ -30,7 +30,7 @@ input{width:100%;box-sizing:border-box;border:0;border-radius:12px;background:#2
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,collection,query,where,onSnapshot,doc,updateDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getFirestore,collection,query,where,onSnapshot,doc,updateDoc,getDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
 let user,myPhone='',contacts=[],recent=[],currentCall=null,debugMsg='Starting listener...';
@@ -144,14 +144,17 @@ function listen(){
   recent=[...recent.filter(c=>clean(c.callee)==myPhone),...mine]
    .sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));draw();},()=>{});
 }
-function login(){main.innerHTML=`<h3>Sign in</h3>
-<input id="phone" type="tel" placeholder="Your phone number">
-<input id="pass" type="password" placeholder="Password">
-<p id="err" class="muted"></p><button class="btn" id="go">Sign in</button>`;
-$('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,clean($('phone').value)+'@voxchat.app',$('pass').value)}
-catch(e){$('err').textContent=e.message}};}
-onAuthStateChanged(auth,u=>{user=u;
- if(u){myPhone=clean(u.email.split('@')[0]);load();draw();listen()}
- else login()});
-setTimeout(()=>{if(!user)login()},5000);
+onAuthStateChanged(auth,async u=>{
+ user=u;
+ if(!u){main.innerHTML='<p class="muted">Sign in with your VoxChat account first. <a href="index.html" style="color:#00a884">Go to login</a></p>';return}
+ try{
+  const snap=await getDoc(doc(db,'users',u.uid));
+  const profile=snap.exists()?snap.data():{};
+  myPhone=clean(localStorage.getItem('voxnumber')||profile.number||'');
+  if(!myPhone)throw new Error('Your phone number is missing. Sign out and sign in again.');
+  localStorage.setItem('voxnumber',myPhone);
+  if(profile.name)localStorage.setItem('voxname',profile.name);
+  load();draw();listen();
+ }catch(e){main.innerHTML='<p class="muted">Could not load your VoxChat account: '+esc(e.message)+' <a href="index.html" style="color:#00a884">Return to login</a></p>'}
+});
 </script><script src="nav.js"></script></body></html>

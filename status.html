@@ -1,121 +1,51 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VoxChat Status</title><style>
-body{margin:0;background:#0d102d;color:#fff;font:15px Arial}.app{max-width:600px;margin:auto;padding:16px}
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoxChat Updates</title><style>
+body{margin:0;background:#0d102d;color:#fff;font:15px Arial}
+.app{max-width:600px;margin:auto;padding:16px 16px 90px}
 .card{background:#171b42;border:1px solid #30365f;border-radius:16px;padding:16px;margin:12px 0}
 input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
 .btn{border:0;border-radius:12px;padding:12px 15px;background:#7047ff;color:#fff;font-weight:700}
-.grey{background:#292f5d}.muted{color:#aeb4d7;font-size:13px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.thumb{aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:#000;cursor:pointer;position:relative}
-.thumb img,.thumb video{width:100%;height:100%;object-fit:cover}
-.thumb span{position:absolute;left:6px;bottom:6px;font-size:11px;text-shadow:0 1px 3px #000}
-.thumb .stk{left:auto;right:6px;bottom:auto;top:6px;font-size:28px}
-.media{position:relative}.media img,.media video{width:100%;max-height:75vh;object-fit:contain;background:#000;border-radius:16px}
-.media .stk{position:absolute;right:14px;top:14px;font-size:72px;text-shadow:0 3px 8px #000}
-.emo{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
-.emo button{font-size:26px;background:#252a56;border:0;border-radius:12px;padding:6px 8px;cursor:pointer}
-.emo button.sel{outline:3px solid #7047ff}
-.react button{font-size:30px;padding:8px 10px}
-a{color:#79cfff}
-</style></head><body><div class="app"><h1>〽 VoxChat Status</h1>
-<p><a href="./">← Back to calls</a></p><main id="main">Loading...</main></div>
+.muted{color:#aeb4d7;font-size:13px}
+.status{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #2b3160}
+.avatar{width:50px;height:50px;border-radius:50%;background:#7047ff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:21px;flex:none}
+</style></head><body><div class="app">
+<h1>🔴 Updates</h1><main id="main">Loading...</main></div>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,collection,addDoc,doc,setDoc,getDocs,query,orderBy,onSnapshot,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getFirestore,collection,addDoc,query,orderBy,onSnapshot,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
-let user,posts=[],sticker='';
-const EMO=['😀','😂','🤣','😍','🥰','😎','🤔','🥳','😭','🔥','❤️','💯','👏','🙏','👍','🎉','⭐','🌹','⚽','🎵'];
-const STK=['🔥','❤️','😂','😎','🥳','👑','💯','⭐','🎉','🌹','⚽','🎵','🚀','🐶','🦁','🍕','💎','🙏'];
-const REACT=['❤️','😂','🔥','👏','😮','😢','🙏','😍'];
+let user,myPhone='';
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const clean=p=>{let d=p.replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
+const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 function login(){main.innerHTML=`<div class="card"><h3>Sign in</h3>
- <input id="phone" type="tel" placeholder="Phone number">
- <input id="pass" type="password" placeholder="Password">
- <p id="err" class="muted"></p><button class="btn" id="go">Sign in</button></div>`;
- $('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,clean($('phone').value)+'@voxchat.app',$('pass').value)}
- catch(e){$('err').textContent=e.message}};}
-window.addEmo=e=>{$('cap').value+=e;$('cap').focus()};
-window.pickStk=e=>{sticker=sticker==e?'':e;
- document.querySelectorAll('#stks button').forEach(b=>b.classList.toggle('sel',b.textContent==sticker));
- $('stkMsg').textContent=sticker?'Sticker: '+sticker:'No sticker';};
-function home(){main.innerHTML=`<div class="card"><h3>Post status</h3>
- <input id="file" type="file" accept="image/*,video/*">
- <input id="cap" placeholder="Write caption...">
- <div class="muted">Emoji for caption:</div>
- <div class="emo">${EMO.map(e=>`<button onclick="addEmo('${e}')">${e}</button>`).join('')}</div>
- <div class="muted">Sticker on picture:</div>
- <div class="emo" id="stks">${STK.map(e=>`<button onclick="pickStk('${e}')">${e}</button>`).join('')}</div>
- <p id="stkMsg" class="muted">No sticker</p>
- <button class="btn" id="post">Post to status</button>
- <p id="msg" class="muted">Video short, under 700KB.</p></div>
- <div id="viewer"></div><h3>Recent status</h3><div id="feed" class="grid"></div>`;
- $('post').onclick=post;
- onSnapshot(query(collection(db,'statuses'),orderBy('createdAt','desc')),s=>{
-  posts=[];const day=Date.now()-86400000;
-  s.forEach(d=>{const x=d.data();if(x.createdAt&&x.createdAt.toMillis()>day)posts.push({id:d.id,...x})});
-  $('feed').innerHTML=posts.length?posts.map((p,i)=>`<div class="thumb" onclick="viewPost(${i})">
-   ${p.type=='video'?`<video src="${p.data}" muted></video>`:`<img src="${p.data}">`}
-   ${p.sticker?`<span class="stk">${p.sticker}</span>`:''}
-   <span>${esc(p.name)}${p.reposted?' ↻':''}</span></div>`).join(''):'<p class="muted">No status yet.</p>';
- },e=>{$('feed').innerHTML='<p class="muted">'+esc(e.message)+'</p>'});}
-async function loadReactions(p){
- const r=await getDocs(collection(db,'statuses',p.id,'reactions'));
- const list=[];r.forEach(d=>list.push(d.data()));
- const counts={};list.forEach(x=>counts[x.emoji]=(counts[x.emoji]||0)+1);
- const summary=Object.entries(counts).map(([e,n])=>e+' '+n).join('  ');
- $('reactions').innerHTML=(summary?'<b>'+summary+'</b><br>':'')+
-  list.map(x=>x.emoji+' '+esc(x.name)).join('<br>');
-}
-window.react=async(i,e)=>{const p=posts[i];
- try{await setDoc(doc(db,'statuses',p.id,'reactions',user.uid),
-  {emoji:e,name:user.displayName||'VoxChat user',at:serverTimestamp()});
-  await loadReactions(p);
- }catch(err){alert(err.message)}};
-window.viewPost=async i=>{const p=posts[i];
- $('viewer').innerHTML=`<div class="card"><b>${esc(p.name)}</b>
- ${p.reposted?`<div class="muted">Reposted from ${esc(p.originalName)}</div>`:''}
- <div class="media">${p.type=='video'?`<video src="${p.data}" controls autoplay playsinline></video>`:`<img src="${p.data}">`}
- ${p.sticker?`<div class="stk">${p.sticker}</div>`:''}</div>
- <p style="font-size:19px">${esc(p.caption)}</p>
- <div class="muted">React:</div>
- <div class="emo react">${REACT.map(e=>`<button onclick="react(${i},'${e}')">${e}</button>`).join('')}</div>
- <div id="reactions" class="muted"></div>
- <p><button class="btn" onclick="repost(${i})">↻ Repost</button>
- <button class="btn grey" onclick="document.getElementById('viewer').innerHTML=''">Close</button></p>
- <div id="viewers" class="muted"></div></div>`;
- scrollTo({top:0,behavior:'smooth'});
- try{await loadReactions(p);
-  if(p.uid!=user.uid)await setDoc(doc(db,'statuses',p.id,'views',user.uid),
-   {name:user.displayName||'VoxChat user',at:serverTimestamp()});
-  if(p.uid==user.uid){
-   const v=await getDocs(collection(db,'statuses',p.id,'views'));
-   const names=[];v.forEach(d=>names.push(d.data().name));
-   $('viewers').innerHTML='👁 Viewed by '+names.length+(names.length?':<br>'+names.map(esc).join('<br>'):'');
-  }
- }catch(e){$('viewers').textContent=e.message}};
-window.repost=async i=>{const p=posts[i];
- try{await addDoc(collection(db,'statuses'),{uid:user.uid,name:user.displayName||'VoxChat user',
-  type:p.type,data:p.data,[STRIPPED]
-  originalName:p.originalName||p.name,createdAt:serverTimestamp()});
-  alert('Reposted!');
- }catch(e){alert(e.message)}};
-function readFile(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)})}
-async function shrinkImage(f){const url=await readFile(f),img=new Image();
- await new Promise(r=>{img.onload=r;img.src=url});
- const scale=Math.min(1,800/Math.max(img.width,img.height));
- const c=document.createElement('canvas');c.width=img.width*scale;c.height=img.height*scale;
- c.getContext('2d').drawImage(img,0,0,c.width,c.height);
- return c.toDataURL('image/jpeg',0.72);}
-async function post(){const f=$('file').files[0];if(!f)return alert('Choose picture or video first');
- try{$('msg').textContent='Posting...';
-  const isVideo=f.type.startsWith('video');
-  if(isVideo&&f.size>700000)throw Error('Video too big. Under 700KB.');
-  const data=isVideo?await readFile(f):await shrinkImage(f);
-  await addDoc(collection(db,'statuses'),{uid:user.uid,name:user.displayName||'VoxChat user',
-   type:isVideo?'video':'image',data,[STRIPPED]
-  $('file').value='';$('cap').value='';sticker='';$('msg').textContent='Status posted!';
- }catch(e){$('msg').textContent=e.message}}
-onAuthStateChanged(auth,u=>{user=u;u?home():login()});setTimeout(()=>{if(!user)login()},5000);
+<input id="phone" type="tel" placeholder="Your phone number">
+<input id="pass" type="password" placeholder="Password">
+<p id="err" class="muted"></p><button class="btn" id="go">Sign in</button></div>`;
+$('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,clean($('phone').value)+'@voxchat.app',$('pass').value)}
+catch(e){$('err').textContent=e.message}};}
+function home(){myPhone=user.email.split('@')[0];
+main.innerHTML=`
+<div class="card"><h3>My status</h3>
+<input id="text" placeholder="Write status...">
+<button class="btn" id="post">Post status</button>
+<p id="msg" class="muted"></p></div>
+<div class="card"><h3>Recent updates</h3><div id="list">Loading...</div></div>`;
+$('post').onclick=async()=>{const t=$('text').value.trim();if(!t)return;
+ try{await addDoc(collection(db,'statuses'),
+ {phone:myPhone,name:user.displayName||myPhone,text:t,createdAt:serverTimestamp()});
+ $('text').value='';$('msg').textContent='Posted ✅';}
+ catch(e){$('msg').textContent='Error: '+e.message}};
+onSnapshot(query(collection(db,'statuses'),orderBy('createdAt','desc')),
+s=>{let html='';s.forEach(d=>{const m=d.data();
+ html+=`<div class="status"><div class="avatar">${esc((m.name||'?')[0]).toUpperCase()}</div>
+ <div><b>${esc(m.name)}</b><br><span class="muted">+${esc(m.phone)}</span>
+ <div>${esc(m.text)}</div></div></div>`;});
+ $('list').innerHTML=html||'<p class="muted">No status yet. Post first one.</p>';},
+e=>{$('list').innerHTML='Error: '+e.message});}
+let done=false;
+onAuthStateChanged(auth,u=>{if(done)return;done=true;user=u;u?home():login();});
+setTimeout(()=>{if(!done){done=true;login();}},4000);
 </script><script src="nav.js"></script></body></html>

@@ -1,124 +1,226 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VoxChat</title>
-<style>body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial;padding:22px 16px 90px}
-h1{color:#00a884;text-align:center}.card{background:#1f2c34;border-radius:14px;padding:18px;max-width:420px;margin:auto}
-input,select{width:100%;box-sizing:border-box;background:#0b141a;border:1px solid #ffffff22;border-radius:9px;color:#fff;padding:14px;margin:7px 0;font-size:16px}
-.phone{display:flex;gap:8px}.phone select{width:42%}.phone input{flex:1;min-width:0}
-button{width:100%;border:0;border-radius:9px;padding:14px;margin-top:10px;background:#00a884;color:#fff;font-weight:700;font-size:16px}
-.blue{background:#1976d2}.link{background:none;color:#00a884}#msg{color:#ffb74d;min-height:22px}
-#loading{text-align:center;color:#8696a0;margin-top:40px}
-</style></head><body>
-<h1>💬 VoxChat</h1>
-<p id="loading">Checking login...</p>
-<div class="card" id="card" style="display:none">
-<input id="name" placeholder="Your name">
-<div class="phone">
-<select id="country"></select>
-<input id="num" placeholder="Phone number" inputmode="tel">
-</div>
-<input id="email" placeholder="Email address" type="email">
-<input id="pass" type="password" placeholder="Password (6+ characters)">
-<p id="msg"></p>
-<button id="login">Sign in</button>
-<button id="create" class="blue">Create account</button>
-<button id="forgot" class="link">Forgot password?</button>
-</div>
-<script type="module">
-import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import{getAuth,setPersistence,browserLocalPersistence,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,doc,setDoc,getDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i);
-await setPersistence(auth,browserLocalPersistence);
-const countries=[['Nigeria','234'],['Ghana','233'],['Kenya','254'],['South Africa','27'],['Egypt','20'],['Morocco','212'],['Algeria','213'],['Tunisia','216'],['Cameroon','237'],['Ivory Coast','225'],['Senegal','221'],['Mali','223'],['Burkina Faso','226'],['Niger','227'],['Togo','228'],['Benin','229'],['Uganda','256'],['Tanzania','255'],['Ethiopia','251'],['Angola','244'],['Zambia','260'],['Zimbabwe','263'],['Mozambique','258'],['Madagascar','261'],['DR Congo','243'],['Congo','242'],['Gabon','241'],['Liberia','231'],['Sierra Leone','232'],['Guinea','224'],['Rwanda','250'],['Somalia','252'],['Sudan','249'],['Libya','218'],['USA / Canada','1'],['Mexico','52'],['Brazil','55'],['Argentina','54'],['Colombia','57'],['Chile','56'],['Peru','51'],['Venezuela','58'],['Jamaica','1876'],['Trinidad and Tobago','1868'],['Bahamas','1242'],['Barbados','1246'],['UK','44'],['Ireland','353'],['France','33'],['Germany','49'],['Italy','39'],['Spain','34'],['Portugal','351'],['Netherlands','31'],['Belgium','32'],['Switzerland','41'],['Austria','43'],['Sweden','46'],['Norway','47'],['Denmark','45'],['Finland','358'],['Poland','48'],['Ukraine','380'],['Russia','7'],['Turkey','90'],['Greece','30'],['Romania','40'],['Hungary','36'],['Czech Republic','420'],['Slovakia','421'],['Croatia','385'],['Serbia','381'],['Bulgaria','359'],['Lithuania','370'],['Latvia','371'],['Estonia','372'],['Iceland','354'],['Luxembourg','352'],['Malta','356'],['Cyprus','357'],['Albania','355'],['Georgia','995'],['Armenia','374'],['Azerbaijan','994'],['Kazakhstan','7'],['Uzbekistan','998'],['India','91'],['Pakistan','92'],['Bangladesh','880'],['Sri Lanka','94'],['Nepal','977'],['China','86'],['Japan','81'],['South Korea','82'],['Indonesia','62'],['Malaysia','60'],['Singapore','65'],['Thailand','66'],['Vietnam','84'],['Philippines','63'],['Myanmar','95'],['Cambodia','855'],['Laos','856'],['Hong Kong','852'],['Taiwan','886'],['Mongolia','976'],['Afghanistan','93'],['Iran','98'],['Iraq','964'],['Saudi Arabia','966'],['UAE','971'],['Qatar','974'],['Kuwait','965'],['Oman','968'],['Bahrain','973'],['Jordan','962'],['Lebanon','961'],['Israel','972'],['Palestine','970'],['Yemen','967'],['Syria','963'],['Australia','61'],['New Zealand','64'],['Fiji','679'],['Papua New Guinea','675']];
-const sel=$('country');
-countries.forEach(([name,code])=>{
- const o=document.createElement('option');
- o.value=code;o.textContent=name+' +'+code;
- sel.appendChild(o);
-});
-sel.value='234';
-$('num').addEventListener('input',()=>{
- const v=$('num').value.trim();
- if(v.startsWith('+')){
-  const digits=v.replace(/\D/g,'');
-  const match=[...countries].sort((a,b)=>b[1].length-a[1].length)
-   .find(c=>digits.startsWith(c[1]));
-  if(match)sel.value=match[1];
- }
-});
-function number(){
- let v=$('num').value.trim(),d=v.replace(/\D/g,'');
- if(v.startsWith('+')){
-  if(d.length<8||d.length>15)throw Error('Enter correct phone number with country code');
-  return d;
- }
- if(d.startsWith('0'))d=d.slice(1);
- d=sel.value+d;
- if(d.length<8||d.length>15)throw Error('Enter correct phone number');
- return d;
-}
-async function save(u){
- const n=number();
- await setDoc(doc(db,'users',u.uid),{name:$('name').value.trim(),number:n,email:$('email').value.trim()},{merge:true});
- localStorage.setItem('voxnumber',n);
- localStorage.setItem('voxname',$('name').value.trim());
-}
-let checked=false;
-onAuthStateChanged(auth,async u=>{
- if(checked)return;checked=true;
- if(u&&u.emailVerified){
-  try{
-   const p=await getDoc(doc(db,'users',u.uid));
-   if(p.exists()&&(p.data().suspended||p.data().deleted)){
-    await signOut(auth);
-    $('loading').style.display='none';$('card').style.display='block';
-    $('msg').textContent='⛔ This account don suspend or delete.';
-    return;
-   }
-   if(p.exists()){
-    localStorage.setItem('voxnumber',p.data().number||'');
-    localStorage.setItem('voxname',p.data().name||'');
-   }
-  }catch(e){}
-  location.replace('chats.html');
-  return;
- }
- $('loading').style.display='none';
- $('card').style.display='block';
-});
-$('create').onclick=async()=>{
- try{$('msg').textContent='Creating account...';
-  if($('pass').value.length<6)throw Error('Password must reach 6 characters');
-  number();
-  const r=await createUserWithEmailAndPassword(auth,$('email').value.trim(),$('pass').value);
-  await save(r.user);
-  await sendEmailVerification(r.user);
-  $('msg').textContent='✅ Account created. Check your email, tap verification link. Then Sign in.';
- }catch(e){$('msg').textContent=e.code=='auth/email-already-in-use'?'Email don already get account. Tap Sign in or Forgot password.':e.message}
-};
-$('login').onclick=async()=>{
- try{$('msg').textContent='Signing in...';
-  const r=await signInWithEmailAndPassword(auth,$('email').value.trim(),$('pass').value);
-  if(!r.user.emailVerified){
-   await sendEmailVerification(r.user);
-   $('msg').textContent='📧 Verify your email first. We don send link again, check inbox/spam.';
-   return;
-  }
-  const p=await getDoc(doc(db,'users',r.user.uid));
-  if(p.exists()&&(p.data().suspended||p.data().deleted)){
-   await signOut(auth);
-   $('msg').textContent='⛔ This account don suspend or delete.';
-   return;
-  }
-  if(p.exists()){localStorage.setItem('voxnumber',p.data().number);localStorage.setItem('voxname',p.data().name||'')}
-  else await save(r.user);
-  location.href='chats.html';
- }catch(e){$('msg').textContent=e.code=='auth/invalid-credential'?'Email or password wrong. Or tap Forgot password.':e.message}
-};
-$('forgot').onclick=async()=>{
- try{if(!$('email').value.trim())throw Error('Enter your email first');
-  await sendPasswordResetEmail(auth,$('email').value.trim());
-  $('msg').textContent='📧 Password reset link don go your email. Check inbox/spam.';
- }catch(e){$('msg').textContent=e.message}
-};
-</script><script src="nav.js?v=24"></script></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="Sign in or create your VoxChat account. Your voice, your words, your connection.">
+  <title>Welcome to VoxChat</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1020;--panel:#121a2d;--panel2:#18233a;--line:#293651;--text:#f5f7ff;--muted:#9ba9c2;--purple:#8065ff;--cyan:#32d6c5;--danger:#ff8292}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;min-height:100dvh;background:radial-gradient(ellipse at 12% 10%,#1b2850 0,transparent 38%),radial-gradient(ellipse at 90% 90%,#123b43 0,transparent 32%),var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:24px}
+    button,input{font:inherit}
+    .shell{width:min(100%,980px);min-height:610px;display:grid;grid-template-columns:1fr 1fr;overflow:hidden;border:1px solid #ffffff15;border-radius:28px;background:#0e1628eF;box-shadow:0 28px 90px #0008}
+    .intro{position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:48px;background:linear-gradient(145deg,#1a2850 0%,#111d35 55%,#102c35 100%);overflow:hidden}
+    .intro:after{content:"";position:absolute;width:330px;height:330px;border:1px solid #ffffff18;border-radius:50%;right:-145px;bottom:-120px;box-shadow:0 0 0 32px #ffffff08,0 0 0 68px #ffffff05}
+    .brand{display:flex;align-items:center;gap:13px;position:relative;z-index:1}
+    .mark{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,var(--purple),var(--cyan));font-size:25px;font-weight:900;color:white;box-shadow:0 8px 24px #8065ff55}
+    .brand-name{font-size:22px;font-weight:800;letter-spacing:-.7px}
+    .brand-tag{font-size:11px;color:#b5c4df;letter-spacing:.2px}
+    .intro-copy{position:relative;z-index:1;margin:65px 0}
+    .eyebrow{display:inline-flex;align-items:center;gap:8px;color:#9eece3;font-size:11px;font-weight:800;letter-spacing:1.7px;text-transform:uppercase}
+    .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 14px var(--cyan)}
+    h1{font-size:clamp(36px,5vw,54px);line-height:1.08;letter-spacing:-2px;margin:20px 0 16px;max-width:420px}
+    .intro-copy p{color:#b8c5dc;max-width:360px;margin:0;font-size:15px;line-height:1.8}
+    .feature{display:flex;align-items:center;gap:12px;color:#d5def0;font-size:13px;position:relative;z-index:1}
+    .feature-icon{width:34px;height:34px;border-radius:11px;background:#ffffff12;display:grid;place-items:center;font-size:16px}
+    .form-side{padding:48px;display:flex;align-items:center;justify-content:center}
+    .form-wrap{width:100%;max-width:370px}
+    .mobile-brand{display:none}
+    .form-heading{margin-bottom:28px}
+    .form-heading h2{font-size:27px;letter-spacing:-.8px;margin:0 0 7px}
+    .form-heading p{margin:0;color:var(--muted);font-size:13px}
+    .switcher{display:grid;grid-template-columns:1fr 1fr;padding:4px;background:#0a1120;border:1px solid var(--line);border-radius:13px;margin:22px 0}
+    .switcher button{border:0;background:transparent;color:var(--muted);border-radius:10px;padding:10px;cursor:pointer;font-size:13px;font-weight:700}
+    .switcher button.active{background:#263451;color:white;box-shadow:0 2px 8px #0004}
+    .field{margin:15px 0}
+    label{display:block;font-size:12px;font-weight:700;color:#d7e0f0;margin-bottom:7px}
+    .input-wrap{position:relative}
+    input{width:100%;height:49px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:#0a1222;color:var(--text);outline:none;transition:border .18s,box-shadow .18s}
+    input::placeholder{color:#687891}
+    input:focus{border-color:var(--purple);box-shadow:0 0 0 3px #8065ff22}
+    .phone-row{display:grid;grid-template-columns:112px 1fr;gap:9px}
+    .phone-row input:first-child{text-align:center}
+    .password-input{padding-right:66px}
+    .show-pass{position:absolute;right:10px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#aebbd1;font-size:11px;font-weight:700;padding:7px;cursor:pointer}
+    .forgot-row{display:flex;justify-content:flex-end;margin:-4px 0 18px}
+    a{color:#a99aff;text-decoration:none;font-size:12px;font-weight:700}
+    a:hover{text-decoration:underline}
+    .primary{width:100%;height:50px;border:0;border-radius:12px;background:linear-gradient(100deg,#8065ff,#5b8cff);color:white;font-weight:800;cursor:pointer;box-shadow:0 9px 24px #6557dd35;transition:transform .15s,filter .15s}
+    .primary:hover{filter:brightness(1.08);transform:translateY(-1px)}
+    .primary:disabled{opacity:.65;cursor:wait;transform:none}
+    .message{min-height:24px;margin:12px 0 0;color:#ffc978;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+    .message.error{color:var(--danger)}
+    .message.success{color:#77e4bd}
+    .secure-note{display:flex;align-items:center;justify-content:center;gap:7px;color:#75849e;font-size:11px;margin-top:22px}
+    .hidden{display:none!important}
+    @media(max-width:760px){
+      body{padding:0;display:block;background:var(--bg)}
+      .shell{width:100%;min-height:100vh;min-height:100dvh;display:block;border:0;border-radius:0;background:transparent;box-shadow:none}
+      .intro{display:none}
+      .form-side{min-height:100vh;min-height:100dvh;padding:30px 24px;align-items:center}
+      .form-wrap{max-width:420px}
+      .mobile-brand{display:flex;margin-bottom:44px}
+      .form-heading h2{font-size:29px}
+    }
+    @media(max-width:360px){.form-side{padding:24px 18px}.phone-row{grid-template-columns:96px 1fr}.mobile-brand{margin-bottom:32px}}
+    @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="intro" aria-label="About VoxChat">
+      <div class="brand"><div class="mark" aria-hidden="true">V</div><div><div class="brand-name">VoxChat</div><div class="brand-tag">Your voice. Your words. Your connection.</div></div></div>
+      <div class="intro-copy">
+        <div class="eyebrow"><span class="dot"></span> Stay connected</div>
+        <h1>Good conversations start here.</h1>
+        <p>Bring your people closer. Sign in to continue your conversations or create an account to join VoxChat.</p>
+      </div>
+      <div class="feature"><span class="feature-icon">✦</span><span>One account. A world of connection.</span></div>
+    </section>
+
+    <section class="form-side">
+      <div class="form-wrap">
+        <div class="brand mobile-brand"><div class="mark" aria-hidden="true">V</div><div><div class="brand-name">VoxChat</div><div class="brand-tag">Your voice. Your words. Your connection.</div></div></div>
+        <div class="form-heading"><h2 id="heading">Welcome back</h2><p id="subheading">Sign in to your account to continue.</p></div>
+        <div class="switcher" role="tablist" aria-label="Account access">
+          <button type="button" class="active" id="loginTab" role="tab" aria-selected="true">Sign in</button>
+          <button type="button" id="signupTab" role="tab" aria-selected="false">Create account</button>
+        </div>
+        <form id="authForm" novalidate>
+          <div class="field hidden" id="nameField"><label for="name">Your name</label><input id="name" name="name" type="text" autocomplete="name" placeholder="How should we call you?"></div>
+          <div class="field hidden" id="phoneField"><label for="phone">Phone number</label><div class="phone-row"><input id="dialCode" aria-label="Country calling code" type="text" inputmode="tel" value="+234" maxlength="6"><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="801 234 5678"></div></div>
+          <div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required></div>
+          <div class="field"><label for="password">Password</label><div class="input-wrap"><input class="password-input" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required><button class="show-pass" id="showPassword" type="button">SHOW</button></div></div>
+          <div class="forgot-row" id="forgotRow"><a href="#" id="forgot">Forgot password?</a></div>
+          <button class="primary" id="submitButton" type="submit">Sign in</button>
+          <p class="message" id="message" role="status" aria-live="polite"></p>
+        </form>
+        <div class="secure-note"><span>◈</span> Secure account access powered by Firebase</div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import {getAuth,setPersistence,browserLocalPersistence,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+    import {getFirestore,doc,setDoc,getDoc} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',
+      authDomain:'voxchat-813d2.firebaseapp.com',
+      projectId:'voxchat-813d2',
+      storageBucket:'voxchat-813d2.firebasestorage.app',
+      messagingSenderId:'651490842803',
+      appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'
+    };
+    const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+    const $=id=>document.getElementById(id);
+    let mode='login',busy=false;
+    const setMessage=(text,type='')=>{$('message').textContent=text;$('message').className='message'+(type?' '+type:'')};
+    const digits=value=>String(value||'').replace(/\D/g,'');
+    function getPhone(){
+      let local=digits($('phone').value),code=digits($('dialCode').value);
+      if(local.startsWith('0'))local=local.slice(1);
+      const full=code+local;
+      if(full.length<8||full.length>15)throw new Error('Enter a valid phone number and country code.');
+      return full;
+    }
+    function setMode(next){
+      mode=next;
+      const signup=mode==='signup';
+      $('heading').textContent=signup?'Create your account':'Welcome back';
+      $('subheading').textContent=signup?'A few details and you are ready to connect.':'Sign in to your account to continue.';
+      $('nameField').classList.toggle('hidden',!signup);
+      $('phoneField').classList.toggle('hidden',!signup);
+      $('forgotRow').classList.toggle('hidden',signup);
+      $('password').autocomplete=signup?'new-password':'current-password';
+      $('submitButton').textContent=signup?'Create account':'Sign in';
+      $('loginTab').classList.toggle('active',!signup);
+      $('signupTab').classList.toggle('active',signup);
+      $('loginTab').setAttribute('aria-selected',String(!signup));
+      $('signupTab').setAttribute('aria-selected',String(signup));
+      setMessage('');
+    }
+    function setBusy(value,label){
+      busy=value;$('submitButton').disabled=value;
+      $('submitButton').textContent=value?label:(mode==='signup'?'Create account':'Sign in');
+    }
+    async function saveProfile(user){
+      const phone=getPhone(),name=$('name').value.trim();
+      await setDoc(doc(db,'users',user.uid),{name,number:phone,email:$('email').value.trim()},{merge:true});
+      localStorage.setItem('voxnumber',phone);
+      localStorage.setItem('voxname',name);
+    }
+    async function checkAccount(user){
+      const profile=await getDoc(doc(db,'users',user.uid));
+      if(profile.exists()&&(profile.data().suspended||profile.data().deleted)){
+        await signOut(auth);
+        throw new Error('This account has been suspended or deleted. Please contact VoxChat support.');
+      }
+      if(profile.exists()){
+        localStorage.setItem('voxnumber',profile.data().number||'');
+        localStorage.setItem('voxname',profile.data().name||'');
+      }
+    }
+    $('loginTab').addEventListener('click',()=>setMode('login'));
+    $('signupTab').addEventListener('click',()=>setMode('signup'));
+    $('showPassword').addEventListener('click',()=>{
+      const field=$('password'),visible=field.type==='password';
+      field.type=visible?'text':'password';$('showPassword').textContent=visible?'HIDE':'SHOW';
+    });
+    $('authForm').addEventListener('submit',async event=>{
+      event.preventDefault();if(busy)return;
+      const email=$('email').value.trim(),password=$('password').value;
+      try{
+        if(!email)throw new Error('Enter your email address.');
+        if(password.length<6)throw new Error('Your password must contain at least 6 characters.');
+        setBusy(true,mode==='signup'?'Creating account…':'Signing in…');setMessage('');
+        if(mode==='signup'){
+          const name=$('name').value.trim();if(!name)throw new Error('Enter your name.');
+          getPhone();
+          const credential=await createUserWithEmailAndPassword(auth,email,password);
+          await saveProfile(credential.user);
+          await sendEmailVerification(credential.user);
+          setMessage('Your account has been created. Check your email and verify your address before signing in.','success');
+          await signOut(auth);
+          setMode('login');$('email').value=email;
+        }else{
+          const credential=await signInWithEmailAndPassword(auth,email,password);
+          if(!credential.user.emailVerified){
+            await sendEmailVerification(credential.user);
+            setMessage('Please verify your email first. We sent a verification link; check your inbox and spam folder.');
+            return;
+          }
+          await checkAccount(credential.user);
+          location.replace('chats.html');
+        }
+      }catch(error){
+        const messages={
+          'auth/invalid-credential':'Email or password is incorrect. Check your details or reset your password.',
+          'auth/email-already-in-use':'An account already uses this email. Sign in instead.',
+          'auth/invalid-email':'Enter a valid email address.',
+          'auth/weak-password':'Choose a stronger password with at least 6 characters.',
+          'auth/network-request-failed':'Network error. Check your internet connection and try again.'
+        };
+        setMessage(messages[error.code]||error.message,'error');
+      }finally{setBusy(false);}
+    });
+    $('forgot').addEventListener('click',async event=>{
+      event.preventDefault();
+      const email=$('email').value.trim();
+      if(!email){setMessage('Enter your email address first, then tap Forgot password.');$('email').focus();return;}
+      try{await sendPasswordResetEmail(auth,email);setMessage('Password reset link sent. Check your inbox and spam folder.','success');}
+      catch(error){setMessage(error.message,'error');}
+    });
+    await setPersistence(auth,browserLocalPersistence);
+    onAuthStateChanged(auth,async user=>{
+      if(!user)return;
+      if(!user.emailVerified){setMessage('Your email is not verified yet. Sign in to request a new verification link.');return;}
+      try{await checkAccount(user);location.replace('chats.html');}
+      catch(error){setMessage(error.message,'error');}
+    });
+  </script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});
 const mf=document.createElement('link');mf.rel='manifest';mf.href='manifest.json';document.head.appendChild(mf);
 document.body.insertAdjacentHTML('beforeend',`
 <nav style="position:fixed;left:0;right:0;bottom:0;height:64px;background:#1f2c34;display:flex;z-index:99;border-top:1px solid #ffffff18">

@@ -18,8 +18,10 @@ input{width:100%;box-sizing:border-box;border:0;border-radius:12px;background:#2
 .purple{background:#7047ff}.danger{background:#e53935}
 #fab{position:fixed;right:22px;bottom:92px;width:58px;height:58px;border:0;border-radius:18px;background:#00a884;color:#fff;font-size:28px;box-shadow:0 4px 14px #0008}
 #sheet{display:none;position:fixed;inset:auto 0 0 0;background:#1f2c34;border-radius:22px 22px 0 0;padding:20px;z-index:5}
-#incoming{display:none;position:fixed;inset:0;background:#0b141a;z-index:9;text-align:center;padding-top:18vh}
+#incoming{display:none;position:fixed;inset:0;background:#0b141a;z-index:99;text-align:center;padding-top:16vh}
 #incoming .avatar{width:110px;height:110px;font-size:46px;margin:auto}
+#incoming h2{font-size:30px;margin:18px 0 6px}
+#incoming .btn{font-size:17px;padding:16px 26px;border-radius:30px;margin:22px 8px}
 </style></head><body><div class="app">
 <h1>Calls</h1><main id="main">Loading...</main></div>
 <button id="fab" onclick="openSheet()">＋</button>
@@ -30,14 +32,55 @@ import{getAuth,onAuthStateChanged,signInWithEmailAndPassword}from'https://www.gs
 import{getFirestore,collection,query,where,onSnapshot,doc,updateDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
-let user,myPhone='',contacts=[],recent=[],ringTimer=null;
+let user,myPhone='',contacts=[],recent=[],ringTimer=null,audioCtx=null,osc=null,gain=null,currentCall=null;
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
-const nameOf=p=>(contacts.find(c=>c.phone==p)||{}).name||'+'+p;
+const clean=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
+const nameOf=p=>(contacts.find(c=>clean(c.phone)==clean(p))||{}).name||'+'+clean(p);
 const when=c=>{let t=c.createdAt?.toDate?c.createdAt.toDate():new Date(c.createdAt||c.time||Date.now());return t.toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})};
 function load(){try{contacts=JSON.parse(localStorage.getItem('voxcontacts_'+myPhone)||'[]')}catch(e){contacts=[]}}
 function save(){localStorage.setItem('voxcontacts_'+myPhone,JSON.stringify(contacts))}
-window.callNum=(phone,type)=>location.href='call.html?to='+phone+'&type='+type;
+
+/* Browser only allow sound after user don tap screen once */
+function unlockAudio(){
+ try{
+  if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state=='suspended')audioCtx.resume();
+ }catch(e){}
+ if('Notification' in window&&Notification.permission=='default')
+  Notification.requestPermission().catch(()=>{});
+}
+document.body.addEventListener('click',unlockAudio);
+document.body.addEventListener('touchstart',unlockAudio,{passive:true});
+
+function startRing(){
+ stopRing();unlockAudio();
+ try{
+  osc=audioCtx.createOscillator();gain=audioCtx.createGain();
+  osc.type='sine';osc.frequency.value=880;gain.gain.value=0;
+  osc.connect(gain).connect(audioCtx.destination);osc.start();
+  let on=false;
+  const beep=()=>{
+   on=!on;
+   osc.frequency.value=on?880:660;
+   gain.gain.setTargetAtTime(on?.45:0,audioCtx.currentTime,.02);
+   if(on&&navigator.vibrate)navigator.vibrate([500,200,500]);
+  };
+  beep();ringTimer=setInterval(beep,700);
+ }catch(e){
+  if(navigator.vibrate)navigator.vibrate([600,300,600,300,600]);
+  ringTimer=setInterval(()=>navigator.vibrate&&navigator.vibrate([600,300,600]),1800);
+ }
+ document.title='📞 Incoming call...';
+}
+function stopRing(){
+ clearInterval(ringTimer);ringTimer=null;
+ try{osc&&osc.stop()}catch(e){}
+ osc=null;gain=null;
+ navigator.vibrate&&navigator.vibrate(0);
+ document.title='VoxChat Calls';
+}
+
+window.callNum=(phone,type)=>{unlockAudio();location.href='call.html?to='+clean(phone)+'&type='+type};
 window.openSheet=()=>{const s=$('sheet');s.style.display='block';
 s.innerHTML=`<h3>Save number</h3><input id="cname" placeholder="Person name">
 <input id="cphone" type="tel" placeholder="Phone number e.g. 0803...">
@@ -47,71 +90,85 @@ s.innerHTML=`<h3>Save number</h3><input id="cname" placeholder="Person name">
 window.closeSheet=()=>$('sheet').style.display='none';
 window.addContact=()=>{const name=$('cname').value.trim(),phone=clean($('cphone').value);
 if(!name||phone.length<10)return alert('Write name and correct number');
-if(contacts.some(c=>c.phone==phone))return alert('Number don already save');
+if(contacts.some(c=>clean(c.phone)==phone))return alert('Number don already save');
 contacts.push({name,phone});save();closeSheet();draw()};
 window.keypad=()=>{const s=$('sheet');s.style.display='block';
 s.innerHTML=`<h3>Keypad</h3><input id="kphone" type="tel" placeholder="Type number">
-<button class="btn" onclick="callNum(clean(document.getElementById('kphone').value),'voice')">📞 Voice</button>
-<button class="btn purple" onclick="callNum(clean(document.getElementById('kphone').value),'video')">🎥 Video</button>
+<button class="btn" onclick="callNum(document.getElementById('kphone').value,'voice')">📞 Voice</button>
+<button class="btn purple" onclick="callNum(document.getElementById('kphone').value,'video')">🎥 Video</button>
 <button class="btn danger" onclick="closeSheet()">Close</button>`};
 window.clean=clean;
-window.soon=x=>alert(x+' go come. Live transcription must dey for every call.');
+window.soon=x=>alert(x+' go come soon.');
 function draw(){
  const fav=contacts.length?contacts.map(c=>`<div class="row">
  <div class="avatar">${esc(c.name[0]||'?').toUpperCase()}</div>
- <div><b>${esc(c.name)}</b><small>+${esc(c.phone)}</small></div>
- <div class="icons"><span onclick="callNum('${c.phone}','voice')">📞</span><span onclick="callNum('${c.phone}','video')">🎥</span></div></div>`).join('')
+ <div><b>${esc(c.name)}</b><small>+${esc(clean(c.phone))}</small></div>
+ <div class="icons"><span onclick="callNum('${clean(c.phone)}','voice')">📞</span><span onclick="callNum('${clean(c.phone)}','video')">🎥</span></div></div>`).join('')
  :'<p class="muted">No number yet. Press ＋ save number.</p>';
- const rec=recent.length?recent.map(c=>{const out=c.caller==myPhone,other=out?c.callee:c.caller;
+ const rec=recent.length?recent.map(c=>{const out=clean(c.caller)==myPhone,other=out?c.callee:c.caller;
  const answered=c.answered||c.acceptedAt||['connected','active','answered'].includes(c.status);
  const arrow=out?'<span class="green">↗</span>':answered?'<span class="green">↙</span>':'<span class="red">↙</span>';
  return `<div class="row"><div class="avatar">${esc(nameOf(other)[0]).toUpperCase()}</div>
  <div><b class="${!out&&!answered?'red':''}">${esc(nameOf(other))}</b>
  <small>${arrow} ${when(c)}</small></div>
- <div class="icons"><span onclick="callNum('${other}','${c.type||'voice'}')">${c.type=='video'?'🎥':'📞'}</span></div></div>`}).join('')
+ <div class="icons"><span onclick="callNum('${clean(other)}','${c.type||'voice'}')">${c.type=='video'?'🎥':'📞'}</span></div></div>`}).join('')
  :'<p class="muted">No recent call yet.</p>';
  main.innerHTML=`<div class="top">
  <div onclick="openSheet()"><i>📞</i><span>Call</span></div>
  <div onclick="soon('Schedule')"><i>📅</i><span>Schedule</span></div>
  <div onclick="keypad()"><i>⌨️</i><span>Keypad</span></div>
  <div onclick="document.getElementById('fav').scrollIntoView()"><i>❤️</i><span>Favorites</span></div></div>
+ <button class="btn" onclick="unlockAudio();alert('Ringtone ready 🔊')">🔊 Enable ringtone</button>
  <h3 id="fav">Favorites</h3>${fav}<h3>Recent</h3>${rec}
  <p class="muted">🔒 Unknown caller fit be scammer. No share password, OTP or bank code.</p>`;}
-function stopRing(){clearInterval(ringTimer);ringTimer=null;navigator.vibrate&&navigator.vibrate(0)}
+window.unlockAudio=unlockAudio;
+
+function showIncoming(found){
+ const box=$('incoming');
+ if(currentCall==found.id&&box.style.display=='block')return;
+ currentCall=found.id;
+ const known=contacts.some(c=>clean(c.phone)==clean(found.caller));
+ box.style.display='block';
+ box.innerHTML=`<div class="avatar">${esc(nameOf(found.caller)[0]).toUpperCase()}</div>
+ <h2>${esc(nameOf(found.caller))}</h2>
+ <p class="muted">+${esc(clean(found.caller))}<br>${known?'':'⚠️ Unknown number<br>'}
+ Incoming ${found.type||'voice'} call<br>💬 Live transcription: ON</p>
+ <button class="btn danger" id="reject">❌ Reject</button>
+ <button class="btn" id="accept">✅ Accept</button>`;
+ startRing();
+ if('Notification' in window&&Notification.permission=='granted'&&document.hidden){
+  try{new Notification('📞 VoxChat incoming call',
+   {body:nameOf(found.caller)+' dey call you',tag:'voxcall',requireInteraction:true})}catch(e){}
+ }
+ $('accept').onclick=()=>{stopRing();currentCall=null;
+  location.href='call.html?from='+clean(found.caller)+'&type='+(found.type||'voice')};
+ $('reject').onclick=async()=>{stopRing();currentCall=null;box.style.display='none';
+  try{await updateDoc(doc(db,'calls',found.id),{status:'ended'})}catch(e){}};
+}
+
 function listen(){
  onSnapshot(query(collection(db,'calls'),where('callee','==',myPhone)),s=>{
   let found=null;const mine=[];
   s.forEach(d=>{const c={id:d.id,...d.data()};mine.push(c);
    if(['ringing','calling'].includes(c.status))found=c;});
-  recent=[...recent.filter(c=>c.caller==myPhone),...mine]
+  recent=[...recent.filter(c=>clean(c.caller)==myPhone),...mine]
    .sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));draw();
-  const box=$('incoming');
-  if(!found){box.style.display='none';stopRing();return;}
-  if(box.dataset.id==found.id)return;box.dataset.id=found.id;
-  const known=contacts.some(c=>c.phone==found.caller);
-  box.style.display='block';
-  box.innerHTML=`<div class="avatar">${esc(nameOf(found.caller)[0]).toUpperCase()}</div>
-  <h2>${esc(nameOf(found.caller))}</h2>
-  <p class="muted">${known?'':'⚠️ Unknown number<br>'}Incoming ${found.type||'voice'} call<br>Live transcription: ON</p>
-  <button class="btn" id="accept">✅ Accept</button>
-  <button class="btn danger" id="reject">❌ Reject</button>`;
-  navigator.vibrate&&navigator.vibrate([600,300,600,300,600]);
-  stopRing();ringTimer=setInterval(()=>navigator.vibrate&&navigator.vibrate([600,300,600]),1800);
-  $('accept').onclick=()=>{stopRing();location.href='call.html?from='+found.caller+'&type='+(found.type||'voice')};
-  $('reject').onclick=async()=>{stopRing();box.style.display='none';box.dataset.id='';
-   await updateDoc(doc(db,'calls',found.id),{status:'ended'})};
+  if(!found){$('incoming').style.display='none';currentCall=null;stopRing();return;}
+  showIncoming(found);
  },e=>alert('Incoming listener error: '+e.message));
  onSnapshot(query(collection(db,'calls'),where('caller','==',myPhone)),s=>{
   const mine=[];s.forEach(d=>mine.push({id:d.id,...d.data()}));
-  recent=[...recent.filter(c=>c.callee==myPhone),...mine]
+  recent=[...recent.filter(c=>clean(c.callee)==myPhone),...mine]
    .sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));draw();},()=>{});
 }
 function login(){main.innerHTML=`<h3>Sign in</h3>
 <input id="phone" type="tel" placeholder="Your phone number">
 <input id="pass" type="password" placeholder="Password">
 <p id="err" class="muted"></p><button class="btn" id="go">Sign in</button>`;
-$('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,clean($('phone').value)+'@voxchat.app',$('pass').value)}
+$('go').onclick=async()=>{unlockAudio();try{await signInWithEmailAndPassword(auth,clean($('phone').value)+'@voxchat.app',$('pass').value)}
 catch(e){$('err').textContent=e.message}};}
-onAuthStateChanged(auth,u=>{user=u;if(u){myPhone=u.email.split('@')[0];load();draw();listen()}else login()});
+onAuthStateChanged(auth,u=>{user=u;
+ if(u){myPhone=clean(u.email.split('@')[0]);load();draw();listen()}
+ else login()});
 setTimeout(()=>{if(!user)login()},5000);
 </script><script src="nav.js"></script></body></html>

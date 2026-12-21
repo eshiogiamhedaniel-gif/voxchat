@@ -121,7 +121,7 @@ function drawLines(){
 }
 async function sendLive(text){
  lines.set('live_'+my,{from:my,fromName:myName,text,t:Date.now()});drawLines();drawTranscript();
- const now=Date.now();if(now-lastInterimSent<1000||!room)return;lastInterimSent=now;
+ const now=Date.now();if(now-lastInterimSent<400||!room)return;lastInterimSent=now;
  try{await setDoc(doc(db,'calls',room,'captions','live_'+my),
   {from:my,fromName:myName,text,t:now,live:true})}
  catch(e){ccStatus='❌ Caption send error: '+e.message;drawLines();toast('Live captions could not sync. Check your internet connection.')}
@@ -169,11 +169,13 @@ function startTranscription(){
   }else if(e.error=='audio-capture'){
    ccStatus='⚠️ Microphone interrupted. Trying again…';recognitionRetryDelay=3000;drawLines();scheduleTranscription(3000);
   }else if(e.error=='network'){
-   ccStatus='⚠️ Transcription connection interrupted. Reconnecting gently…';drawLines();
-   scheduleTranscription(Math.max(recognitionRetryDelay,5000));
-   recognitionRetryDelay=Math.min(Math.max(recognitionRetryDelay*2,5000),20000);
+   // SpeechRecognition uses the browser's online speech service; back off rather
+   // than repeatedly reopening the microphone on a weak or noisy connection.
+   ccStatus='⚠️ Transcription service is reconnecting. Your call audio will continue.';drawLines();
+   scheduleTranscription(Math.max(recognitionRetryDelay,8000));
+   recognitionRetryDelay=Math.min(Math.max(recognitionRetryDelay*2,8000),30000);
   }else if(e.error=='no-speech'){
-   ccStatus='🎙️ Ready — speak when you are ready.';recognitionRetryDelay=Math.max(recognitionRetryDelay,2500);drawLines();
+   ccStatus='🎙️ Listening — speak clearly when ready.';recognitionRetryDelay=Math.max(recognitionRetryDelay,2500);drawLines();
   }else{
    ccStatus='⚠️ Transcription paused ('+e.error+'); retrying…';drawLines();
    scheduleTranscription(recognitionRetryDelay);
@@ -260,10 +262,41 @@ async function start(user){
    createdAt:serverTimestamp()
   },{merge:true}).catch(()=>{});
  }
- const audioOptions={echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true},channelCount:{ideal:1},sampleRate:{ideal:48000}};
- try{localStream=await navigator.mediaDevices.getUserMedia({audio:audioOptions,video:videoOn?{facingMode:facing}:false})}
- catch(e){if(videoOn){toast('Camera unavailable. Starting voice-only call.');videoOn=false;}localStream=await navigator.mediaDevices.getUserMedia({audio:audioOptions})}
- const micTrack=localStream.getAudioTracks()[0];if(micTrack){try{await micTrack.applyConstraints(audioOptions)}catch(e){}}
+ // Ask the browser's audio processor to suppress echo and steady background noise.
+ // Keep a plain-audio fallback for phones that do not support every constraint.
+ const audioOptions={
+  echoCancellation:{ideal:true},noiseSuppression:{ideal:true},
+  autoGainControl:{ideal:true},channelCount:{ideal:1},sampleRate:{ideal:48000}
+ };
+ try{
+  localStream=await navigator.mediaDevices.getUserMedia({
+   audio:audioOptions,video:videoOn?{facingMode:facing}:false
+  });
+ }catch(firstError){
+  if(videoOn){
+   toast('Camera unavailable. Starting voice-only call.');
+   videoOn=false;
+  }
+  try{
+   localStream=await navigator.mediaDevices.getUserMedia({audio:audioOptions});
+  }catch(audioError){
+   try{
+    localStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    toast('Using basic microphone mode on this device.');
+   }catch(permissionError){
+    toast('Microphone unavailable. Allow microphone access and try again.');
+    throw permissionError;
+   }
+  }
+ }
+ const micTrack=localStream.getAudioTracks()[0];
+ if(micTrack){
+  try{await micTrack.applyConstraints(audioOptions)}catch(e){}
+  const micSettings=micTrack.getSettings?micTrack.getSettings():{};
+  if(micSettings.noiseSuppression===false||micSettings.echoCancellation===false){
+   console.info('This device does not support all requested microphone processing settings.',micSettings);
+  }
+ }
  $('remoteAudio').volume=1;$('remoteAudio').muted=false;
  const vt=localStream.getVideoTracks()[0];if(vt)vt.enabled=videoOn;
  $('local').srcObject=localStream;

@@ -232,7 +232,7 @@ async function ask(question,file,box){
  for(let m=0;m<models.length;m++){
   const model=models[m];
   box.textContent='⚡ '+(m===0?'Generating':('Trying backup '+m+' of '+(models.length-1)))+'…';
-  let requestTimer;
+  let requestTimer,idleTimer;
   try{
    const controller=new AbortController();
    requestTimer=setTimeout(()=>controller.abort(),12000);
@@ -289,7 +289,7 @@ async function ask(question,file,box){
    if(lastError)continue;
    throw new Error('The AI returned an empty answer. Please try again.');
   }catch(e){
-   clearTimeout(requestTimer);
+   clearTimeout(requestTimer);clearTimeout(idleTimer);
    if(e.message.toLowerCase().includes('api key')||/API key|permission|not found|invalid argument/i.test(e.message))throw e;
    lastError=e.name==='AbortError'?'Timed out waiting 12 seconds for the first response; trying the backup model.':e.message;
   }

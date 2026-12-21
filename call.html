@@ -269,6 +269,17 @@ async function start(user){
   {urls:'stun:stun.l.google.com:19302'},
   {urls:'stun:stun1.l.google.com:19302'}]});
  localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
+  // Keep voice traffic lightweight on weaker mobile networks.
+  for(const sender of pc.getSenders()){
+   if(sender.track?.kind!=='audio')continue;
+   try{
+    const params=sender.getParameters();
+    params.encodings=params.encodings?.length?params.encodings:[{}];
+    params.encodings[0].maxBitrate=32000;
+    params.encodings[0].dtx='enabled';
+    await sender.setParameters(params);
+   }catch(e){}
+  }
  pc.ontrack=e=>{e.streams[0].getTracks().forEach(t=>{
    if(!remoteStream.getTracks().includes(t))remoteStream.addTrack(t)});
   $('remoteAudio').srcObject=remoteStream;playRemoteAudio();

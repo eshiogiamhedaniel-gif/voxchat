@@ -1,126 +1,53 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VoxChat</title><style>
-body{margin:0;background:#0d102d;color:#fff;font:15px Arial}.app{max-width:600px;margin:auto;padding:16px}
-.card{background:#171b42;border:1px solid #30365f;border-radius:16px;padding:16px;margin:12px 0}
-input,select{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
-.btn{border:0;border-radius:12px;padding:12px 15px;background:#7047ff;color:#fff;font-weight:700}
-.red{background:#a52b48}.grey{background:#292f5d}.muted{color:#aeb4d7;font-size:13px}.hidden{display:none}
-#transcript{background:#000;border:3px solid #7047ff;border-radius:16px;padding:16px;min-height:200px;max-height:330px;overflow:auto;font-size:24px;line-height:1.5}
-#transcript b{color:#b79cff;font-size:13px;display:block}#liveWords{color:#ffe66d;font-style:italic}
-video{width:100%;border-radius:14px;background:#000}
-</style></head><body><div class="app"><h1>〽 VoxChat</h1>
-<div class="muted">Your Voice, Your Words, Your Connection. Build 1.0</div>
-<main id="main">Loading VoxChat...</main></div>
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoxChat</title><style>
+body{margin:0;background:#0d102d;color:#fff;font:15px Arial}
+.app{max-width:600px;margin:auto;padding:20px}
+.card{background:#171b42;border:1px solid #30365f;border-radius:18px;padding:18px;margin:14px 0}
+input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;background:#7047ff;color:#fff;font-weight:700;margin:8px 0;text-align:center;text-decoration:none;box-sizing:border-box}
+.grey{background:#292f5d}.muted{color:#aeb4d7}
+.warn{background:#3a2b12;border:1px solid #8a6a1f;border-radius:14px;padding:12px;font-size:13px}
+</style></head><body><div class="app">
+<h1>〰️ VoxChat</h1>
+<p class="muted">Your Voice, Your Words, Your Connection.</p>
+<main id="main">Loading...</main></div>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import{getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,updateProfile}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,doc,setDoc,getDoc,getDocs,collection,addDoc,query,where,orderBy,onSnapshot,serverTimestamp,updateDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
-let user,pc,raw,local,remote,callId,role,busy=false,rec,ctx,src,dest,mode='normal',nodes=[],monitor=false,unsubs=[];
-const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const clean=p=>{let d=p.replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
-function authScreen(){let m='login';
- main.innerHTML=`<div class="card"><h3>Welcome</h3><div id="nb" class="hidden"><input id="name" placeholder="Your name"></div>
- <input id="phone" type="tel" placeholder="Phone number"><input id="pass" type="password" placeholder="Password">
- <p id="err" class="muted"></p><button class="btn" style="width:100%" id="go">Sign in</button>
- <p><a href="#" id="tog" style="color:#79cfff">Create a new account</a></p></div>`;
- $('tog').onclick=e=>{e.preventDefault();m=m=='login'?'signup':'login';$('nb').classList.toggle('hidden',m=='login');$('go').textContent=m=='login'?'Sign in':'Create account'};
- $('go').onclick=async()=>{try{const ph=clean($('phone').value),pw=$('pass').value;
-  if(ph.length<10||pw.length<6)throw Error('Check phone and password.');
-  if(m=='signup'){const n=$('name').value.trim();if(!n)throw Error('Enter name.');
-   const c=await createUserWithEmailAndPassword(auth,ph+'@voxchat.app',pw);
-   await updateProfile(c.user,{displayName:n});
-   await setDoc(doc(db,'users',c.user.uid),{uid:c.user.uid,displayName:n,phone:ph,username:n.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,14)+Math.floor(100+Math.random()*900)});
-  }else await signInWithEmailAndPassword(auth,ph+'@voxchat.app',pw);
- }catch(e){$('err').textContent=e.message}};}
-async function home(){const s=await getDoc(doc(db,'users',user.uid)),d=s.data()||{};
- main.innerHTML=`<div class="card"><b>${esc(user.displayName)}</b><p class="muted">Your username: <b style="color:#fff">${esc(d.username)}</b></p>
- <input id="callUser" placeholder="Username of person to call">
- <button class="btn" onclick="startCall('audio')">Voice call</button>
- <button class="btn" onclick="startCall('video')">Video call</button>
- <p><button class="btn grey" id="out">Sign out</button></p></div><div id="callArea"></div>`;
- $('out').onclick=()=>signOut(auth);watch();}
-function watch(){unsubs.push(onSnapshot(query(collection(db,'calls'),where('calleeId','==',user.uid),where('status','==','ringing')),s=>{
- if(s.empty||busy||!$('callArea'))return;const d=s.docs[0],c=d.data();
- $('callArea').innerHTML=`<div class="card"><b>Incoming ${c.type} call</b><p>${esc(c.callerName)} dey call you</p>
- <button class="btn" id="acc">Accept</button> <button class="btn red" id="rej">Reject</button></div>`;
- $('acc').onclick=()=>accept(d.id,c);$('rej').onclick=()=>updateDoc(doc(db,'calls',d.id),{status:'rejected'});}));}
-window.setVoice=m=>{mode=m;build()};
-window.hear=()=>{monitor=!monitor;if(monitor)dest.connect(ctx.destination);else try{dest.disconnect(ctx.destination)}catch(e){}};
-function build(){if(!ctx)return;nodes.forEach(n=>{try{n.disconnect()}catch(e){}try{n.stop()}catch(e){}});nodes=[];
- try{src.disconnect()}catch(e){}const out=ctx.createGain();out.connect(dest);nodes.push(out);
- const F=(t,f,g)=>{const x=ctx.createBiquadFilter();x.type=t;x.frequency.value=f;if(g)x.gain.value=g;return x};
- if(mode=='deep'){const f=F('lowpass',450),g=ctx.createGain();g.gain.value=2.2;src.connect(f);f.connect(g);g.connect(out);nodes.push(f,g)}
- else if(mode=='chipmunk'){const f=F('highpass',1400),p=F('peaking',3200,14),g=ctx.createGain();g.gain.value=1.8;src.connect(f);f.connect(p);p.connect(g);g.connect(out);nodes.push(f,p,g)}
- else if(mode=='radio'){const f=F('bandpass',1100);src.connect(f);f.connect(out);nodes.push(f)}
- else if(mode=='echo'){const d=ctx.createDelay();d.delayTime.value=.28;const fb=ctx.createGain();fb.gain.value=.38;src.connect(out);src.connect(d);d.connect(fb);fb.connect(d);d.connect(out);nodes.push(d,fb)}
- else if(mode=='robot'){const g=ctx.createGain();g.gain.value=0;const o=ctx.createOscillator();o.frequency.value=55;const og=ctx.createGain();og.gain.value=1;o.connect(og);og.connect(g.gain);o.start();src.connect(g);g.connect(out);nodes.push(g,o,og)}
- else src.connect(out);}
-async function prepare(type){pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
- raw=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:type=='video'?{facingMode:'user'}:false});
- ctx=new AudioContext();const s=ctx.createMediaStreamSource(raw);
- const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=140;
- const gate=ctx.createGain();gate.gain.value=0;
- const an=ctx.createAnalyser();an.fftSize=1024;src=ctx.createGain();
- s.connect(hp);hp.connect(an);hp.connect(gate);gate.connect(src);
- dest=ctx.createMediaStreamDestination();build();
- const data=new Float32Array(1024);let noise=.008,open=false;
- const timer=setInterval(()=>{if(!ctx||ctx.state=='closed')return clearInterval(timer);
-  an.getFloatTimeDomainData(data);let q=0;data.forEach(v=>q+=v*v);const rms=Math.sqrt(q/1024);
-  if(!open&&rms<noise*1.6)noise=noise*.96+rms*.04;
-  if(rms>Math.max(.018,noise*2.6)&&!open){open=true;gate.gain.setTargetAtTime(1,ctx.currentTime,.008)}
-  if(rms<Math.max(.01,noise*1.7)&&open){open=false;gate.gain.setTargetAtTime(0,ctx.currentTime,.09)}},40);
- local=new MediaStream([...dest.stream.getAudioTracks(),...raw.getVideoTracks()]);remote=new MediaStream();
- local.getTracks().forEach(t=>pc.addTrack(t,local));
- pc.ontrack=e=>{e.streams[0].getTracks().forEach(t=>remote.addTrack(t));const v=$('remote');if(v)v.srcObject=remote};
- pc.onicecandidate=e=>{if(e.candidate&&callId)addDoc(collection(db,'calls',callId,role=='caller'?'callerCandidates':'calleeCandidates'),e.candidate.toJSON())};}
-window.startCall=async type=>{const n=$('callUser').value.trim().toLowerCase();if(!n||busy)return;
- try{const s=await getDocs(query(collection(db,'users'),where('username','==',n)));let t;
-  s.forEach(d=>{if(d.id!=user.uid)t={uid:d.id,...d.data()}});if(!t)return alert('User not found');
-  role='caller';busy=true;callId=doc(collection(db,'calls')).id;await prepare(type);
-  const o=await pc.createOffer();await pc.setLocalDescription(o);
-  await setDoc(doc(db,'calls',callId),{callerId:user.uid,callerName:user.displayName,calleeId:t.uid,type,status:'ringing',offer:{type:o.type,sdp:o.sdp},createdAt:serverTimestamp()});
-  show(type,t.displayName);cand('calleeCandidates');
-  unsubs.push(onSnapshot(doc(db,'calls',callId),x=>{const d=x.data();
-   if(d?.answer&&pc&&!pc.currentRemoteDescription)pc.setRemoteDescription(d.answer);
-   if(['ended','rejected'].includes(d?.status))cleanup()}));
- }catch(e){alert(e.message);cleanup()}};
-async function accept(id,c){try{callId=id;role='callee';busy=true;await prepare(c.type);
- await pc.setRemoteDescription(c.offer);const a=await pc.createAnswer();await pc.setLocalDescription(a);
- await updateDoc(doc(db,'calls',id),{answer:{type:a.type,sdp:a.sdp},status:'active'});
- show(c.type,c.callerName);cand('callerCandidates');
- unsubs.push(onSnapshot(doc(db,'calls',id),x=>{if(x.data()?.status=='ended')cleanup()}));
- }catch(e){alert(e.message);cleanup()}}
-function cand(side){unsubs.push(onSnapshot(collection(db,'calls',callId,side),s=>s.docChanges().forEach(ch=>{
- if(ch.type=='added'&&pc)pc.addIceCandidate(ch.doc.data()).catch(()=>{})})));}
-function words(n,t){const w=$('words');if(w){w.innerHTML+=`<div>${esc(n)}: ${esc(t)}</div>`;$('transcript').scrollTop=99999}}
-function live(t){const w=$('liveWords');if(w)w.textContent=t}
-function transcript(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR)return live('Use Chrome for transcription.');
- rec=new SR();rec.lang='en-NG';rec.interimResults=true;
- rec.onstart=()=>live('Mic open. Talk now...');rec.onspeechstart=()=>live('I hear voice...');
- rec.onresult=e=>{let l='',f='';for(let i=e.resultIndex;i<e.results.length;i++){l+=e.results[i][0].transcript;if(e.results[i].isFinal)f+=e.results[i][0].transcript}
-  if(l.trim())live(user.displayName+': '+l);
-  if(f.trim()){words(user.displayName,f.trim());addDoc(collection(db,'calls',callId,'transcripts'),{text:f.trim(),senderId:user.uid,senderName:user.displayName,createdAt:serverTimestamp()}).catch(()=>{})}};
- rec.onerror=e=>{if(e.error!='aborted')live('Error: '+e.error)};
- rec.onend=()=>{if(busy)setTimeout(()=>{try{rec.start()}catch(e){}},300)};
- setTimeout(()=>{try{rec.start()}catch(e){live(e.message)}},800);
- unsubs.push(onSnapshot(query(collection(db,'calls',callId,'transcripts'),orderBy('createdAt')),s=>s.docChanges().forEach(ch=>{
-  if(ch.type=='added'){const d=ch.doc.data();if(d.senderId!=user.uid)words(d.senderName,d.text)}})));}
-function show(type,name){$('callArea').innerHTML=`<div class="card">
- <div id="transcript"><b>LIVE TRANSCRIPTION</b><div id="words"></div><div id="liveWords">Starting...</div></div>
- <h3>${esc(name)}</h3><p class="muted">${type} call, background noise filter ON</p>
- <select onchange="setVoice(this.value)"><option value="normal">Normal voice</option><option value="deep">Deep</option>
- <option value="robot">Robot</option><option value="echo">Echo</option><option value="radio">Radio</option><option value="chipmunk">Chipmunk</option></select>
- <button class="btn grey" onclick="hear()">Hear myself (earpiece)</button>
- <video id="remote" autoplay playsinline></video><video id="local" autoplay muted playsinline style="width:40%"></video>
- <p><button class="btn grey" id="mute">Mute</button> <button class="btn red" id="end">End call</button></p></div>`;
- $('remote').srcObject=remote;if(local.getVideoTracks().length)$('local').srcObject=local;
- $('mute').onclick=()=>{const t=raw.getAudioTracks()[0];t.enabled=!t.enabled;$('mute').textContent=t.enabled?'Mute':'Unmute'};
- $('end').onclick=async()=>{await updateDoc(doc(db,'calls',callId),{status:'ended'}).catch(()=>{});cleanup()};
- transcript();}
-function cleanup(){busy=false;monitor=false;if(rec)try{rec.stop()}catch(e){}
- if(pc)pc.close();pc=null;if(raw)raw.getTracks().forEach(t=>t.stop());
- if(ctx)ctx.close().catch(()=>{});callId=null;if(user)home();}
-onAuthStateChanged(auth,u=>{user=u;u?home():authScreen()});
-</script></body></html>
+const auth=getAuth(app),$=i=>document.getElementById(i),main=$('main');
+const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
+function form(){main.innerHTML=`<div class="card">
+<h3>Welcome</h3>
+<input id="name" placeholder="Your name (new account only)">
+<input id="phone" type="tel" placeholder="Your phone number">
+<input id="pass" type="password" placeholder="Password">
+<p id="err" class="muted"></p>
+<button class="btn" id="login">Sign in</button>
+<button class="btn grey" id="signup">Create account</button></div>
+<div class="warn">🔒 Use strong password. No share password or code with anybody. VoxChat staff go never ask am.</div>`;
+$('login').onclick=async()=>{try{
+ await signInWithEmailAndPassword(auth,clean($('phone').value)+'@voxchat.app',$('pass').value);
+}catch(e){$('err').textContent=e.message}};
+$('signup').onclick=async()=>{try{
+ if($('pass').value.length<8)throw Error('Password must reach 8 characters');
+ const r=await createUserWithEmailAndPassword(auth,clean($('phone').value)+'@voxchat.app',$('pass').value);
+ await updateProfile(r.user,{displayName:$('name').value.trim()});
+ location.reload();
+}catch(e){$('err').textContent=e.message}};}
+function home(u){const phone=u.email.split('@')[0];
+main.innerHTML=`<div class="card">
+<h2>${u.displayName||'VoxChat user'}</h2>
+<p class="muted">Your number: <b style="color:#fff">+${phone}</b></p>
+<p>Press person number for Chats, then choose:</p>
+<p>📞 Voice call + live transcription<br>
+🎥 Video call + live transcription<br>
+💬 Chat</p>
+<a class="btn" href="chats.html">💬 Open Chats / Contacts</a>
+<button class="btn grey" id="out">Sign out</button></div>
+<div class="warn">🔒 Anti-scammer: unknown number fit call you, but no send money, password, OTP or bank code.</div>`;
+$('out').onclick=()=>signOut(auth);}
+onAuthStateChanged(auth,u=>u?home(u):form());
+setTimeout(()=>{if(!auth.currentUser)form()},5000);
+</script><script src="nav.js"></script></body></html>

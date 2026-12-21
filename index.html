@@ -1,118 +1,43 @@
-<!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VoxChat</title>
-<style>
-body{margin:0;background:#0d102d;color:#fff;font:15px Arial}
-.app{max-width:600px;margin:auto;min-height:100dvh;display:flex;flex-direction:column}
-header{padding:18px;background:#17134c}h1{margin:0}
-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;padding:10px;background:#11143b}
-nav button{border:0;border-radius:12px;background:transparent;color:#c9cbea;padding:10px 2px}
-nav button.on{background:#7047ff;color:#fff}main{padding:16px;flex:1}
-.card{background:#171b42;border:1px solid #30365f;border-radius:16px;padding:16px;margin:12px 0}
-input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
-.btn{border:0;border-radius:12px;padding:12px 15px;background:#7047ff;color:#fff;font-weight:700}
-.red{background:#a52b48}.grey{background:#292f5d}.muted{color:#aeb4d7;font-size:13px}
-.hidden{display:none}.foot{text-align:center;padding:12px;color:#8990bb;font-size:11px}
-.chat{padding:13px 2px;border-bottom:1px solid #292e55;cursor:pointer}
-.bubble{background:#262c58;border-radius:14px;padding:10px;margin:8px 0;max-width:85%}
-.mine{background:#5535bd;margin-left:auto}
-#transcript{background:#000;border:3px solid #7047ff;border-radius:16px;padding:16px;min-height:190px;max-height:320px;overflow:auto;font-size:24px;line-height:1.5;text-align:left}
-#transcript b{color:#b79cff;font-size:13px;display:block}
-#liveWords{color:#ffe66d;font-style:italic}
-video{width:100%;border-radius:14px;background:#000}
-</style></head><body><div class="app">
-<header><h1>〽 VoxChat</h1><div class="muted">Your Voice, Your Words, Your Connection.</div></header>
-<nav id="nav" class="hidden">
-<button data-t="Chats" class="on" onclick="showTab('Chats')">Chats</button>
-<button data-t="Calls" onclick="showTab('Calls')">Calls</button>
-<button data-t="Contacts" onclick="showTab('Contacts')">Contacts</button>
-<button data-t="Settings" onclick="showTab('Settings')">Settings</button></nav>
-<main id="main">Loading VoxChat...</main>
-<div class="foot">VOXCHAT build 0.9</div></div>
-<script type="module">
-import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import{getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,updateProfile}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,doc,setDoc,getDoc,getDocs,collection,addDoc,query,where,orderBy,onSnapshot,serverTimestamp,updateDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',storageBucket:'voxchat-813d2.firebasestorage.app',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
-let user,tab='Chats',chats=[],active=null,msgUnsub,chatUnsub;
-const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const clean=p=>{let d=p.replace(/\D/g,'');return d.startsWith('0')?'234'+d.slice(1):d};function authScreen(){
- $('nav').classList.add('hidden');let mode='login';
- main.innerHTML=`<h3>Welcome to VoxChat</h3><div class="card">
- <div id="nameBox" class="hidden"><input id="name" placeholder="Your name"></div>
- <input id="phone" type="tel" placeholder="Phone number">
- <input id="pass" type="password" placeholder="Password">
- <p id="err" class="muted"></p>
- <button class="btn" style="width:100%" id="go">Sign in</button>
- <p class="muted"><a href="#" id="tog" style="color:#79cfff">Create a new account</a></p></div>`;
- $('tog').onclick=e=>{e.preventDefault();mode=mode=='login'?'signup':'login';
-  $('nameBox').classList.toggle('hidden',mode=='login');
-  $('go').textContent=mode=='login'?'Sign in':'Create account'};
- $('go').onclick=async()=>{try{
-  const phone=clean($('phone').value),pass=$('pass').value,email=phone+'@voxchat.app';
-  if(phone.length<10||pass.length<6)throw Error('Check phone and password.');
-  if(mode=='signup'){const name=$('name').value.trim();if(!name)throw Error('Enter your name.');
-   const c=await createUserWithEmailAndPassword(auth,email,pass);
-   await updateProfile(c.user,{displayName:name});
-   const uname=name.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,14)+Math.floor(100+Math.random()*900);
-   await setDoc(doc(db,'users',c.user.uid),{uid:c.user.uid,displayName:name,phone,username:uname});
-  }else await signInWithEmailAndPassword(auth,email,pass);
- }catch(e){$('err').textContent=e.message}};
-}
-window.showTab=t=>{tab=t;active=null;if(msgUnsub)msgUnsub();
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));render()};
-function render(){({Chats:renderChats,Calls:renderCalls,Contacts:renderContacts,Settings:renderSettings}[tab])()}
-function renderChats(){
- main.innerHTML='<h3>Recent conversations</h3>'+(chats.length?'':'<p class="muted">No conversations yet.</p>')+
- chats.map((c,i)=>`<div class="chat" onclick="openChat(${i})"><b>${esc(c.otherName)}</b><div class="muted">${esc(c.lastText||'Start a conversation')}</div></div>`).join('')+
- '<button class="btn" style="width:100%;margin-top:14px" onclick="newChat()">Start a new chat</button>';
-}
-window.newChat=async()=>{
- const name=prompt('Enter exact VoxChat username:');if(!name)return;
- const s=await getDocs(query(collection(db,'users'),where('username','==',name.trim().toLowerCase())));
- let f;s.forEach(d=>{if(d.id!=user.uid)f={uid:d.id,...d.data()}});
- if(!f)return alert('User not found');
- const ids=[user.uid,f.uid].sort(),id=ids.join('_'),ref=doc(db,'chats',id);
- if(!(await getDoc(ref)).exists())await setDoc(ref,{members:ids,memberNames:{[user.uid]:user.displayName,[f.uid]:f.displayName},lastText:'',updatedAt:serverTimestamp()});
- active={id,otherName:f.displayName};openConv();
-};
-window.openChat=i=>{active=chats[i];openConv()};
-function openConv(){
- main.innerHTML=`<button class="btn grey" onclick="showTab('Chats')">Back</button><h3>${esc(active.otherName)}</h3>
- <div id="msgs"></div><input id="msg" placeholder="Write a message...">
- <button class="btn" id="send">Send</button>`;
- if(msgUnsub)msgUnsub();
- msgUnsub=onSnapshot(query(collection(db,'chats',active.id,'messages'),orderBy('createdAt')),s=>{
-  $('msgs').innerHTML='';s.forEach(d=>{const m=d.data();
-   $('msgs').innerHTML+=`<div class="bubble ${m.senderId==user.uid?'mine':''}">${esc(m.text)}</div>`})});
- $('send').onclick=async()=>{const t=$('msg').value.trim();if(!t)return;$('msg').value='';
-  await addDoc(collection(db,'chats',active.id,'messages'),{text:t,senderId:user.uid,senderName:user.displayName,createdAt:serverTimestamp()});
-  await updateDoc(doc(db,'chats',active.id),{lastText:t,updatedAt:serverTimestamp()})};
-}
-function renderContacts(){main.innerHTML='<h3>Contacts</h3><div class="card"><p class="muted">Find someone by username.</p><button class="btn" onclick="newChat()">Find by username</button></div>'}let pc,localStream,remoteStream,callId,role,busy=false,incUnsub,callUnsub,candUnsub,rec,trUnsub;
-function renderCalls(){
- main.innerHTML=`<h3>Calls</h3><div class="card"><p class="muted">Enter username of person wey you wan call.</p>
- <input id="callUser" placeholder="Username">
- <button class="btn" onclick="startCall('audio')">Voice call</button>
- <button class="btn" onclick="startCall('video')">Video call</button></div><div id="callArea"></div>`;
- watchIncoming();
-}
-function watchIncoming(){
- if(incUnsub)incUnsub();
- incUnsub=onSnapshot(query(collection(db,'calls'),where('calleeId','==',user.uid),where('status','==','ringing')),s=>{
-  if(s.empty||busy)return;const d=s.docs[0],c=d.data();
-  if(tab!='Calls')return showTab('Calls');
-  $('callArea').innerHTML=`<div class="card"><b>Incoming ${c.type} call</b><p>${esc(c.callerName)} dey call you</p>
-  <button class="btn" id="acc">Accept</button> <button class="btn red" id="rej">Reject</button></div>`;
-  $('acc').onclick=()=>acceptCall(d.id,c);
-  $('rej').onclick=()=>updateDoc(doc(db,'calls',d.id),{status:'rejected'});
- });
-}
+let gateTimer=null;
 async function prepare(type){
  pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
- localStream=await navigator.mediaDevices.getUserMedia({
-  audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},
+ rawStream=await navigator.mediaDevices.getUserMedia({
+  audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,
+   channelCount:1,sampleRate:48000,
+   googEchoCancellation:true,googNoiseSuppression:true,
+   googHighpassFilter:true,googTypingNoiseDetection:true},
   video:type=='video'?{width:{ideal:640},height:{ideal:480},facingMode:'user'}:false});
+ actx=new (window.AudioContext||window.webkitAudioContext)();
+ const src=actx.createMediaStreamSource(rawStream);
+ const hp=actx.createBiquadFilter();hp.type='highpass';hp.frequency.value=140;
+ const lp=actx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=7600;
+ const gate=actx.createGain();gate.gain.value=0;
+ const comp=actx.createDynamicsCompressor();
+ comp.threshold.value=-28;comp.knee.value=18;comp.ratio.value=5;
+ comp.attack.value=0.004;comp.release.value=0.18;
+ const analyser=actx.createAnalyser();analyser.fftSize=1024;
+ const proc=actx.createGain();
+ src.connect(hp);hp.connect(lp);lp.connect(analyser);
+ lp.connect(gate);gate.connect(comp);comp.connect(proc);
+ micSrc=proc;
+ micDest=actx.createMediaStreamDestination();
+ buildVoice();
+ const data=new Float32Array(analyser.fftSize);
+ let noise=0.008,open=false;
+ if(gateTimer)clearInterval(gateTimer);
+ gateTimer=setInterval(()=>{
+  if(!actx||actx.state=='closed')return clearInterval(gateTimer);
+  analyser.getFloatTimeDomainData(data);
+  let sum=0;for(let i=0;i<data.length;i++)sum+=data[i]*data[i];
+  const rms=Math.sqrt(sum/data.length);
+  if(!open&&rms<noise*1.6)noise=noise*0.96+rms*0.04;
+  const shouldOpen=rms>Math.max(0.018,noise*2.6);
+  if(shouldOpen&&!open){open=true;
+   gate.gain.setTargetAtTime(1,actx.currentTime,0.008)}
+  if(!shouldOpen&&open&&rms<Math.max(0.01,noise*1.7)){open=false;
+   gate.gain.setTargetAtTime(0,actx.currentTime,0.09)}
+ },40);
+ localStream=new MediaStream([...micDest.stream.getAudioTracks(),...rawStream.getVideoTracks()]);
  remoteStream=new MediaStream();
  localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
  pc.ontrack=e=>{e.streams[0].getTracks().forEach(t=>remoteStream.addTrack(t));
@@ -120,101 +45,3 @@ async function prepare(type){
  pc.onicecandidate=e=>{if(e.candidate&&callId)
   addDoc(collection(db,'calls',callId,role=='caller'?'callerCandidates':'calleeCandidates'),e.candidate.toJSON())};
 }
-window.startCall=async type=>{
- const name=$('callUser').value.trim().toLowerCase();if(!name||busy)return;
- try{
-  const s=await getDocs(query(collection(db,'users'),where('username','==',name)));
-  let target;s.forEach(d=>{if(d.id!=user.uid)target={uid:d.id,...d.data()}});
-  if(!target)return alert('User not found');
-  role='caller';busy=true;callId=doc(collection(db,'calls')).id;
-  await prepare(type);
-  const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-  await setDoc(doc(db,'calls',callId),{callerId:user.uid,callerName:user.displayName,calleeId:target.uid,type,status:'ringing',offer:{type:offer.type,sdp:offer.sdp},createdAt:serverTimestamp()});
-  showCall(type,target.displayName);listenCand('calleeCandidates');
-  callUnsub=onSnapshot(doc(db,'calls',callId),x=>{const d=x.data();
-   if(d?.answer&&pc&&!pc.currentRemoteDescription)pc.setRemoteDescription(d.answer);
-   if(['ended','rejected'].includes(d?.status))cleanup()});
- }catch(e){alert('Call no start: '+e.message);cleanup()}
-};
-async function acceptCall(id,c){
- try{callId=id;role='callee';busy=true;await prepare(c.type);
-  await pc.setRemoteDescription(c.offer);
-  const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
-  await updateDoc(doc(db,'calls',id),{answer:{type:ans.type,sdp:ans.sdp},status:'active'});
-  showCall(c.type,c.callerName);listenCand('callerCandidates');
-  callUnsub=onSnapshot(doc(db,'calls',id),x=>{if(x.data()?.status=='ended')cleanup()});
- }catch(e){alert('No fit accept: '+e.message);cleanup()}
-}
-function listenCand(side){
- if(candUnsub)candUnsub();
- candUnsub=onSnapshot(collection(db,'calls',callId,side),s=>
-  s.docChanges().forEach(ch=>{if(ch.type=='added'&&pc)pc.addIceCandidate(ch.doc.data()).catch(()=>{})}));
-   }function addWords(name,text){const w=$('words');if(!w)return;
- w.innerHTML+=`<div>${esc(name)}: ${esc(text)}</div>`;
- const b=$('transcript');b.scrollTop=b.scrollHeight}
-function setLive(t){const w=$('liveWords');if(w)w.textContent=t}
-function startTranscript(){
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR)return setLive('Transcription no support. Use Chrome.');
- rec=new SR();rec.lang='en-US';rec.continuous=true;rec.interimResults=true;
- rec.onstart=()=>setLive('Listening... Talk now.');
- rec.onresult=e=>{let live='',final='';
-  for(let i=e.resultIndex;i<e.results.length;i++){
-   live+=e.results[i][0].transcript;
-   if(e.results[i].isFinal)final+=e.results[i][0].transcript}
-  if(live.trim())setLive(user.displayName+': '+live);
-  if(final.trim()){addWords(user.displayName,final.trim());setLive('Listening... Talk now.');
-   addDoc(collection(db,'calls',callId,'transcripts'),{text:final.trim(),senderId:user.uid,senderName:user.displayName,createdAt:serverTimestamp()}).catch(()=>{})}};
- rec.onend=()=>{if(busy)setTimeout(()=>{try{rec.start()}catch(e){}},500)};
- rec.onerror=e=>{if(e.error!='no-speech'&&e.error!='aborted')setLive('Transcription error: '+e.error)};
- try{rec.start()}catch(e){setLive('Transcription error: '+e.message)}
- if(trUnsub)trUnsub();
- trUnsub=onSnapshot(query(collection(db,'calls',callId,'transcripts'),orderBy('createdAt')),s=>
-  s.docChanges().forEach(ch=>{if(ch.type=='added'){const d=ch.doc.data();
-   if(d.senderId!=user.uid)addWords(d.senderName,d.text)}}));
-}
-function showCall(type,name){
- $('callArea').innerHTML=`<div class="card">
- <div id="transcript"><b>LIVE TRANSCRIPTION</b><div id="words"></div>
- <div id="liveWords">Starting transcription...</div></div>
- <h3>${esc(name)}</h3><p class="muted">${type} call...</p>
- <video id="remote" autoplay playsinline></video>
- <video id="local" autoplay muted playsinline style="width:40%"></video>
- <p><button class="btn grey" id="mute">Mute</button>
- <button class="btn red" id="end">End call</button></p></div>`;
- $('remote').srcObject=remoteStream;
- if(localStream.getVideoTracks().length)$('local').srcObject=localStream;
- $('mute').onclick=()=>{const t=localStream.getAudioTracks()[0];
-  t.enabled=!t.enabled;$('mute').textContent=t.enabled?'Mute':'Unmute'};
- $('end').onclick=async()=>{await updateDoc(doc(db,'calls',callId),{status:'ended'}).catch(()=>{});cleanup()};
- startTranscript();
-}
-function cleanup(){
- busy=false;if(rec)try{rec.stop()}catch(e){}
- if(trUnsub)trUnsub();if(callUnsub)callUnsub();if(candUnsub)candUnsub();
- if(pc)pc.close();pc=null;
- if(localStream)localStream.getTracks().forEach(t=>t.stop());
- localStream=remoteStream=null;callId=null;
- if(tab=='Calls')renderCalls();
-}
-async function renderSettings(){
- main.innerHTML='<h3>Settings</h3><div class="card">Loading...</div>';
- const s=await getDoc(doc(db,'users',user.uid)),d=s.data()||{};
- main.innerHTML=`<h3>Settings</h3><div class="card">
- <p><b>${esc(user.displayName)}</b></p><p class="muted">+${esc(d.phone)}</p>
- <label class="muted">Your username</label><input value="${esc(d.username)}" readonly>
- <button class="btn red" id="out">Sign out</button></div>`;
- $('out').onclick=()=>signOut(auth);
-}
-onAuthStateChanged(auth,u=>{
- user=u;if(!u)return authScreen();
- $('nav').classList.remove('hidden');
- if(chatUnsub)chatUnsub();
- chatUnsub=onSnapshot(query(collection(db,'chats'),where('members','array-contains',u.uid),orderBy('updatedAt','desc')),s=>{
-  chats=[];s.forEach(d=>{const x=d.data(),o=x.members.find(id=>id!=u.uid);
-   chats.push({id:d.id,...x,otherName:x.memberNames?.[o]||'VoxChat user'})});
-  if(tab=='Chats'&&!active)renderChats();
- });
- tab='Chats';render();watchIncoming();
-});
-</script></body></html>

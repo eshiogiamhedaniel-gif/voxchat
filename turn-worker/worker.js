@@ -16,7 +16,7 @@ export default {
     const headers = {
       "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
       "Access-Control-Allow-Methods": "GET, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Headers": "Authorization, Content-Type",
       "Vary": "Origin"
     };
     if (request.method === "OPTIONS") {

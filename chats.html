@@ -77,3 +77,69 @@ $('msg').textContent='Voice note sent ✅'}catch(e){$('msg').textContent=e.messa
 rec.start();startAt=Date.now();$('mic').className='rec';$('mic').textContent='⏹️';
 $('recBar').style.display='flex';
 timer=setInterval(()=>{const s=Math.floor
+localStorage.setItem('voxblocked_'+my,JSON.stringify(blocked));
+$('chatCard').style.display='none';alert('Blocked 🚫')}};
+async function startRec(){if(!room)return alert('Open chat first');
+try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+catch(e){return alert('Allow microphone')}
+chunks=[];cancel=false;
+const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4','']
+.find(m=>!m||MediaRecorder.isTypeSupported(m));
+rec=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:24000}:{});
+rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+rec.onstop=async()=>{clearInterval(timer);stream.getTracks().forEach(t=>t.stop());
+$('mic').className='';$('mic').textContent='🎙️';$('recBar').style.display='none';
+if(cancel)return;
+const dur=Math.round((Date.now()-startAt)/1000);if(dur<1)return alert('Too short');
+const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});
+if(blob.size>620000)return alert('Too long, under 2 minutes');
+$('msg').textContent='Sending voice note…';
+const audio=await new Promise(r=>{const f=new FileReader();
+f.onload=()=>r(f.result);f.readAsDataURL(blob)});
+try{await addDoc(collection(db,'chats',room,'messages'),
+{from:my,name:myName(),type:'voice',text:'🎤 Voice note',audio,duration:dur,createdAt:serverTimestamp()});
+$('msg').textContent='Voice note sent ✅'}catch(e){$('msg').textContent=e.message}};
+rec.start();startAt=Date.now();$('mic').className='rec';$('mic').textContent='⏹️';
+$('recBar').style.display='flex';
+timer=setInterval(()=>{const s=Math.floor((Date.now()-startAt)/1000);
+$('recTime').textContent='🔴 '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+if(s>=110)rec.stop()},500)}function home(){my=user.email.split('@')[0];
+try{contacts=JSON.parse(localStorage.getItem('voxcontacts_'+my)||'[]')}catch(e){}
+try{blocked=JSON.parse(localStorage.getItem('voxblocked_'+my)||'[]')}catch(e){}
+$('main').innerHTML=`<div class="card"><h3>➕ Save number</h3>
+<input id="cname" placeholder="Person name">
+<input id="cphone" type="tel" placeholder="0803...">
+<button class="btn" id="add">Save number</button>
+<p class="muted">Your number: +${my}</p></div>
+<div class="card"><h3>Contacts</h3><div id="list"></div></div>
+<div class="card" id="chatCard" style="display:none"><h3 id="title"></h3>
+<button class="btn red" onclick="blockPerson()">🚫 Block</button>
+<div id="msgs"></div>
+<div id="recBar"><span id="recTime">🔴 0:00</span>
+<button class="btn red" id="cancelRec" style="margin-left:auto">❌</button>
+<button class="btn" id="sendRec">➤ Send</button></div>
+<div class="row"><input id="text" placeholder="Type message...">
+<button id="mic">🎙️</button><button class="btn" id="send">Send</button></div>
+<p id="msg" class="muted"></p></div>`;
+draw();
+$('add').onclick=()=>{const name=$('cname').value.trim(),phone=clean($('cphone').value);
+if(!name||phone.length<10)return alert('Write name and correct number');
+if(contacts.some(c=>c.phone==phone))return alert('Don already save');
+contacts.push({name,phone});
+localStorage.setItem('voxcontacts_'+my,JSON.stringify(contacts));draw();
+$('cname').value='';$('cphone').value=''};
+const sendText=async()=>{const t=$('text').value.trim();if(!room||!t)return;
+try{await addDoc(collection(db,'chats',room,'messages'),
+{from:my,name:myName(),type:'text',text:t,createdAt:serverTimestamp()});
+$('text').value=''}catch(e){$('msg').textContent=e.message}};
+$('send').onclick=sendText;
+$('text').onkeydown=e=>e.key=='Enter'&&sendText();
+$('mic').onclick=()=>rec&&rec.state=='recording'?rec.stop():startRec();
+$('sendRec').onclick=()=>rec?.state=='recording'&&rec.stop();
+$('cancelRec').onclick=()=>{cancel=true;rec?.state=='recording'&&rec.stop()};
+const q=new URLSearchParams(location.search),to=q.get('to');
+if(to)openPhone(to,q.get('name')||'+'+to)}
+let done=false;
+onAuthStateChanged(auth,u=>{if(done)return;done=true;user=u;u?home():login()});
+setTimeout(()=>{if(!done){done=true;login()}},4000);
+</script><script src="nav.js"></script></body></html>

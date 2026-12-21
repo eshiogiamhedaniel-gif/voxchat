@@ -13,9 +13,31 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 #q{flex:1;border:0;border-radius:26px;background:#202c33;color:#fff;padding:15px;font-size:15px;outline:0;min-width:0}
 .round{width:52px;height:52px;border:0;border-radius:50%;background:#202c33;color:#fff;font-size:22px;flex:none}
 #send{background:#00a884}
+#keyBtn{position:relative;z-index:10;cursor:pointer;touch-action:manipulation}
+#keyModal{display:none;position:fixed;inset:0;z-index:1000;background:#000b;align-items:center;justify-content:center;padding:20px}
+#keyModal.open{display:flex}
+.key-card{width:100%;max-width:420px;background:#202c33;border:1px solid #ffffff22;border-radius:18px;padding:20px;box-shadow:0 15px 50px #0009}
+.key-card h2{margin:0 0 8px;font-size:20px}.key-card p{color:#aebac1;line-height:1.5;font-size:13px}
+#apiKeyInput{width:100%;padding:14px;border:1px solid #52616b;border-radius:10px;background:#0b141a;color:#fff;font-size:15px;box-sizing:border-box}
+.key-actions{display:flex;gap:8px;margin-top:14px}.key-actions button{flex:1;padding:12px;border:0;border-radius:10px;font-weight:700}
+#saveKey{background:#00a884;color:white}#clearKey{background:#34434c;color:white}#closeKey{background:transparent;color:#cbd5da;border:1px solid #52616b}
+#keyStatus{font-size:12px;color:#00c897;margin-top:10px}
 </style></head><body>
 <header><div><b>🤖 VoxChat AI</b><small>Ask anything</small></div>
 <button id="keyBtn">🔑 AI Key</button></header>
+<div id="keyModal" role="dialog" aria-modal="true" aria-labelledby="keyTitle">
+ <div class="key-card">
+  <h2 id="keyTitle">🔑 Connect VoxChat AI</h2>
+  <p>Paste your Google Gemini API key. It is saved only in this browser on this device. Never share your key with anyone.</p>
+  <input id="apiKeyInput" type="password" autocomplete="off" placeholder="Paste Gemini API key" />
+  <div id="keyStatus"></div>
+  <div class="key-actions">
+   <button id="saveKey" type="button">Save key</button>
+   <button id="clearKey" type="button">Clear</button>
+   <button id="closeKey" type="button">Close</button>
+  </div>
+ </div>
+</div>
 <div id="chat"><div class="msg ai">Ask me anything. If one AI model busy, I go try backup automatically.</div></div>
 <div id="bar">
 <button class="round" id="attach">📎</button>
@@ -26,10 +48,28 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 const chat=document.getElementById('chat'),q=document.getElementById('q'),fileInput=document.getElementById('file');
 let selected=null,history=[];
 // API keys are stored only in this browser; never commit a private key to GitHub.
-document.getElementById('keyBtn').onclick=()=>{
- const key=prompt('Paste your Gemini API key here',localStorage.getItem('vox_gemini_key')||'');
- if(key!==null){if(key.trim()){localStorage.setItem('vox_gemini_key',key.trim());alert('AI key saved on this device. Do not share it.')}else{localStorage.removeItem('vox_gemini_key');alert('AI key cleared.')}}
-};
+const keyModal=document.getElementById('keyModal');
+const apiKeyInput=document.getElementById('apiKeyInput');
+const keyStatus=document.getElementById('keyStatus');
+function openKeyModal(){
+ apiKeyInput.value=localStorage.getItem('vox_gemini_key')||'';
+ keyStatus.textContent=apiKeyInput.value?'A key is saved on this device.':'No AI key saved yet.';
+ keyModal.classList.add('open');
+ setTimeout(()=>apiKeyInput.focus(),80);
+}
+document.getElementById('keyBtn').addEventListener('click',openKeyModal);
+document.getElementById('closeKey').addEventListener('click',()=>keyModal.classList.remove('open'));
+keyModal.addEventListener('click',e=>{if(e.target===keyModal)keyModal.classList.remove('open')});
+document.getElementById('saveKey').addEventListener('click',()=>{
+ const key=apiKeyInput.value.trim();
+ if(!key){keyStatus.textContent='Paste your Gemini API key before saving.';return;}
+ localStorage.setItem('vox_gemini_key',key);
+ keyStatus.textContent='AI key saved on this device. You can now ask VoxChat AI.';
+});
+document.getElementById('clearKey').addEventListener('click',()=>{
+ localStorage.removeItem('vox_gemini_key');apiKeyInput.value='';
+ keyStatus.textContent='Saved AI key cleared from this device.';
+});
 document.getElementById('attach').onclick=()=>fileInput.click();
 fileInput.onchange=()=>{selected=fileInput.files[0]||null;if(selected)q.placeholder='File ready: '+selected.name};
 function add(text,who,file){

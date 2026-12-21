@@ -59,7 +59,7 @@ function startRing(){
   const notes=[587.33,739.99,0,0];let step=0;
   const beep=()=>{const hz=notes[step%notes.length];step++;
    osc.frequency.setTargetAtTime(hz||523.25,audioCtx.currentTime,.04);
-   gain.gain.setTargetAtTime(hz?.10:0,audioCtx.currentTime,.04)};
+   gain.gain.setTargetAtTime(hz ? 0.10 : 0,audioCtx.currentTime,.04)};
   beep();ringTimer=setInterval(beep,420);
  }catch(e){}
  document.title='📞 Incoming call...';

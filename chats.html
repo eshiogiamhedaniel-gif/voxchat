@@ -18,7 +18,10 @@
 .panel{display:none;position:fixed;left:8px;bottom:118px;background:#fff;border-radius:14px;padding:12px;box-shadow:0 2px 10px #0004;z-index:6}
 .panel button{background:none;border:none;font-size:24px;margin:6px}
 .panel small{display:block;font-size:11px}
-#emojis button{font-size:24px}
+#cameraView{display:none;position:fixed;inset:0;background:#000;z-index:20;text-align:center}
+#preview{width:100%;height:82%;object-fit:cover}
+#cameraView button{font-size:17px;padding:12px 16px;margin:6px;border:none;border-radius:24px}
+#snapBtn{background:#fff}#recBtn{background:red;color:#fff}
 </style>
 </head>
 <body>
@@ -29,7 +32,7 @@ import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmail
 import{getFirestore,doc,setDoc,collection,addDoc,query,getDocs,orderBy,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app);
-let user=null,peer=null,unsub=null,rec=null,chunks=[],allUsers=[];
+let user=null,peer=null,unsub=null,rec=null,chunks=[],allUsers=[],camStream=null,vidRec=null,vidChunks=[];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const digits=s=>String(s||'').replace(/\D/g,'').slice(-10);
@@ -64,20 +67,16 @@ async function sendMsg(data){
  try{await addDoc(collection(db,'chats',chatId(),'messages'),{from:user.uid,...data,t:serverTimestamp()})}
  catch(e){alert('Send failed: '+e.message)}
 }
-function readFile(file,cb){
- const r=new FileReader();r.onload=()=>cb(r.result);r.readAsDataURL(file);
-}
+function readFile(file,cb){const r=new FileReader();r.onload=()=>cb(r.result);r.readAsDataURL(file)}
 function sendPhoto(file){
  const img=new Image(),url=URL.createObjectURL(file);
  img.onload=()=>{
   const scale=Math.min(1,900/img.width),cv=document.createElement('canvas');
   cv.width=img.width*scale;cv.height=img.height*scale;
   cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-  URL.revokeObjectURL(url);
-  sendMsg({image:cv.toDataURL('image/jpeg',0.72)});
+  URL.revokeObjectURL(url);sendMsg({image:cv.toDataURL('image/jpeg',0.72)});
  };
- img.onerror=()=>alert('Photo no load');
- img.src=url;
+ img.onerror=()=>alert('Photo no load');img.src=url;
 }
 function sendAny(file){
  if(!file)return;
@@ -93,14 +92,27 @@ async function sendContact(){
   if(navigator.contacts&&navigator.contacts.select){
    const picked=await navigator.contacts.select(['name','tel'],{multiple:false});
    if(!picked.length)return;
-   const c=picked[0];
-   await sendMsg({contactName:(c.name&&c.name[0])||'Contact',contactPhone:(c.tel&&c.tel[0])||''});
+   await sendMsg({contactName:(picked[0].name&&picked[0].name[0])||'Contact',contactPhone:(picked[0].tel&&picked[0].tel[0])||''});
    return;
   }
  }catch(e){}
  const name=prompt('Contact name');if(!name)return;
  const phone=prompt('Contact phone number');if(!phone)return;
  sendMsg({contactName:name,contactPhone:phone});
+}
+function closeCamera(){
+ if(camStream)camStream.getTracks().forEach(t=>t.stop());
+ camStream=null;$('cameraView').style.display='none';
+}
+async function openCamera(){
+ try{
+  camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:true});
+  $('preview').srcObject=camStream;
+  $('cameraView').style.display='block';
+ }catch(e){
+  alert('Camera permission denied. Use phone camera instead.');
+  $('cam').click();
+ }
 }
 function openChat(c){
  peer=c;
@@ -112,6 +124,12 @@ function openChat(c){
   <button id="mCamera">📷<small>Camera</small></button>
   <button id="mDoc">📄<small>Document</small></button>
   <button id="mContact">👤<small>Contact</small></button>
+ </div>
+ <div id="cameraView">
+  <video id="preview" autoplay playsinline muted></video><br>
+  <button id="closeCam">✖ Close</button>
+  <button id="snapBtn">📸 Photo</button>
+  <button id="recBtn">⏺ Record</button>
  </div>
  <div id="bar"><div id="box">
   <button id="emojiBtn">😊</button><input id="text" placeholder="Message">
@@ -155,10 +173,33 @@ function openChat(c){
   $('text').value+=b.textContent;toggle();$('text').focus();
  });
  $('mGallery').onclick=()=>{$('attach').style.display='none';$('gallery').click()};
- $('mCamera').onclick=()=>{$('attach').style.display='none';$('cam').click()};
+ $('mCamera').onclick=()=>{$('attach').style.display='none';openCamera()};
  $('mDoc').onclick=()=>{$('attach').style.display='none';$('docFile').click()};
  $('mContact').onclick=()=>{$('attach').style.display='none';sendContact()};
- $('camBtn').onclick=()=>$('cam').click();
+ $('camBtn').onclick=openCamera;
+ $('closeCam').onclick=closeCamera;
+ $('snapBtn').onclick=()=>{
+  const v=$('preview'),cv=document.createElement('canvas');
+  const scale=Math.min(1,900/v.videoWidth);
+  cv.width=v.videoWidth*scale;cv.height=v.videoHeight*scale;
+  cv.getContext('2d').drawImage(v,0,0,cv.width,cv.height);
+  closeCamera();sendMsg({image:cv.toDataURL('image/jpeg',0.72)});
+ };
+ $('recBtn').onclick=()=>{
+  if(vidRec&&vidRec.state==='recording'){vidRec.stop();return}
+  vidChunks=[];
+  vidRec=new MediaRecorder(camStream,{videoBitsPerSecond:250000,audioBitsPerSecond:32000});
+  vidRec.ondataavailable=e=>vidChunks.push(e.data);
+  vidRec.onstop=()=>{
+   $('recBtn').textContent='⏺ Record';
+   const blob=new Blob(vidChunks,{type:vidRec.mimeType});
+   closeCamera();
+   if(blob.size>650000){alert('Video too long. Record shorter one.');return}
+   readFile(blob,data=>sendMsg({video:data}));
+  };
+  vidRec.start();$('recBtn').textContent='⏹ Stop';
+  setTimeout(()=>{if(vidRec&&vidRec.state==='recording')vidRec.stop()},15000);
+ };
  $('gallery').onchange=e=>sendAny(e.target.files[0]);
  $('cam').onchange=e=>sendAny(e.target.files[0]);
  $('docFile').onchange=e=>sendAny(e.target.files[0]);

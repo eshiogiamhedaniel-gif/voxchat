@@ -68,7 +68,7 @@ function stopRing(){
  try{osc&&osc.stop()}catch(e){}
  osc=null;gain=null;document.title='VoxChat Calls';
 }
-document.body.addEventListener('click',unlockAudio,{once:true});
+document.body.addEventListener('click',()=>{unlockAudio();if(currentCall)startRing()},{once:true});\ndocument.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentCall)startRing()});
 window.callNum=(phone,type)=>location.href='call.html?to='+clean(phone)+'&type='+type;
 window.openSheet=()=>{const s=$('sheet');s.style.display='block';
 s.innerHTML=`<h3>Save number</h3><input id="cname" placeholder="Person name">
@@ -130,7 +130,7 @@ function listen(){
  onSnapshot(query(collection(db,'calls'),where('callee','==',myPhone)),s=>{
   let found=null;const mine=[];
   s.forEach(d=>{const c={id:d.id,...d.data()};mine.push(c);
-   if(['ringing','calling'].includes(c.status))found=c;});
+   if(['ringing','calling'].includes(c.status)&&clean(c.callee)===myPhone)found=c;});
   const last=mine.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))[0];
   debugMsg='👂 Listening: +'+myPhone+' | Calls found: '+mine.length+
    (last?' | Last: from +'+clean(last.caller)+' status='+last.status:' | No call yet');

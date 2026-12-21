@@ -30,8 +30,9 @@
 .chatHead button{background:none;border:none;color:#fff;font-size:22px}
 #aiBtn{width:100%;text-align:left;padding:14px;font-size:18px;border:none;border-radius:12px;background:#e7f6f1;margin:6px 0}
 #addPanel{display:none;background:#e7f6f1;padding:12px;border-radius:12px;margin:10px 0}
-#addPanel input{display:block;width:95%;padding:10px;margin:6px 0}
+#addPanel input,#addPanel select{display:block;width:95%;padding:10px;margin:6px 0}
 .card{background:#f2f2f2;padding:10px;border-radius:12px;margin:10px 0;font-size:14px}
+.countrySelect{display:block;width:95%;padding:10px;margin:6px 0;font-size:16px}
 </style>
 </head>
 <body>
@@ -46,6 +47,35 @@ setPersistence(auth,browserLocalPersistence).catch(()=>{});
 let user=null,peer=null,unsub=null,rec=null,chunks=[],allUsers=[],camStream=null,vidRec=null,vidChunks=[],myProfile={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let countries=[
+ {name:'Nigeria',code:'234',flag:'🇳🇬'},{name:'United States',code:'1',flag:'🇺🇸'},
+ {name:'United Kingdom',code:'44',flag:'🇬🇧'},{name:'Ghana',code:'233',flag:'🇬🇭'},
+ {name:'South Africa',code:'27',flag:'🇿🇦'},{name:'Kenya',code:'254',flag:'🇰🇪'},
+ {name:'India',code:'91',flag:'🇮🇳'},{name:'Canada',code:'1',flag:'🇨🇦'}
+];
+async function loadCountries(){
+ try{
+  const r=await fetch('https://restcountries.com/v3.1/all?fields=name,idd,flag');
+  if(r.ok){
+   const data=await r.json();
+   const list=data.map(c=>{
+    const root=(c.idd&&c.idd.root)||'';
+    const suffix=(c.idd&&c.idd.suffixes&&c.idd.suffixes.length===1)?c.idd.suffixes[0]:'';
+    return{name:c.name.common,code:(root+suffix).replace(/\D/g,''),flag:c.flag||''};
+   }).filter(c=>c.code).sort((a,b)=>a.name.localeCompare(b.name));
+   if(list.length>50)countries=list;
+  }
+ }catch(e){}
+ document.querySelectorAll('.countrySelect').forEach(sel=>{
+  const current=sel.value||'234';
+  sel.innerHTML=countries.map(c=>`<option value="${c.code}">${c.flag} ${esc(c.name)} +${c.code}</option>`).join('');
+  sel.value=current;
+  if(sel.selectedIndex<0)sel.value='234';
+ });
+}
+function countryOptions(){
+ return countries.map(c=>`<option value="${c.code}" ${c.code==='234'?'selected':''}>${c.flag} ${esc(c.name)} +${c.code}</option>`).join('');
+}
 function normalizePhone(s){
  const raw=String(s||'').trim();
  let d=raw.replace(/\D/g,'');
@@ -56,20 +86,32 @@ function normalizePhone(s){
  if(d.length===10&&/^[789]/.test(d))return'234'+d;
  return d;
 }
+function phoneWithCountry(phoneId,countryId){
+ const raw=$(phoneId).value.trim();
+ if(raw.startsWith('+')||raw.startsWith('00'))return normalizePhone(raw);
+ let d=raw.replace(/\D/g,'');
+ const code=$(countryId)?$(countryId).value:'234';
+ if(d.startsWith('0'))d=d.slice(1);
+ if(d.startsWith(code)&&d.length>10)return d;
+ return code+d;
+}
 const validPhone=s=>{const d=normalizePhone(s);return d.length>=7&&d.length<=15};
 const showPhone=s=>{const d=normalizePhone(s);return d?'+'+d:''};
 function login(){
  $('main').innerHTML=`<h2>Login</h2>
  <input id="name" placeholder="Name (new users)">
- <input id="phone" placeholder="Phone: 0916... or +234... or +1...">
+ <select id="country" class="countrySelect">${countryOptions()}</select>
+ <input id="phone" placeholder="Phone number">
  <input id="email" type="email" placeholder="Email"><input id="pass" type="password" placeholder="Password">
  <button id="go">Login</button><button id="reg">Register</button><p id="err"></p>`;
+ loadCountries();
  $('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,$('email').value.trim(),$('pass').value)}catch(e){$('err').textContent=e.message}};
  $('reg').onclick=async()=>{try{
-  if(!validPhone($('phone').value)){$('err').textContent='Enter correct phone with country code, e.g. +234... or 0916...';return}
+  const phone=phoneWithCountry('phone','country');
+  if(!validPhone(phone)){$('err').textContent='Select country and enter correct phone number';return}
   const r=await createUserWithEmailAndPassword(auth,$('email').value.trim(),$('pass').value);
   await updateProfile(r.user,{displayName:$('name').value.trim()});
-  await setDoc(doc(db,'users',r.user.uid),{name:$('name').value.trim(),phone:normalizePhone($('phone').value),email:$('email').value.trim()});
+  await setDoc(doc(db,'users',r.user.uid),{name:$('name').value.trim(),phone:phone,email:$('email').value.trim()});
  }catch(e){$('err').textContent=e.message}};
 }
 async function ensureProfile(){
@@ -94,13 +136,15 @@ async function home(){
  </div>
  <div id="addPanel"><h3>Add contact</h3>
   <input id="addName" placeholder="Contact name (optional)">
-  <input id="addPhone" placeholder="0916... or +234... or +1... or +44...">
+  <select id="addCountry" class="countrySelect">${countryOptions()}</select>
+  <input id="addPhone" placeholder="Phone number">
   <button id="add">Add / Message</button>
  </div>
  <button id="aiBtn">🤖 <b>VoxChat AI</b><br><small>Ask me anything, send picture/video</small></button>
  <div id="list"><p>Loading users...</p></div>
  <div class="card"><b>My VoxChat number:</b> ${esc(myNum||'No number yet')}
  <button id="shareNum">Share my number</button></div>`;
+ loadCountries();
  $('topAI').onclick=openAI;$('aiBtn').onclick=openAI;
  $('topAdd').onclick=()=>{
   const p=$('addPanel');
@@ -124,8 +168,8 @@ async function home(){
   return false;
  };
  $('add').onclick=()=>{
-  const phone=$('addPhone').value.trim();
-  if(!validPhone(phone)){alert('Enter correct number: 0916... or +234... or +1...');return}
+  const phone=phoneWithCountry('addPhone','addCountry');
+  if(!validPhone(phone)){alert('Select country and enter correct phone number');return}
   if(addByPhone(phone))return;
   const text='Join VoxChat make we chat: '+location.origin+location.pathname+' Register with your number '+showPhone(phone);
   if(confirm('This number never register for VoxChat. Invite am for WhatsApp?')){
@@ -353,42 +397,4 @@ function openChat(c){
    const m=d.data(),mine=m.from===user.uid;let body=esc(m.text);
    if(m.audio)body=`<audio controls src="${m.audio}"></audio>`;
    else if(m.image)body=`<img src="${m.image}">`;
-   else if(m.video)body=`<video controls src="${m.video}"></video>`;
-   else if(m.file)body=`📄 <a href="${m.file}" download="${esc(m.name||'file')}">${esc(m.name||'Download file')}</a>`;
-   else if(m.contactName)body=`👤 <b>${esc(m.contactName)}</b><br><a href="tel:${esc(m.contactPhone)}">${esc(m.contactPhone)}</a>`;
-   return`<p style="text-align:${mine?'right':'left'}"><span class="bubble ${mine?'mine':'theirs'}">${body}</span></p>`;
-  }).join('');
-  window.scrollTo(0,document.body.scrollHeight);
- });
- const toggle=()=>{
-  const has=$('text').value.trim();
-  $('send').style.display=has?'block':'none';
-  $('mic').style.display=has?'none':'block';
- };
- $('text').oninput=toggle;
- const sendText=async()=>{
-  const text=$('text').value.trim();if(!text)return;
-  $('text').value='';toggle();await sendMsg({text});
- };
- $('send').onclick=sendText;
- $('text').onkeydown=e=>{if(e.key==='Enter')sendText()};
- const showPanel=id=>{
-  ['emojis','attach'].forEach(x=>{if(x!==id)$(x).style.display='none'});
-  const p=$(id);p.style.display=p.style.display==='block'?'none':'block';
- };
- $('emojiBtn').onclick=()=>showPanel('emojis');
- $('attachBtn').onclick=()=>showPanel('attach');
- document.querySelectorAll('#emojis button').forEach(b=>b.onclick=()=>{
-  $('text').value+=b.textContent;toggle();$('text').focus();
- });
- $('mGallery').onclick=()=>{$('attach').style.display='none';$('gallery').click()};
- $('mCamera').onclick=()=>{$('attach').style.display='none';openCamera()};
- $('mDoc').onclick=()=>{$('attach').style.display='none';$('docFile').click()};
- $('mContact').onclick=()=>{$('attach').style.display='none';sendContact()};
- $('camBtn').onclick=openCamera;
- $('closeCam').onclick=closeCamera;
- $('snapBtn').onclick=()=>{
-  const v=$('preview'),cv=document.createElement('canvas');
-  const scale=Math.min(1,900/v.videoWidth);
-  cv.width=v.videoWidth*scale;cv.height=v.videoHeight*scale;
-  cv.getContext('2d').drawImage(v,0
+   else if(m.video)body=`

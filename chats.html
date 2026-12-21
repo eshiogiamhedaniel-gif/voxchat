@@ -46,36 +46,47 @@ setPersistence(auth,browserLocalPersistence).catch(()=>{});
 let user=null,peer=null,unsub=null,rec=null,chunks=[],allUsers=[],camStream=null,vidRec=null,vidChunks=[],myProfile={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const digits=s=>String(s||'').replace(/\D/g,'').slice(-10);
-const fullPhone=s=>{const d=digits(s);return d?'234'+d:''};
+function normalizePhone(s){
+ const raw=String(s||'').trim();
+ let d=raw.replace(/\D/g,'');
+ if(!d)return'';
+ if(raw.startsWith('+'))return d;
+ if(d.startsWith('00'))return d.slice(2);
+ if(d.startsWith('0'))return'234'+d.slice(1);
+ if(d.length===10&&/^[789]/.test(d))return'234'+d;
+ return d;
+}
+const validPhone=s=>{const d=normalizePhone(s);return d.length>=7&&d.length<=15};
+const showPhone=s=>{const d=normalizePhone(s);return d?'+'+d:''};
 function login(){
  $('main').innerHTML=`<h2>Login</h2>
- <input id="name" placeholder="Name (new users)"><input id="phone" placeholder="Phone e.g. 0916...">
+ <input id="name" placeholder="Name (new users)">
+ <input id="phone" placeholder="Phone: 0916... or +234... or +1...">
  <input id="email" type="email" placeholder="Email"><input id="pass" type="password" placeholder="Password">
  <button id="go">Login</button><button id="reg">Register</button><p id="err"></p>`;
  $('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,$('email').value.trim(),$('pass').value)}catch(e){$('err').textContent=e.message}};
  $('reg').onclick=async()=>{try{
-  if(digits($('phone').value).length!==10){$('err').textContent='Enter correct phone number';return}
+  if(!validPhone($('phone').value)){$('err').textContent='Enter correct phone with country code, e.g. +234... or 0916...';return}
   const r=await createUserWithEmailAndPassword(auth,$('email').value.trim(),$('pass').value);
   await updateProfile(r.user,{displayName:$('name').value.trim()});
-  await setDoc(doc(db,'users',r.user.uid),{name:$('name').value.trim(),phone:fullPhone($('phone').value),email:$('email').value.trim()});
+  await setDoc(doc(db,'users',r.user.uid),{name:$('name').value.trim(),phone:normalizePhone($('phone').value),email:$('email').value.trim()});
  }catch(e){$('err').textContent=e.message}};
 }
 async function ensureProfile(){
  const ref=doc(db,'users',user.uid),snap=await getDoc(ref);
  myProfile=snap.exists()?snap.data():{};
- if(!digits(myProfile.phone)){
-  const phone=prompt('Enter your phone number so people fit add you for VoxChat');
-  if(phone&&digits(phone).length===10){
-   myProfile={name:user.displayName||myProfile.name||'',phone:fullPhone(phone),email:user.email||''};
+ if(!validPhone(myProfile.phone)){
+  const phone=prompt('Enter your phone number so people fit add you. Nigeria: 0916... International: +1..., +44...');
+  if(phone&&validPhone(phone)){
+   myProfile={name:user.displayName||myProfile.name||'',phone:normalizePhone(phone),email:user.email||''};
    await setDoc(ref,myProfile,{merge:true});
   }
  }
 }
 async function home(){
  await ensureProfile();
- const myNum=myProfile.phone||'';
- const inviteLink=location.origin+location.pathname+'?phone='+encodeURIComponent(myNum);
+ const myNum=showPhone(myProfile.phone);
+ const inviteLink=location.origin+location.pathname+'?phone='+encodeURIComponent(normalizePhone(myProfile.phone));
  $('main').innerHTML=`
  <div class="topbar"><h2>VoxChat</h2>
   <button id="topAI" title="VoxChat AI">🤖</button>
@@ -83,7 +94,7 @@ async function home(){
  </div>
  <div id="addPanel"><h3>Add contact</h3>
   <input id="addName" placeholder="Contact name (optional)">
-  <input id="addPhone" placeholder="Phone number e.g. 0916...">
+  <input id="addPhone" placeholder="0916... or +234... or +1... or +44...">
   <button id="add">Add / Message</button>
  </div>
  <button id="aiBtn">🤖 <b>VoxChat AI</b><br><small>Ask me anything, send picture/video</small></button>
@@ -104,26 +115,26 @@ async function home(){
  try{
   const snap=await getDocs(collection(db,'users'));
   allUsers=snap.docs.filter(d=>d.id!==user.uid).map(d=>({uid:d.id,...d.data()}));
-  $('list').innerHTML=allUsers.length?allUsers.map((c,i)=>`<p><button data-i="${i}">${esc(c.name||c.email||c.phone||'User')} ${esc(c.phone||'')}</button></p>`).join(''):'<p>No other registered users found.</p>';
+  $('list').innerHTML=allUsers.length?allUsers.map((c,i)=>`<p><button data-i="${i}">${esc(c.name||c.email||showPhone(c.phone)||'User')} ${esc(showPhone(c.phone))}</button></p>`).join(''):'<p>No other registered users found.</p>';
   document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>openChat(allUsers[+b.dataset.i]));
  }catch(e){$('list').innerHTML='<p>'+esc(e.message)+'</p>'}
  const addByPhone=phone=>{
-  const c=allUsers.find(x=>digits(x.phone)===digits(phone));
+  const c=allUsers.find(x=>normalizePhone(x.phone)===normalizePhone(phone));
   if(c){openChat({...c,name:$('addName').value.trim()||c.name});return true}
   return false;
  };
  $('add').onclick=()=>{
   const phone=$('addPhone').value.trim();
-  if(digits(phone).length!==10){alert('Enter correct phone number');return}
+  if(!validPhone(phone)){alert('Enter correct number: 0916... or +234... or +1...');return}
   if(addByPhone(phone))return;
-  const text='Join VoxChat make we chat: '+location.origin+location.pathname+' Register with your number '+fullPhone(phone);
+  const text='Join VoxChat make we chat: '+location.origin+location.pathname+' Register with your number '+showPhone(phone);
   if(confirm('This number never register for VoxChat. Invite am for WhatsApp?')){
-   window.open('https://wa.me/'+fullPhone(phone)+'?text='+encodeURIComponent(text),'_blank');
+   window.open('https://wa.me/'+normalizePhone(phone)+'?text='+encodeURIComponent(text),'_blank');
   }
  };
  const wanted=new URLSearchParams(location.search).get('phone');
- if(wanted&&digits(wanted)!==digits(myNum)){
-  $('addPanel').style.display='block';$('addPhone').value=wanted;
+ if(wanted&&normalizePhone(wanted)!==normalizePhone(myProfile.phone)){
+  $('addPanel').style.display='block';$('addPhone').value=showPhone(wanted);
   if(!addByPhone(wanted))alert('That number never register yet, or na wrong number.');
  }
 }
@@ -188,15 +199,11 @@ async function askAIImage(dataUrl,question){
  const small=await shrinkImage(dataUrl);
  try{
   const res=await fetch('https://text.pollinations.ai/openai',{
-   method:'POST',
-   headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({
-    model:'openai',
-    messages:[{role:'user',content:[
-     {type:'text',text:'You are VoxChat AI. Look at this image/video frame and answer: '+question},
-     {type:'image_url',image_url:{url:small}}
-    ]}]
-   })
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({model:'openai',messages:[{role:'user',content:[
+    {type:'text',text:'You are VoxChat AI. Look at this image/video frame and answer: '+question},
+    {type:'image_url',image_url:{url:small}}
+   ]}]})
   });
   if(res.ok){
    const data=await res.json();
@@ -204,7 +211,7 @@ async function askAIImage(dataUrl,question){
    if(t)return t;
   }
  }catch(e){}
- return'I don receive the picture/video, but AI vision server no answer now. Try again small time, or ask me question about am with text.';
+ return'I don receive the picture/video, but AI vision server no answer now. Try again small time.';
 }
 function videoFrame(file){
  return new Promise((resolve,reject)=>{
@@ -247,14 +254,12 @@ function openAI(){
   $('text').value='';
   if(file.type.startsWith('image/')){
    readFile(file,data=>{
-    addMediaBubble(`<img src="${data}">`);
-    if(question)addBubble(question,true);
+    addMediaBubble(`<img src="${data}">`);addBubble(question,true);
     answerWith(askAIImage(data,question));
    });
   }else if(file.type.startsWith('video/')){
    const url=URL.createObjectURL(file);
-   addMediaBubble(`<video controls src="${url}"></video>`);
-   if(question)addBubble(question,true);
+   addMediaBubble(`<video controls src="${url}"></video>`);addBubble(question,true);
    try{
     const frame=await videoFrame(file);
     answerWith(askAIImage(frame,question+' This na frame from video.'));
@@ -267,8 +272,7 @@ function openAI(){
  $('aiCamFile').onchange=e=>handleFile(e.target.files[0]);
  const ask=async()=>{
   const q=$('text').value.trim();if(!q)return;
-  $('text').value='';addBubble(q,true);
-  answerWith(askAI(q));
+  $('text').value='';addBubble(q,true);answerWith(askAI(q));
  };
  $('send').onclick=ask;
  $('text').onkeydown=e=>{if(e.key==='Enter')ask()};
@@ -324,7 +328,7 @@ async function openCamera(){
 function openChat(c){
  peer=c;
  $('main').innerHTML=`
- <div class="chatHead"><button id="back">←</button><h2>${esc(c.name||c.phone||'Chat')}</h2></div>
+ <div class="chatHead"><button id="back">←</button><h2>${esc(c.name||showPhone(c.phone)||'Chat')}</h2></div>
  <div id="msgs"></div>
  <div id="emojis" class="panel">${'😀😂😍😎😭🙏🔥❤️👍👏'.split('').map(e=>`<button>${e}</button>`).join('')}</div>
  <div id="attach" class="panel">
@@ -387,14 +391,4 @@ function openChat(c){
   const v=$('preview'),cv=document.createElement('canvas');
   const scale=Math.min(1,900/v.videoWidth);
   cv.width=v.videoWidth*scale;cv.height=v.videoHeight*scale;
-  cv.getContext('2d').drawImage(v,0,0,cv.width,cv.height);
-  closeCamera();sendMsg({image:cv.toDataURL('image/jpeg',0.72)});
- };
- $('recBtn').onclick=()=>{
-  if(vidRec&&vidRec.state==='recording'){vidRec.stop();return}
-  vidChunks=[];
-  vidRec=new MediaRecorder(camStream,{videoBitsPerSecond:250000,audioBitsPerSecond:32000});
-  vidRec.ondataavailable=e=>vidChunks.push(e.data);
-  vidRec.onstop=()=>{
-   $('recBtn').textContent='⏺ Record';
-   const blob=new Blob(vidChunks,{type:vidRec.mimeType});
+  cv.getContext('2d').drawImage(v,0

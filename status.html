@@ -1,0 +1,66 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VoxChat Status</title><style>
+body{margin:0;background:#0d102d;color:#fff;font:15px Arial}.app{max-width:600px;margin:auto;padding:16px}
+.card{background:#171b42;border:1px solid #30365f;border-radius:16px;padding:16px;margin:12px 0}
+input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
+.btn{border:0;border-radius:12px;padding:12px 15px;background:#7047ff;color:#fff;font-weight:700}
+.grey{background:#292f5d}.muted{color:#aeb4d7;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.thumb{aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:#000;cursor:pointer;position:relative}
+.thumb img,.thumb video{width:100%;height:100%;object-fit:cover}
+.thumb span{position:absolute;left:6px;bottom:6px;font-size:11px;text-shadow:0 1px 3px #000}
+#viewer img,#viewer video{width:100%;max-height:75vh;object-fit:contain;background:#000;border-radius:16px}
+a{color:#79cfff}
+</style></head><body><div class="app"><h1>〽 VoxChat Status</h1>
+<p><a href="./">← Back to calls</a></p><main id="main">Loading...</main></div>
+<script type="module">
+import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import{getAuth,onAuthStateChanged,signInWithEmailAndPassword}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getFirestore,collection,addDoc,query,orderBy,onSnapshot,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
+const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
+let user,posts=[];
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clean=p=>{let d=p.replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
+function login(){main.innerHTML=`<div class="card"><h3>Sign in</h3>
+ <input id="phone" type="tel" placeholder="Phone number">
+ <input id="pass" type="password" placeholder="Password">
+ <p id="err" class="muted"></p><button class="btn" id="go">Sign in</button></div>`;
+ $('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,clean($('phone').value)+'@voxchat.app',$('pass').value)}
+ catch(e){$('err').textContent=e.message}};}
+function home(){main.innerHTML=`<div class="card"><h3>Post status</h3>
+ <input id="file" type="file" accept="image/*,video/*">
+ <input id="cap" placeholder="Write caption...">
+ <button class="btn" id="post">Post to status</button>
+ <p id="msg" class="muted">Picture any size. Video must be short and small, under 700KB for now.</p></div>
+ <div id="viewer"></div><h3>Recent status</h3><div id="feed" class="grid"></div>`;
+ $('post').onclick=post;
+ onSnapshot(query(collection(db,'statuses'),orderBy('createdAt','desc')),s=>{
+  posts=[];const day=Date.now()-86400000;
+  s.forEach(d=>{const x=d.data();if(x.createdAt&&x.createdAt.toMillis()>day)posts.push(x)});
+  $('feed').innerHTML=posts.length?posts.map((p,i)=>`<div class="thumb" onclick="viewPost(${i})">
+   ${p.type=='video'?`<video src="${p.data}" muted></video>`:`<img src="${p.data}">`}
+   <span>${esc(p.name)}</span></div>`).join(''):'<p class="muted">No status yet.</p>';
+ },e=>{$('feed').innerHTML='<p class="muted">'+esc(e.message)+'</p>'});}
+window.viewPost=i=>{const p=posts[i];
+ $('viewer').innerHTML=`<div class="card"><b>${esc(p.name)}</b>
+ ${p.type=='video'?`<video src="${p.data}" controls autoplay playsinline></video>`:`<img src="${p.data}">`}
+ <p>${esc(p.caption)}</p><button class="btn grey" onclick="document.getElementById('viewer').innerHTML=''">Close</button></div>`;
+ scrollTo({top:0,behavior:'smooth'});};
+function readFile(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)})}
+async function shrinkImage(f){const url=await readFile(f),img=new Image();
+ await new Promise(r=>{img.onload=r;img.src=url});
+ const scale=Math.min(1,800/Math.max(img.width,img.height));
+ const c=document.createElement('canvas');c.width=img.width*scale;c.height=img.height*scale;
+ c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ return c.toDataURL('image/jpeg',0.72);}
+async function post(){const f=$('file').files[0];if(!f)return alert('Choose picture or video first');
+ try{$('msg').textContent='Posting...';
+  const isVideo=f.type.startsWith('video');
+  if(isVideo&&f.size>700000)throw Error('Video too big. Choose shorter video under 700KB.');
+  const data=isVideo?await readFile(f):await shrinkImage(f);
+  await addDoc(collection(db,'statuses'),{uid:user.uid,name:user.displayName||'VoxChat user',
+   type:isVideo?'video':'image',data,caption:$('cap').value.trim(),createdAt:serverTimestamp()});
+  $('file').value='';$('cap').value='';$('msg').textContent='Status posted!';
+ }catch(e){$('msg').textContent=e.message}}
+onAuthStateChanged(auth,u=>{user=u;u?home():login()});
+</script></body></html>

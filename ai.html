@@ -1,1 +1,24 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VoxChat AI</title>
+<style>body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial}.top{background:#1f2c34;padding:16px;font-weight:700}
+#m{padding:14px 12px 92px}.msg{max-width:85%;width:fit-content;padding:9px 11px;border-radius:9px;margin:6px 0;background:#1f2c34;white-space:pre-wrap}.me{margin-left:auto;background:#005c4b}
+.bar{position:fixed;left:0;right:0;bottom:64px;display:flex;gap:6px;padding:7px;background:#0b141a}
+input{flex:1;min-width:0;background:#1f2c34;border:0;border-radius:26px;color:#fff;padding:14px;font-size:16px;outline:0}
+button{width:50px;height:50px;border-radius:50%;border:0;background:#00a884;color:#fff;font-size:20px}</style></head><body>
+<div class="top">🤖 VoxChat AI Assistant</div>
+<div id="m"><div class="msg">Hello 👋 Ask me anything.</div></div>
+<div class="bar"><input id="t" placeholder="Ask VoxChat AI..."><button id="s">➤</button></div>
+<script>
+const m=document.getElementById('m'),t=document.getElementById('t');
+function add(x,me){let d=document.createElement('div');d.className='msg'+(me?' me':'');d.textContent=x;m.appendChild(d);scrollTo(0,9e9);return d}
+async function wiki(q){let topic=q.replace(/^(what is|who is|define|meaning of)\s+(a\s+|an\s+|the\s+)?/i,'').replace(/\?+$/,'').trim();
+let s=await(await fetch('https://en.wikipedia.org/w/api.php?action=opensearch&limit=1&format=json&origin=*&search='+encodeURIComponent(topic))).json();
+if(!s[1][0])return'';let p=await(await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(s[1][0]))).json();return p.extract||''}
+async function ask(){let q=t.value.trim();if(!q)return;t.value='';add(q,1);let w=add('Typing...'),l=q.toLowerCase();
+if(/^(hi|hello|hey)\b/.test(l))return w.textContent='Hello 👋 How body? Wetin I fit help you do?';
+if(l.includes('order'))return w.textContent='Open chat, tap 🛒, enter item, quantity, price and address.';
+if(l.includes('call'))return w.textContent='Open person chat, tap 📞 voice call or 📹 video call.';
+if(l.includes('voice'))return w.textContent='Tap green 🎤, talk, tap ⏹ to send voice note.';
+try{let a=await wiki(q);w.textContent=a?a.slice(0,1200):'I no get that answer yet. Try ask: What is occupation';}catch(e){w.textContent='Network slow, try again.'}
+scrollTo(0,9e9)}
+document.getElementById('s').onclick=ask;t.onkeydown=e=>{if(e.key=='Enter')ask()};
 </script><script src="nav.js?v=23"></script></body></html>

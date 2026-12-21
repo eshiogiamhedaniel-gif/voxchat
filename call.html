@@ -25,7 +25,7 @@ button{border:0;background:none;color:#fff;font:11px Arial;cursor:pointer}
 #menu button{display:block;width:100%;text-align:left;padding:14px;font-size:15px}
 #toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#202c33;padding:9px 15px;border-radius:20px;display:none;z-index:99;white-space:nowrap}
 </style></head><body>
-<video id="remote" autoplay playsinline></video>
+<video id="remote" autoplay muted playsinline></video>
 <div id="top"><div id="avatar">?</div><h1 id="name">Call</h1><div id="status">Ringing…</div></div>
 <video id="local" autoplay muted playsinline></video>
 <div id="captions"></div><section id="transcriptPanel"><h3>Call transcript</h3><div class="transcript-actions"><button id="copyTranscript">📋 Copy transcript</button><button id="closeTranscript">Close</button></div><label for="transcriptLanguage" style="display:block;color:#b7c5cc;font-size:12px;margin:4px 0 8px">Transcription language</label><select id="transcriptLanguage" style="width:100%;padding:9px;border-radius:10px;background:#263943;color:#fff;border:1px solid #ffffff33;margin-bottom:8px"><option value="en-NG">English (Nigeria)</option><option value="en-US">English (United States)</option><option value="en-GB">English (United Kingdom)</option></select><div id="transcriptBody">No speech transcribed yet.</div></section><div id="toast"></div>
@@ -67,7 +67,7 @@ function contactName(phone,fallback){
   const c=cs.find(x=>clean(x.phone)==clean(phone));if(c)return c.name;}catch(e){}
  return fallback||('+'+phone);
 }
-$('remote').srcObject=remoteStream;$('remoteAudio').srcObject=remoteStream;
+$('remote').srcObject=remoteStream;$('remote').muted=true;$('remoteAudio').srcObject=remoteStream;
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';
  setTimeout(()=>$('toast').style.display='none',2600)}
 let audioCtx,ringOsc,ringGain,ringTimer;

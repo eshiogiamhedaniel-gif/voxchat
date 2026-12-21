@@ -2,12 +2,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VoxChat Chats</title><style>
 body{margin:0;background:#0d102d;color:#fff;font:15px Arial}
-.app{max-width:600px;margin:auto;padding:16px}
+.app{max-width:600px;margin:auto;padding:16px 16px 90px}
 .card{background:#171b42;border:1px solid #30365f;border-radius:16px;padding:16px;margin:12px 0}
 input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
 .btn{border:0;border-radius:12px;padding:12px 15px;background:#7047ff;color:#fff;font-weight:700;margin:4px}
-.grey{background:#292f5d}.red{background:#e53935}.green{background:#1faa59}
-.muted{color:#aeb4d7;font-size:13px}
+.red{background:#e53935}.grey{background:#292f5d}.muted{color:#aeb4d7;font-size:13px}
 .contact{display:flex;align-items:center;gap:12px;padding:13px 4px;border-bottom:1px solid #2b3160;cursor:pointer}
 .avatar{width:50px;height:50px;border-radius:50%;background:#7047ff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;flex:none}
 .contact b{display:block;font-size:17px}.contact span{color:#aeb4d7;font-size:13px}
@@ -17,59 +16,94 @@ input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12
 .msg small{display:block;opacity:.75;font-size:11px}
 .row{display:flex;gap:8px}.row input{flex:1}
 .warn{background:#3a2b12;border:1px solid #8a6a1f;border-radius:14px;padding:12px;font-size:13px}
-#incoming{display:none;background:#123a24;border:1px solid #1faa59;border-radius:16px;padding:16px;margin:12px 0}
-.menuBtn{display:block;width:100%;text-align:left;margin:7px 0}
 </style></head><body><div class="app">
-<h1>💬 Chats</h1><div id="incoming"></div><main id="main">Loading...</main></div>
+<h1>💬 Chats</h1><main id="main">Loading...</main></div>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,collection,addDoc,query,where,orderBy,onSnapshot,serverTimestamp,doc,updateDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getFirestore,collection,addDoc,query,orderBy,onSnapshot,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
-let user,myPhone='',room='',friend='',stop=null,contacts=[],selected=null;
+let user,myPhone='',room='',friend='',stop=null,contacts=[],blocked=[];
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
-const key=()=>'voxcontacts_'+myPhone;
-function save(){localStorage.setItem(key(),JSON.stringify(contacts))}
-function load(){try{contacts=JSON.parse(localStorage.getItem(key())||'[]')}catch(e){contacts=[]}}
+function load(){
+ try{contacts=JSON.parse(localStorage.getItem('voxcontacts_'+myPhone)||'[]')}catch(e){contacts=[]}
+ try{blocked=JSON.parse(localStorage.getItem('voxblocked_'+myPhone)||'[]')}catch(e){blocked=[]}}
+function save(){localStorage.setItem('voxcontacts_'+myPhone,JSON.stringify(contacts))}
 function login(){main.innerHTML=`<div class="card"><h3>Sign in</h3>
 <input id="phone" type="tel" placeholder="Your phone number">
 <input id="pass" type="password" placeholder="Password">
-<p id="err" class="muted"></p><button class="btn" id="go">Sign in</button></div>
-<div class="warn">🔒 VoxChat go NEVER ask your password or code for chat. Anybody wey ask na scammer.</div>`;
+<p id="err" class="muted"></p><button class="btn" id="go">Sign in</button></div>`;
 $('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,clean($('phone').value)+'@voxchat.app',$('pass').value)}
 catch(e){$('err').textContent=e.message}};}
-function drawContacts(){
+function draw(){
  contacts.sort((a,b)=>a.name.localeCompare(b.name));
  $('list').innerHTML=contacts.length?contacts.map((c,i)=>`
- <div class="contact" onclick="showMenu(${i})">
+ <div class="contact" onclick="openChat(${i})">
   <div class="avatar">${esc(c.name[0]||'?').toUpperCase()}</div>
-  <div><b>${esc(c.name)}</b><span>+${esc(c.phone)}</span></div>
+  <div><b>${esc(c.name)}${blocked.includes(c.phone)?' 🚫':''}</b>
+  <span>+${esc(c.phone)}</span></div>
  </div>`).join('')
- :'<p class="muted">No contact yet. Add number above.</p>';}
-window.showMenu=i=>{selected=contacts[i];
- $('menu').style.display='block';
- $('menu').innerHTML=`<h3>${esc(selected.name)}<br><span class="muted">+${esc(selected.phone)}</span></h3>
- <button class="btn menuBtn" onclick="openChat()">💬 Chat</button>
- <button class="btn menuBtn green" onclick="callPerson('voice')">📞 Voice call + live transcription</button>
- <button class="btn menuBtn" onclick="callPerson('video')">🎥 Video call + live transcription</button>
- <button class="btn menuBtn red" onclick="deleteContact()">🗑 Delete number</button>`;
- $('menu').scrollIntoView({behavior:'smooth'});};
-window.callPerson=type=>{
- location.href='call.html?to='+selected.phone+'&type='+type;};
-window.deleteContact=()=>{
- if(!confirm('Delete '+selected.name+'?'))return;
- contacts=contacts.filter(c=>c.phone!=selected.phone);
- save();drawContacts();$('menu').style.display='none';};
-window.openChat=()=>{friend=selected.phone;
+ :'<p class="muted">No contact yet. Save number above.</p>';}
+window.openChat=i=>{const c=contacts[i];friend=c.phone;
+ if(blocked.includes(friend)){alert('You block this number');return;}
  room=[myPhone,friend].sort().join('_');
- $('title').textContent=selected.name+'  +'+friend;
+ $('title').textContent=c.name+'  +'+friend;
  $('chatCard').style.display='block';
  if(stop)stop();
  stop=onSnapshot(query(collection(db,'chats',room,'messages'),orderBy('createdAt')),
  s=>{$('msgs').innerHTML='';s.forEach(d=>{const m=d.data();
+  if(blocked.includes(m.from))return;
   $('msgs').innerHTML+=`<div class="msg ${m.from==myPhone?'me':''}">
   <small>${esc(m.name||m.from)}</small>${esc(m.text)}</div>`;});},
- e=>{$('msg').textContent=e.message});
- $('chatCard').scroll
+ e=>{$('msg').textContent='Error: '+e.message});
+ $('chatCard').scrollIntoView({behavior:'smooth'});};
+window.blockPerson=()=>{
+ if(!friend||!confirm('Block +'+friend+'?'))return;
+ blocked.push(friend);
+ localStorage.setItem('voxblocked_'+myPhone,JSON.stringify(blocked));
+ $('chatCard').style.display='none';draw();alert('Number blocked 🚫');};
+window.reportPerson=async()=>{
+ if(!friend)return;
+ const reason=prompt('Why you report? Example: scammer');
+ if(!reason)return;
+ try{await addDoc(collection(db,'reports'),
+ {reporter:myPhone,reported:friend,reason,createdAt:serverTimestamp()});
+ alert('Report sent ✅');}catch(e){alert(e.message)}};
+function home(){myPhone=user.email.split('@')[0];load();
+main.innerHTML=`
+<div class="warn">🔒 No share password, OTP or bank code. Anybody wey ask na scammer, block and report am.</div>
+<div class="card"><h3>➕ Save number</h3>
+<input id="cname" placeholder="Person name">
+<input id="cphone" type="tel" placeholder="Phone number e.g. 0803...">
+<button class="btn" id="add">Save number</button>
+<p class="muted">Your number: +${myPhone}</p></div>
+<div class="card"><h3>Contacts</h3><div id="list"></div></div>
+<div class="card" id="chatCard" style="display:none">
+<h3 id="title"></h3>
+<button class="btn red" onclick="blockPerson()">🚫 Block</button>
+<button class="btn grey" onclick="reportPerson()">⚠️ Report scammer</button>
+<div id="msgs"></div>
+<div class="row"><input id="text" placeholder="Type message...">
+<button class="btn" id="send">Send</button></div>
+<p id="msg" class="muted"></p></div>`;
+draw();
+$('add').onclick=()=>{const name=$('cname').value.trim();
+ const phone=clean($('cphone').value);
+ if(!name||phone.length<10)return alert('Write name and correct number');
+ if(contacts.some(c=>c.phone==phone))return alert('Number don already save');
+ contacts.push({name,phone});save();draw();
+ $('cname').value='';$('cphone').value='';};
+$('send').onclick=async()=>{const t=$('text').value.trim();
+ if(!room||!t)return;
+ if(/password|otp|bank code/i.test(t)&&
+  !confirm('⚠️ This message mention password/OTP. Sure say no be scam?'))return;
+ try{await addDoc(collection(db,'chats',room,'messages'),
+ {from:myPhone,name:user.displayName||myPhone,text:t,createdAt:serverTimestamp()});
+ $('text').value='';$('msg').textContent='Sent ✅';}
+ catch(e){$('msg').textContent='Error: '+e.message}};}
+let done=false;
+onAuthStateChanged(auth,u=>{if(done)return;done=true;user=u;u?home():login();});
+setTimeout(()=>{if(!done){done=true;login();}},4000);
+</script><script src="nav.js"></script></body></html>

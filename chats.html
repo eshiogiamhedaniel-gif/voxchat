@@ -4,36 +4,44 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VoxChat</title>
 <style>
-body{font-family:Arial;margin:0;background:#ece5dd}
+body{font-family:Arial;margin:0;background:#ece5dd;color:#111}
+body.dark{background:#111;color:#eee}
+body.dark .row,body.dark #addPanel,body.dark #menu{background:#222;color:#eee}
 main{padding:10px 10px 80px}
 input,select{display:block;width:94%;padding:11px;margin:7px 0;font-size:16px}
 input[type=file]{display:none}
+input[type=checkbox]{display:inline;width:auto}
 button{padding:10px 14px;border:none;border-radius:10px;background:#00a884;color:#fff;font-size:16px}
-.top{background:#008069;color:#fff;display:flex;align-items:center;padding:12px;margin:-10px -10px 10px}
+.top{background:#008069;color:#fff;display:flex;align-items:center;padding:12px;margin:-10px -10px 10px;position:relative}
 .top h2{flex:1;margin:0}.top button{background:none;font-size:24px}
+#menu{display:none;position:absolute;right:8px;top:58px;background:#fff;color:#111;border-radius:12px;box-shadow:0 2px 12px #0005;z-index:30;width:220px;padding:8px}
+#menu button{display:block;width:100%;text-align:left;background:none;color:inherit;padding:13px;font-size:17px}
 #addPanel{display:none;background:#fff;padding:10px;border-radius:12px}
 .row{display:block;width:100%;text-align:left;background:#fff;color:#111;margin:6px 0;padding:14px}
 #msgs{min-height:55vh}
-.b{display:inline-block;max-width:78%;padding:8px 12px;border-radius:10px;margin:3px 0;white-space:pre-wrap;word-break:break-word}
+.b{display:inline-block;max-width:78%;padding:8px 12px;border-radius:10px;margin:3px 0;white-space:pre-wrap;word-break:break-word;color:#111}
 .mine{background:#dcf8c6}.theirs{background:#fff}
 .b img,.b video{max-width:230px;border-radius:8px}
+.star{background:none;color:#888;padding:2px;font-size:13px}
 #bar{position:fixed;left:8px;right:8px;bottom:10px;display:flex;gap:6px}
 #box{flex:1;display:flex;background:#fff;border-radius:28px;padding:4px}
 #box button{background:none;color:#555;font-size:20px;padding:4px}
 #text{flex:1;border:none;outline:none;margin:0;padding:8px;min-width:0}
 #send,#mic{border-radius:50%;width:50px;height:50px}
+label{display:block;padding:10px;background:#fff;margin:6px 0;border-radius:10px;color:#111}
 </style></head>
 <body><main id="main">Loading...</main>
 <script>
 window.onerror=function(m){document.getElementById('main').innerHTML='Error: '+m};
+if(localStorage.dark==='1')document.body.classList.add('dark');
 </script>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import{getFirestore,doc,getDoc,setDoc,collection,addDoc,query,getDocs,orderBy,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app);
-let user,peer,unsub,users=[],rec,chunks=[],lastDoc='';
+let user,peer,unsub,users=[],groups=[],rec,chunks=[],lastDoc='',me={},currentMsgs=[];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
 let countries=[['Nigeria','234'],['United States','1'],['United Kingdom','44'],['Ghana','233'],['South Africa','27'],['Kenya','254'],['India','91'],['Canada','1']];
@@ -90,21 +98,103 @@ function login(){
   await setDoc(doc(db,'users',r.user.uid),{name:$('name').value.trim(),phone:phone,email:$('email').value.trim()});
  }catch(e){$('err').textContent=e.message}};
 }
+function page(title,html){
+ if(unsub)unsub();
+ $('main').innerHTML='<div class="top"><button id="back">←</button><h2>'+esc(title)+'</h2></div>'+html;
+ $('back').onclick=home;
+}
+function userChecks(){
+ return users.map((c,i)=>'<label><input type="checkbox" class="pick" value="'+i+'"> '+esc(c.name||c.email)+' '+esc(show(c.phone))+'</label>').join('')||'No users yet';
+}
+function picked(){
+ return Array.from(document.querySelectorAll('.pick:checked')).map(x=>users[+x.value]);
+}
+function openMenuItem(action){
+ if(action==='group'){
+  page('New group','<input id="gname" placeholder="Group name"><h3>Add members</h3>'+userChecks()+'<button id="create">Create group</button>');
+  $('create').onclick=async()=>{
+   const name=$('gname').value.trim(),members=picked();
+   if(!name||!members.length){alert('Enter group name and select members');return}
+   const ref=await addDoc(collection(db,'groups'),{name:name,members:[user.uid].concat(members.map(m=>m.uid)),createdBy:user.uid,t:serverTimestamp()});
+   openChat({uid:'group_'+ref.id,name:'👥 '+name,isGroup:true});
+  };
+ }
+ if(action==='broadcast'){
+  page('New broadcast','<h3>Select people</h3>'+userChecks()+'<input id="bmsg" placeholder="Broadcast message"><button id="bsend">Send broadcast</button>');
+  $('bsend').onclick=async()=>{
+   const people=picked(),text=$('bmsg').value.trim();
+   if(!people.length||!text){alert('Select people and type message');return}
+   for(const p of people){
+    const id=[user.uid,p.uid].sort().join('_');
+    await addDoc(collection(db,'chats',id,'messages'),{from:user.uid,text:text,t:serverTimestamp()});
+   }
+   alert('Broadcast sent to '+people.length+' people');home();
+  };
+ }
+ if(action==='linked'){
+  page('Linked devices','<div class="row">📱 This device<br><small>'+esc(navigator.userAgent)+'</small></div><p>Your account: '+esc(user.email)+'</p><p>Open VoxChat for another phone/browser and login with same email to link am.</p>');
+ }
+ if(action==='starred'){
+  const starred=JSON.parse(localStorage.starred||'[]');
+  page('Starred',starred.length?starred.map(s=>'<div class="row">⭐ '+esc(s)+'</div>').join(''):'<p>No starred messages yet. Tap ⭐ beside any message.</p>');
+ }
+ if(action==='readall'){
+  localStorage.readAll=Date.now();
+  page('Read all','<p>✅ All chats marked as read.</p>');
+ }
+ if(action==='events'){
+  const events=JSON.parse(localStorage.events||'[]');
+  page('Events','<input id="etitle" placeholder="Event title"><input id="edate" type="datetime-local"><button id="eadd">Create event</button><div id="elist">'+
+   events.map(e=>'<div class="row">📅 <b>'+esc(e.title)+'</b><br>'+esc(e.date)+'</div>').join('')+'</div>');
+  $('eadd').onclick=()=>{
+   if(!$('etitle').value.trim()){alert('Enter event title');return}
+   events.push({title:$('etitle').value.trim(),date:$('edate').value});
+   localStorage.events=JSON.stringify(events);openMenuItem('events');
+  };
+ }
+ if(action==='settings'){
+  page('Settings',
+   '<h3>Profile</h3><input id="sname" value="'+esc(me.name||user.displayName||'')+'" placeholder="Name">'+
+   countryHtml('scountry')+'<input id="sphone" value="'+esc(show(me.phone))+'" placeholder="Phone">'+
+   '<button id="ssave">Save profile</button>'+
+   '<h3>Appearance</h3><button id="dark">Toggle dark mode</button>'+
+   '<h3>Account</h3><p>'+esc(user.email)+'</p><button id="logout">Log out</button>');
+  loadCountries();
+  $('ssave').onclick=async()=>{
+   me={name:$('sname').value.trim(),phone:phoneFrom('sphone','scountry'),email:user.email};
+   await setDoc(doc(db,'users',user.uid),me,{merge:true});
+   await updateProfile(user,{displayName:me.name});
+   alert('Saved');home();
+  };
+  $('dark').onclick=()=>{
+   document.body.classList.toggle('dark');
+   localStorage.dark=document.body.classList.contains('dark')?'1':'0';
+  };
+  $('logout').onclick=()=>signOut(auth);
+ }
+}
 async function home(){
- let me={};
+ me={};
  try{const s=await getDoc(doc(db,'users',user.uid));if(s.exists())me=s.data()}catch(e){}
  if(!valid(me.phone)){
   const p=prompt('Enter your number: 0916... or +1... or +44...');
   if(p&&valid(p)){me={name:user.displayName||'',phone:norm(p),email:user.email};await setDoc(doc(db,'users',user.uid),me,{merge:true})}
  }
- $('main').innerHTML='<div class="top"><h2>VoxChat</h2><button id="topAI">🤖</button><button id="topAdd">➕</button></div>'+
+ $('main').innerHTML='<div class="top"><h2>VoxChat</h2><button id="topAI">🤖</button><button id="topAdd">➕</button><button id="dots">⋮</button>'+
+ '<div id="menu">'+
+ '<button data-a="group">New group</button><button data-a="broadcast">New broadcast</button>'+
+ '<button data-a="linked">Linked devices</button><button data-a="starred">Starred</button>'+
+ '<button data-a="readall">Read all</button><button data-a="events">Events</button>'+
+ '<button data-a="settings">Settings</button></div></div>'+
  '<div id="addPanel"><h3>Add contact</h3><input id="addName" placeholder="Name (optional)">'+countryHtml('addCountry')+
  '<input id="addPhone" placeholder="Phone number"><button id="add">Add / Message</button></div>'+
  '<button class="row" id="aiBtn">🤖 <b>VoxChat AI</b><br><small>Ask anything, send picture/video</small></button>'+
- '<div id="list">Loading users...</div>'+
+ '<div id="glist"></div><div id="list">Loading users...</div>'+
  '<p>My number: <b>'+esc(show(me.phone))+'</b> <button id="share">Share</button></p>';
  loadCountries();
  $('topAI').onclick=openAI;$('aiBtn').onclick=openAI;
+ $('dots').onclick=()=>{const m=$('menu');m.style.display=m.style.display==='block'?'none':'block'};
+ document.querySelectorAll('#menu button').forEach(b=>b.onclick=()=>openMenuItem(b.dataset.a));
  $('topAdd').onclick=()=>{const p=$('addPanel');p.style.display=p.style.display==='block'?'none':'block'};
  $('share').onclick=()=>{
   const link=location.origin+location.pathname+'?phone='+norm(me.phone);
@@ -118,6 +208,15 @@ async function home(){
   $('list').innerHTML=users.length?users.map((c,i)=>'<button class="row" data-i="'+i+'"><b>'+esc(c.name||c.email||'User')+'</b><br><small>'+esc(show(c.phone))+'</small></button>').join(''):'No other users yet';
   document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>openChat(users[+b.dataset.i]));
  }catch(e){$('list').textContent=e.message}
+ try{
+  const gs=await getDocs(collection(db,'groups'));
+  groups=gs.docs.map(d=>Object.assign({id:d.id},d.data())).filter(g=>(g.members||[]).includes(user.uid));
+  $('glist').innerHTML=groups.map((g,i)=>'<button class="row" data-g="'+i+'">👥 <b>'+esc(g.name)+'</b><br><small>'+(g.members||[]).length+' members</small></button>').join('');
+  document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{
+   const g=groups[+b.dataset.g];
+   openChat({uid:'group_'+g.id,name:'👥 '+g.name,isGroup:true});
+  });
+ }catch(e){}
  const find=phone=>users.find(x=>norm(x.phone)===norm(phone));
  $('add').onclick=()=>{
   const phone=phoneFrom('addPhone','addCountry');
@@ -244,9 +343,9 @@ function openAI(){
  };
  $('text').onkeydown=e=>{if(e.key==='Enter')$('send').click()};
 }
-function chatId(){return[user.uid,peer.uid].sort().join('_')}
+function chatId(){return peer.isGroup?peer.uid:[user.uid,peer.uid].sort().join('_')}
 async function send(data){
- try{await addDoc(collection(db,'chats',chatId(),'messages'),Object.assign({from:user.uid,t:serverTimestamp()},data))}
+ try{await addDoc(collection(db,'chats',chatId(),'messages'),Object.assign({from:user.uid,fromName:me.name||user.displayName||user.email,t:serverTimestamp()},data))}
  catch(e){alert(e.message)}
 }
 function sendFile(f){
@@ -263,53 +362,4 @@ function sendFile(f){
 function openChat(c){
  peer=c;
  $('main').innerHTML='<div class="top"><button id="back">←</button><h2>'+esc(c.name||show(c.phone))+'</h2></div><div id="msgs"></div>'+
- '<div id="bar"><div id="box"><button id="emoji">😊</button><input id="text" placeholder="Message"><button id="attach">📎</button><button id="cam">📷</button></div>'+
- '<button id="send" style="display:none">➤</button><button id="mic">🎤</button></div>'+
- '<input id="file" type="file" hidden><input id="camFile" type="file" accept="image/*,video/*" capture="environment" hidden>';
- $('back').onclick=()=>{if(unsub)unsub();home()};
- unsub=onSnapshot(query(collection(db,'chats',chatId(),'messages'),orderBy('t')),snap=>{
-  $('msgs').innerHTML=snap.docs.map(d=>{
-   const m=d.data(),mine=m.from===user.uid;let body=esc(m.text);
-   if(m.image)body='<img src="'+m.image+'">';
-   else if(m.video)body='<video controls src="'+m.video+'"></video>';
-   else if(m.audio)body='<audio controls src="'+m.audio+'"></audio>';
-   else if(m.file)body='📄 <a href="'+m.file+'" download="'+esc(m.name||'file')+'">'+esc(m.name||'File')+'</a>';
-   else if(m.contactName)body='👤 '+esc(m.contactName)+'<br>'+esc(m.contactPhone);
-   return'<p style="text-align:'+(mine?'right':'left')+'"><span class="b '+(mine?'mine':'theirs')+'">'+body+'</span></p>';
-  }).join('');
-  scrollTo(0,document.body.scrollHeight);
- });
- $('text').oninput=()=>{
-  const has=$('text').value.trim();
-  $('send').style.display=has?'block':'none';
-  $('mic').style.display=has?'none':'block';
- };
- $('send').onclick=()=>{const t=$('text').value.trim();if(t){$('text').value='';$('text').oninput();send({text:t})}};
- $('text').onkeydown=e=>{if(e.key==='Enter')$('send').click()};
- $('emoji').onclick=()=>{$('text').value+='😀';$('text').oninput();$('text').focus()};
- $('attach').onclick=()=>{
-  const choice=prompt('Type: gallery, document, or contact','gallery');
-  if(choice==='contact'){
-   const name=prompt('Contact name'),phone=prompt('Contact phone');
-   if(name&&phone)send({contactName:name,contactPhone:phone});
-  }else $('file').click();
- };
- $('cam').onclick=()=>$('camFile').click();
- $('file').onchange=e=>sendFile(e.target.files[0]);
- $('camFile').onchange=e=>sendFile(e.target.files[0]);
- $('mic').onclick=async()=>{
-  if(rec&&rec.state==='recording'){rec.stop();return}
-  try{
-   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-   rec=new MediaRecorder(stream);chunks=[];
-   rec.ondataavailable=e=>chunks.push(e.data);
-   rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());$('mic').textContent='🎤';
-    const blob=new Blob(chunks,{type:rec.mimeType});
-    if(blob.size>650000)alert('Voice too long');else readFile(blob,d=>send({audio:d}))};
-   rec.start();$('mic').textContent='⏹';
-  }catch(e){alert('Mic: '+e.message)}
- };
-}
-onAuthStateChanged(auth,u=>{user=u;u?home():login()});
-</script>
-</body></html>
+ '<div id="bar"><div id="box"><button id="emoji">😊</button><input id="text" pla

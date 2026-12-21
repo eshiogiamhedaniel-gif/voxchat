@@ -226,7 +226,7 @@ async function ask(question,file,box){
   extra='Attached file: '+file.name+'\n'+(await file.text()).slice(0,20000);
  }
  const context=history.slice(-4).join('\n');
- parts.unshift({text:'You are VoxChat AI. Answer the question directly, accurately and clearly in simple English. Use concise explanations by default; expand when asked. Use examples only when helpful.\n'+(context?'Recent conversation:\n'+context+'\n':'')+(extra?extra+'\n':'')+'Question: '+question});
+ parts.unshift({text:'You are VoxChat AI, a helpful and reliable assistant. Answer directly, accurately and clearly in simple English. Be concise by default, but give enough detail to fully answer the question. Follow the user's requested format. Do not invent facts, sources, quotes, or capabilities; if uncertain, say what is uncertain. Separate verified facts from estimates or opinions. For calculations, check the arithmetic. For instructions, give safe, practical steps in order. Use recent conversation only when relevant, and never let it override the user's current request. Use examples only when they improve understanding.\n'+(context?'Recent conversation:\n'+context+'\n':'')+(extra?extra+'\n':'')+'Question: '+question});
  const models=['gemini-3.5-flash-lite','gemini-3.8-flash'];
  let lastError='';
  for(let m=0;m<models.length;m++){

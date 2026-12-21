@@ -5,16 +5,22 @@ body{margin:0;background:#0d102d;color:#fff;font:15px Arial}
 .app{max-width:600px;margin:auto;padding:16px 16px 90px}
 .card{background:#171b42;border:1px solid #30365f;border-radius:16px;padding:16px;margin:12px 0}
 input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
-.btn{border:0;border-radius:12px;padding:12px 15px;background:#7047ff;color:#fff;font-weight:700;margin:4px}
+.btn{border:0;border-radius:12px;padding:12px 15px;background:#7047ff;color:#fff;font-weight:700;margin:4px;cursor:pointer}
 .red{background:#e53935}.grey{background:#292f5d}.muted{color:#aeb4d7;font-size:13px}
 .contact{display:flex;align-items:center;gap:12px;padding:13px 4px;border-bottom:1px solid #2b3160;cursor:pointer}
 .avatar{width:50px;height:50px;border-radius:50%;background:#7047ff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;flex:none}
 .contact b{display:block;font-size:17px}.contact span{color:#aeb4d7;font-size:13px}
-#msgs{display:flex;flex-direction:column;gap:8px;min-height:35vh}
-.msg{max-width:78%;padding:10px 13px;border-radius:16px;background:#252a56;align-self:flex-start;word-break:break-word}
+#msgs{display:flex;flex-direction:column;gap:8px;min-height:35vh;margin:12px 0}
+.msg{max-width:82%;padding:10px 13px;border-radius:16px;background:#252a56;align-self:flex-start;word-break:break-word}
 .msg.me{background:#7047ff;align-self:flex-end}
-.msg small{display:block;opacity:.75;font-size:11px}
-.row{display:flex;gap:8px}.row input{flex:1}
+.msg small{display:block;opacity:.75;font-size:11px;margin-bottom:3px}
+.msg audio{width:230px;max-width:62vw;height:38px}
+.row{display:flex;gap:8px;align-items:center}.row input{flex:1}
+#mic{width:50px;height:50px;border-radius:50%;background:#00a884;color:#fff;border:0;font-size:22px;flex:none;cursor:pointer}
+#mic.rec{background:#e53935;animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.12)}}
+#recBar{display:none;align-items:center;gap:10px;background:#3a1220;border:1px solid #e53935;border-radius:14px;padding:10px 13px;margin:8px 0}
+#recBar button{border:0;border-radius:20px;padding:9px 13px;font-weight:700;cursor:pointer}
 .warn{background:#3a2b12;border:1px solid #8a6a1f;border-radius:14px;padding:12px;font-size:13px}
 </style></head><body><div class="app">
 <h1>💬 Chats</h1><main id="main">Loading...</main></div>
@@ -25,8 +31,10 @@ import{getFirestore,collection,addDoc,query,orderBy,onSnapshot,serverTimestamp}f
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
 let user,myPhone='',room='',friend='',stop=null,contacts=[],blocked=[];
+let recorder=null,recChunks=[],recStream=null,recStart=0,recTimer=null,cancelRec=false;
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
+const myName=()=>user.displayName||localStorage.getItem('voxname_'+myPhone)||myPhone;
 function load(){
  try{contacts=JSON.parse(localStorage.getItem('voxcontacts_'+myPhone)||'[]')}catch(e){contacts=[]}
  try{blocked=JSON.parse(localStorage.getItem('voxblocked_'+myPhone)||'[]')}catch(e){blocked=[]}}
@@ -46,31 +54,74 @@ function draw(){
   <span>+${esc(c.phone)}</span></div>
  </div>`).join('')
  :'<p class="muted">No contact yet. Save number above.</p>';}
-window.openChat=i=>{const c=contacts[i];friend=c.phone;
- if(blocked.includes(friend)){alert('You block this number');return;}
+function openChatPhone(phone,name){
+ friend=phone;
+ if(blocked.includes(friend)){alert('You block this number');return}
  room=[myPhone,friend].sort().join('_');
- $('title').textContent=c.name+'  +'+friend;
+ $('title').textContent=name+'  +'+friend;
  $('chatCard').style.display='block';
  if(stop)stop();
  stop=onSnapshot(query(collection(db,'chats',room,'messages'),orderBy('createdAt')),
- s=>{$('msgs').innerHTML='';s.forEach(d=>{const m=d.data();
-  if(blocked.includes(m.from))return;
-  $('msgs').innerHTML+=`<div class="msg ${m.from==myPhone?'me':''}">
-  <small>${esc(m.name||m.from)}</small>${esc(m.text)}</div>`;});},
+ s=>{let html='';s.forEach(d=>{const m=d.data();
+   if(blocked.includes(m.from))return;
+   const body=(m.type=='voice'&&String(m.audio||'').startsWith('data:audio'))
+    ?`🎤 <audio controls src="${m.audio}"></audio>
+      <small>${m.duration||0} seconds</small>`
+    :esc(m.text);
+   html+=`<div class="msg ${m.from==myPhone?'me':''}">
+    <small>${esc(m.name||m.from)}</small>${body}</div>`});
+  $('msgs').innerHTML=html;
+  $('msgs').lastElementChild?.scrollIntoView({behavior:'smooth'})},
  e=>{$('msg').textContent='Error: '+e.message});
- $('chatCard').scrollIntoView({behavior:'smooth'});};
+ $('chatCard').scrollIntoView({behavior:'smooth'});}
+window.openChat=i=>openChatPhone(contacts[i].phone,contacts[i].name);
 window.blockPerson=()=>{
  if(!friend||!confirm('Block +'+friend+'?'))return;
  blocked.push(friend);
  localStorage.setItem('voxblocked_'+myPhone,JSON.stringify(blocked));
- $('chatCard').style.display='none';draw();alert('Number blocked 🚫');};
+ $('chatCard').style.display='none';draw();alert('Number blocked 🚫')};
 window.reportPerson=async()=>{
  if(!friend)return;
  const reason=prompt('Why you report? Example: scammer');
  if(!reason)return;
  try{await addDoc(collection(db,'reports'),
- {reporter:myPhone,reported:friend,reason,createdAt:serverTimestamp()});
- alert('Report sent ✅');}catch(e){alert(e.message)}};
+  {reporter:myPhone,reported:friend,reason,createdAt:serverTimestamp()});
+  alert('Report sent ✅')}catch(e){alert(e.message)}};
+/* ---------- VOICE NOTE ---------- */
+async function startRec(){
+ if(!room)return alert('Open person chat first');
+ try{recStream=await navigator.mediaDevices.getUserMedia({audio:true})}
+ catch(e){return alert('Allow microphone first')}
+ recChunks=[];cancelRec=false;
+ const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4','']
+  .find(m=>!m||MediaRecorder.isTypeSupported(m));
+ recorder=new MediaRecorder(recStream,mime?{mimeType:mime,audioBitsPerSecond:24000}:{});
+ recorder.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};
+ recorder.onstop=async()=>{
+  clearInterval(recTimer);
+  recStream.getTracks().forEach(t=>t.stop());
+  $('mic').classList.remove('rec');$('mic').textContent='🎙️';
+  $('recBar').style.display='none';
+  if(cancelRec)return;
+  const duration=Math.round((Date.now()-recStart)/1000);
+  if(duration<1)return alert('Voice note too short');
+  const blob=new Blob(recChunks,{type:recorder.mimeType||'audio/webm'});
+  if(blob.size>620000)return alert('Voice note too long. Keep am under 2 minutes');
+  $('msg').textContent='Sending voice note…';
+  const audio=await new Promise(r=>{const f=new FileReader();
+   f.onload=()=>r(f.result);f.readAsDataURL(blob)});
+  try{await addDoc(collection(db,'chats',room,'messages'),
+   {from:myPhone,name:myName(),type:'voice',text:'🎤 Voice note',
+    audio,duration,createdAt:serverTimestamp()});
+   $('msg').textContent='Voice note sent ✅'}
+  catch(e){$('msg').textContent='Error: '+e.message}};
+ recorder.start();recStart=Date.now();
+ $('mic').classList.add('rec');$('mic').textContent='⏹️';
+ $('recBar').style.display='flex';
+ const tick=()=>{const s=Math.floor((Date.now()-recStart)/1000);
+  $('recTime').textContent='🔴 Recording '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  if(s>=110&&recorder.state=='recording')recorder.stop()};
+ tick();recTimer=setInterval(tick,500);}
 function home(){myPhone=user.email.split('@')[0];load();
 main.innerHTML=`
 <div class="warn">🔒 No share password, OTP or bank code. Anybody wey ask na scammer, block and report am.</div>
@@ -85,7 +136,11 @@ main.innerHTML=`
 <button class="btn red" onclick="blockPerson()">🚫 Block</button>
 <button class="btn grey" onclick="reportPerson()">⚠️ Report scammer</button>
 <div id="msgs"></div>
+<div id="recBar"><span id="recTime">🔴 Recording 0:00</span>
+<button id="cancelRec" style="margin-left:auto">❌ Cancel</button>
+<button id="sendRec" style="background:#00a884;color:#fff">➤ Send</button></div>
 <div class="row"><input id="text" placeholder="Type message...">
+<button id="mic" title="Voice note">🎙️</button>
 <button class="btn" id="send">Send</button></div>
 <p id="msg" class="muted"></p></div>`;
 draw();
@@ -94,16 +149,4 @@ $('add').onclick=()=>{const name=$('cname').value.trim();
  if(!name||phone.length<10)return alert('Write name and correct number');
  if(contacts.some(c=>c.phone==phone))return alert('Number don already save');
  contacts.push({name,phone});save();draw();
- $('cname').value='';$('cphone').value='';};
-$('send').onclick=async()=>{const t=$('text').value.trim();
- if(!room||!t)return;
- if(/password|otp|bank code/i.test(t)&&
-  !confirm('⚠️ This message mention password/OTP. Sure say no be scam?'))return;
- try{await addDoc(collection(db,'chats',room,'messages'),
- {from:myPhone,name:user.displayName||myPhone,text:t,createdAt:serverTimestamp()});
- $('text').value='';$('msg').textContent='Sent ✅';}
- catch(e){$('msg').textContent='Error: '+e.message}};}
-let done=false;
-onAuthStateChanged(auth,u=>{if(done)return;done=true;user=u;u?home():login();});
-setTimeout(()=>{if(!done){done=true;login();}},4000);
-</script><script src="nav.js"></script></body></html>
+ $('cname

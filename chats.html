@@ -11,14 +11,13 @@
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import{getFirestore,doc,setDoc,collection,addDoc,query,where,getDocs,orderBy,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{getFirestore,doc,setDoc,collection,addDoc,query,getDocs,orderBy,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app);
-let user=null,peer=null,unsub=null,rec=null,chunks=[];
+let user=null,peer=null,unsub=null,rec=null,chunks=[],allUsers=[];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const contacts=()=>JSON.parse(localStorage.getItem('vox_contacts')||'[]');
-const saveContacts=c=>localStorage.setItem('vox_contacts',JSON.stringify(c));
+const digits=s=>String(s||'').replace(/\D/g,'').slice(-10);
 function login(){
  $('main').innerHTML=`<h2>Login</h2>
  <input id="name" placeholder="Name (new users)">
@@ -37,26 +36,27 @@ function login(){
   }catch(e){$('err').textContent=e.message}
  };
 }
-function home(){
- const list=contacts();
+async function home(){
  $('main').innerHTML=`<h2>Chats</h2>
  <input id="addPhone" placeholder="Add by phone number">
  <button id="add">Add</button>
- <div id="list">${list.length?list.map((c,i)=>`<p><button data-i="${i}">${esc(c.name||c.phone)}</button></p>`).join(''):'<p>No chats yet. Add person by phone.</p>'}</div>`;
- document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>openChat(list[+b.dataset.i]));
- $('add').onclick=async()=>{
-  const phone=$('addPhone').value.trim();if(!phone)return;
-  const snap=await getDocs(query(collection(db,'users'),where('phone','==',phone)));
-  if(snap.empty){alert('No user with that phone');return}
-  const d=snap.docs[0],c={uid:d.id,name:d.data().name||phone,phone};
-  const all=contacts().filter(x=>x.uid!==c.uid);all.push(c);saveContacts(all);
-  openChat(c);
+ <div id="list"><p>Loading users...</p></div>`;
+ try{
+  const snap=await getDocs(collection(db,'users'));
+  allUsers=snap.docs.filter(d=>d.id!==user.uid).map(d=>({uid:d.id,...d.data()}));
+  $('list').innerHTML=allUsers.length?allUsers.map((c,i)=>`<p><button data-i="${i}">${esc(c.name||c.email||c.phone||'User')} ${esc(c.phone||'')}</button></p>`).join(''):'<p>No other registered users found.</p>';
+  document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>openChat(allUsers[+b.dataset.i]));
+ }catch(e){$('list').innerHTML='<p>'+esc(e.message)+'</p>'}
+ $('add').onclick=()=>{
+  const p=digits($('addPhone').value);
+  const c=allUsers.find(x=>digits(x.phone)===p);
+  c?openChat(c):alert('No user with that phone. Tap name from list below.');
  };
 }
 function chatId(){return[user.uid,peer.uid].sort().join('_')}
 function openChat(c){
  peer=c;
- $('main').innerHTML=`<button id="back">Back</button><h2>${esc(c.name||c.phone)}</h2>
+ $('main').innerHTML=`<button id="back">Back</button><h2>${esc(c.name||c.phone||'Chat')}</h2>
  <div id="msgs"></div>
  <input id="text" placeholder="Message">
  <button id="send">Send</button>

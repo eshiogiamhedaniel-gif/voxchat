@@ -1,0 +1,176 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoxChat Updates</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial}
+.app{max-width:650px;margin:auto;padding:16px 16px 110px}
+h1{font-size:24px;margin:6px 0 20px}h3{margin:24px 0 12px}
+#row{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 12px}
+.person{width:86px;flex:none;text-align:center;cursor:pointer}
+.thumb{width:86px;height:128px;border-radius:16px;background:#202c33;border:2px solid #25d366;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;padding:8px}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.thumb span{position:relative;font-size:13px;line-height:1.4;word-break:break-word}
+.plus{font-size:38px;color:#25d366}
+.person small{display:block;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card{background:#202c33;border-radius:16px;padding:16px;margin:12px 0}
+input{width:100%;border:0;border-radius:12px;background:#0b141a;color:#fff;padding:14px;margin:6px 0;font-size:15px}
+.btn{border:0;border-radius:24px;padding:13px 18px;background:#00a884;color:#fff;font-weight:700;margin:6px 4px}
+.purple{background:#7047ff}.muted{color:#8696a0}
+#viewer{display:none;position:fixed;inset:0;background:#000;z-index:999;flex-direction:column}
+#vhead{padding:16px;display:flex;align-items:center;gap:12px;background:#000c}
+#vhead b{flex:1;font-size:18px}
+#vbody{flex:1;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;font-size:26px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+#vbody img{max-width:100%;max-height:100%;object-fit:contain}
+#vfoot{padding:14px;background:#000c;text-align:center}
+#vfoot button{border:0;background:#202c33;color:#fff;border-radius:24px;padding:12px 15px;font-size:20px;margin:3px}
+#vfoot .liked{background:#e91e63}
+</style></head><body><div class="app">
+<h1>Updates</h1>
+<h3>Status</h3>
+<div id="row"><p class="muted">Loading status...</p></div>
+<div class="card">
+<b>➕ Add status</b>
+<input id="stext" placeholder="Write status text">
+<input id="sfile" type="file" accept="image/*">
+<button class="btn" id="post">Post status</button>
+<p class="muted">Status go show for people wey store your number.</p>
+</div>
+<div class="card">
+<b>👤 Store number</b>
+<input id="cname" placeholder="Person name">
+<input id="cphone" type="tel" placeholder="Phone number e.g. 0803...">
+<button class="btn purple" id="saveContact">Store number</button>
+<div id="contacts"></div>
+</div>
+</div>
+<div id="viewer">
+<div id="vhead"><b id="vname"></b><span id="vclose" style="font-size:26px;cursor:pointer">✕</span></div>
+<div id="vbody"></div>
+<div id="vfoot"></div>
+</div>
+<script type="module">
+import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getFirestore,collection,doc,setDoc,addDoc,deleteDoc,onSnapshot,query,orderBy,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
+const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i);
+let me='',contacts=[],statuses=[],current=null,unsubReact=null;
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clean=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
+const nameOf=p=>p==me?'My status':((contacts.find(c=>clean(c.phone)==clean(p))||{}).name||'+'+clean(p));
+function loadContacts(){
+ contacts=[];
+ for(let i=0;i<localStorage.length;i++){
+  const k=localStorage.key(i);
+  if(k&&k.startsWith('voxcontacts_')){
+   try{contacts.push(...JSON.parse(localStorage.getItem(k)||'[]'))}catch(e){}
+  }
+ }
+ const seen={};
+ contacts=contacts.filter(c=>{const n=clean(c.phone);if(seen[n])return false;seen[n]=1;return true});
+ $('contacts').innerHTML=contacts.length
+  ?contacts.map(c=>`<p>👤 ${esc(c.name)} <span class="muted">+${esc(clean(c.phone))}</span></p>`).join('')
+  :'<p class="muted">No stored number yet.</p>';
+}
+function saveContacts(){
+ localStorage.setItem('voxcontacts_'+me,JSON.stringify(contacts));
+ loadContacts();draw();
+}
+$('saveContact').onclick=()=>{
+ const name=$('cname').value.trim(),phone=clean($('cphone').value);
+ if(!name||phone.length<10)return alert('Write name and correct number');
+ if(contacts.some(c=>clean(c.phone)==phone))return alert('Number don already store');
+ contacts.push({name,phone});saveContacts();
+ $('cname').value='';$('cphone').value='';
+ alert('Number stored ✅ Their status go show now.');
+};
+function draw(){
+ const allowed=new Set([me,...contacts.map(c=>clean(c.phone))]);
+ const mine=statuses.filter(s=>allowed.has(clean(s.owner)));
+ const latest={};
+ mine.forEach(s=>{if(!latest[s.owner])latest[s.owner]=s});
+ let html=`<div class="person" id="addCard">
+  <div class="thumb" style="border-color:#2a3942"><span class="plus">＋</span></div>
+  <small>Add status</small></div>`;
+ Object.values(latest).forEach(s=>{
+  html+=`<div class="person" data-id="${s.id}">
+   <div class="thumb">${s.image?`<img src="${s.image}">`:`<span>${esc(s.text||'Status')}</span>`}</div>
+   <small>${esc(nameOf(s.owner))}</small></div>`;
+ });
+ if(!Object.keys(latest).length)
+  html+='<p class="muted">No status from stored numbers yet.</p>';
+ $('row').innerHTML=html;
+ $('addCard').onclick=()=>$('stext').focus();
+ document.querySelectorAll('.person[data-id]').forEach(el=>{
+  el.onclick=()=>openViewer(statuses.find(s=>s.id==el.dataset.id));
+ });
+}
+onSnapshot(query(collection(db,'statuses'),orderBy('createdAt','desc')),s=>{
+ const day=Date.now()-24*60*60*1000;
+ statuses=[];
+ s.forEach(d=>{
+  const x={id:d.id,...d.data()};
+  const t=x.createdAt?.toDate?x.createdAt.toDate().getTime():Date.now();
+  if(t>day)statuses.push(x);
+ });
+ draw();
+},e=>{$('row').innerHTML='<p class="muted">Error: '+esc(e.message)+'</p>'});
+async function imageData(file){
+ const img=new Image();img.src=URL.createObjectURL(file);await img.decode();
+ const sc=Math.min(1,800/img.width),cv=document.createElement('canvas');
+ cv.width=img.width*sc;cv.height=img.height*sc;
+ cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+ return cv.toDataURL('image/jpeg',.65);
+}
+$('post').onclick=async()=>{
+ if(!me)return alert('Sign in first');
+ const text=$('stext').value.trim(),file=$('sfile').files[0];
+ if(!text&&!file)return alert('Write text or choose picture');
+ try{
+  $('post').textContent='Posting...';
+  const image=file?await imageData(file):'';
+  await addDoc(collection(db,'statuses'),
+   {owner:me,name:localStorage.getItem('voxname')||'',text,image,createdAt:serverTimestamp()});
+  $('stext').value='';$('sfile').value='';
+  alert('Status posted ✅');
+ }catch(e){alert(e.message)}
+ $('post').textContent='Post status';
+};
+function openViewer(s){
+ if(!s)return;current=s;
+ $('viewer').style.display='flex';
+ $('vname').textContent=nameOf(s.owner);
+ $('vbody').innerHTML=s.image?`<img src="${s.image}">`:esc(s.text||'Status');
+ if(unsubReact)unsubReact();
+ unsubReact=onSnapshot(collection(db,'statuses',s.id,'reactions'),snap=>{
+  let likes=0,myLike=false,myEmoji='',counts={};
+  snap.forEach(d=>{
+   const r=d.data();
+   if(r.like){likes++;if(d.id==me)myLike=true}
+   if(r.emoji){counts[r.emoji]=(counts[r.emoji]||0)+1;if(d.id==me)myEmoji=r.emoji}
+  });
+  const emojis=['❤️','😂','😮','😢','🙏','🔥','👍'];
+  $('vfoot').innerHTML=
+   `<button id="likeBtn" class="${myLike?'liked':''}">❤️ ${likes||''}</button>`+
+   emojis.map(e=>`<button data-emoji="${e}" class="${myEmoji==e?'liked':''}">${e}${counts[e]?' '+counts[e]:''}</button>`).join('');
+  $('likeBtn').onclick=async()=>{
+   await setDoc(doc(db,'statuses',s.id,'reactions',me),
+    {like:!myLike,emoji:myEmoji,from:me,updated:serverTimestamp()},{merge:true});
+  };
+  document.querySelectorAll('[data-emoji]').forEach(b=>{
+   b.onclick=async()=>{
+    await setDoc(doc(db,'statuses',s.id,'reactions',me),
+     {like:myLike,emoji:myEmoji==b.dataset.emoji?'':b.dataset.emoji,from:me,updated:serverTimestamp()},{merge:true});
+   };
+  });
+ });
+}
+$('vclose').onclick=()=>{
+ $('viewer').style.display='none';current=null;
+ if(unsubReact)unsubReact();
+};
+onAuthStateChanged(auth,u=>{
+ me=localStorage.getItem('voxnumber')||(u?u.email.split('@')[0]:'');
+ loadContacts();draw();
+});
+loadContacts();
+</script><script src="nav.js"></script></body></html>

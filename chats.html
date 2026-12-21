@@ -1,365 +1,235 @@
 <!DOCTYPE html>
-<html lang="en"><head>
-<meta charset="UTF-8">
+<html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VoxChat</title>
-<style>
-body{font-family:Arial;margin:0;background:#ece5dd;color:#111}
+<title>VoxChat</title><style>
+body{font-family:Arial;margin:0;background:#ece5dd}
 body.dark{background:#111;color:#eee}
-body.dark .row,body.dark #addPanel,body.dark #menu{background:#222;color:#eee}
 main{padding:10px 10px 80px}
 input,select{display:block;width:94%;padding:11px;margin:7px 0;font-size:16px}
-input[type=file]{display:none}
-input[type=checkbox]{display:inline;width:auto}
+input[type=file]{display:none}input[type=checkbox]{display:inline;width:auto}
 button{padding:10px 14px;border:none;border-radius:10px;background:#00a884;color:#fff;font-size:16px}
 .top{background:#008069;color:#fff;display:flex;align-items:center;padding:12px;margin:-10px -10px 10px;position:relative}
 .top h2{flex:1;margin:0}.top button{background:none;font-size:24px}
 #menu{display:none;position:absolute;right:8px;top:58px;background:#fff;color:#111;border-radius:12px;box-shadow:0 2px 12px #0005;z-index:30;width:220px;padding:8px}
-#menu button{display:block;width:100%;text-align:left;background:none;color:inherit;padding:13px;font-size:17px}
+#menu button{display:block;width:100%;text-align:left;background:none;color:#111;padding:13px}
 #addPanel{display:none;background:#fff;padding:10px;border-radius:12px}
 .row{display:block;width:100%;text-align:left;background:#fff;color:#111;margin:6px 0;padding:14px}
-#msgs{min-height:55vh}
 .b{display:inline-block;max-width:78%;padding:8px 12px;border-radius:10px;margin:3px 0;white-space:pre-wrap;word-break:break-word;color:#111}
-.mine{background:#dcf8c6}.theirs{background:#fff}
-.b img,.b video{max-width:230px;border-radius:8px}
-.star{background:none;color:#888;padding:2px;font-size:13px}
+.mine{background:#dcf8c6}.theirs{background:#fff}.b img,.b video{max-width:230px;border-radius:8px}
+.star{background:none;padding:2px;font-size:13px}
 #bar{position:fixed;left:8px;right:8px;bottom:10px;display:flex;gap:6px}
 #box{flex:1;display:flex;background:#fff;border-radius:28px;padding:4px}
 #box button{background:none;color:#555;font-size:20px;padding:4px}
 #text{flex:1;border:none;outline:none;margin:0;padding:8px;min-width:0}
 #send,#mic{border-radius:50%;width:50px;height:50px}
 label{display:block;padding:10px;background:#fff;margin:6px 0;border-radius:10px;color:#111}
-</style></head>
-<body><main id="main">Loading...</main>
-<script>
-window.onerror=function(m){document.getElementById('main').innerHTML='Error: '+m};
-if(localStorage.dark==='1')document.body.classList.add('dark');
-</script>
+</style></head><body><main id="main">Loading...</main>
+<script>window.onerror=m=>main.innerHTML='Error: '+m;if(localStorage.dark=='1')document.body.classList.add('dark')</script>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import{getFirestore,doc,getDoc,setDoc,collection,addDoc,query,getDocs,orderBy,onSnapshot,serverTimestamp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app);
-let user,peer,unsub,users=[],groups=[],rec,chunks=[],lastDoc='',me={},currentMsgs=[];
-const $=id=>document.getElementById(id);
-const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
-let countries=[['Nigeria','234'],['United States','1'],['United Kingdom','44'],['Ghana','233'],['South Africa','27'],['Kenya','254'],['India','91'],['Canada','1']];
-async function loadCountries(){
- try{
-  const r=await fetch('https://restcountries.com/v3.1/all?fields=name,idd,flag');
-  const data=await r.json();
-  const list=data.map(c=>{
-   const root=(c.idd&&c.idd.root)||'';
-   const suf=(c.idd&&c.idd.suffixes&&c.idd.suffixes.length===1)?c.idd.suffixes[0]:'';
-   return[(c.flag||'')+' '+c.name.common,(root+suf).replace(/\D/g,'')];
-  }).filter(c=>c[1]).sort((a,b)=>a[0].localeCompare(b[0]));
-  if(list.length>50)countries=list;
- }catch(e){}
- document.querySelectorAll('.country').forEach(sel=>{
-  sel.innerHTML=countries.map(c=>'<option value="'+c[1]+'">'+esc(c[0])+' +'+c[1]+'</option>').join('');
-  sel.value='234';
- });
-}
-function countryHtml(id){
- return '<select id="'+id+'" class="country">'+countries.map(c=>'<option value="'+c[1]+'"'+(c[1]==='234'?' selected':'')+'>'+esc(c[0])+' +'+c[1]+'</option>').join('')+'</select>';
-}
-function norm(s){
- const raw=String(s||'').trim();let d=raw.replace(/\D/g,'');
- if(raw.startsWith('+'))return d;
- if(d.startsWith('00'))return d.slice(2);
- if(d.startsWith('0'))return'234'+d.slice(1);
- if(d.length===10&&/^[789]/.test(d))return'234'+d;
- return d;
-}
-function phoneFrom(phoneId,countryId){
- const raw=$(phoneId).value.trim();
- if(raw.startsWith('+')||raw.startsWith('00'))return norm(raw);
- let d=raw.replace(/\D/g,''),code=$(countryId).value;
- if(d.startsWith('0'))d=d.slice(1);
- return d.startsWith(code)&&d.length>10?d:code+d;
-}
-const valid=s=>norm(s).length>=7&&norm(s).length<=15;
-const show=s=>norm(s)?'+'+norm(s):'';
+let user,peer,unsub,users=[],rec,chunks=[],lastDoc='',me={},msgs=[];
+const $=id=>document.getElementById(id),esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const countries=[['Nigeria','234'],['USA','1'],['UK','44'],['Ghana','233'],['South Africa','27'],['Kenya','254'],['India','91'],['Canada','1'],['Cameroon','237'],['Benin','229'],['Togo','228'],['Niger','227'],['Chad','235'],['Egypt','20'],['Morocco','212'],['Ethiopia','251'],['Uganda','256'],['Tanzania','255'],['Zambia','260'],['Zimbabwe','263'],['France','33'],['Germany','49'],['Italy','39'],['Spain','34'],['China','86'],['Japan','81'],['Australia','61'],['Brazil','55'],['Pakistan','92'],['Bangladesh','880']];
+const countryHtml=id=>'<select id="'+id+'">'+countries.map(c=>'<option value="'+c[1]+'"'+(c[1]=='234'?' selected':'')+'>'+c[0]+' +'+c[1]+'</option>').join('')+'</select>';
+function norm(s){const r=String(s||'').trim();let d=r.replace(/\D/g,'');
+ if(r[0]=='+')return d;if(d.startsWith('00'))return d.slice(2);
+ if(d[0]=='0')return'234'+d.slice(1);
+ if(d.length==10&&/^[789]/.test(d))return'234'+d;return d}
+function phoneFrom(p,c){const r=$(p).value.trim();
+ if(r[0]=='+'||r.startsWith('00'))return norm(r);
+ let d=r.replace(/\D/g,''),code=$(c).value;
+ if(d[0]=='0')d=d.slice(1);
+ return d.startsWith(code)&&d.length>10?d:code+d}
+const valid=s=>norm(s).length>=7&&norm(s).length<=15,show=s=>norm(s)?'+'+norm(s):'';
 function login(){
- $('main').innerHTML='<h2>VoxChat Login</h2>'+
- '<input id="name" placeholder="Name (new users)">'+countryHtml('country')+
- '<input id="phone" placeholder="Phone number">'+
- '<input id="email" type="email" placeholder="Email">'+
- '<input id="pass" type="password" placeholder="Password">'+
- '<button id="go">Login</button> <button id="reg">Register</button><p id="err"></p>';
- loadCountries();
- $('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,$('email').value.trim(),$('pass').value)}catch(e){$('err').textContent=e.message}};
- $('reg').onclick=async()=>{try{
-  const phone=phoneFrom('phone','country');
-  if(!valid(phone)){$('err').textContent='Enter correct phone';return}
-  const r=await createUserWithEmailAndPassword(auth,$('email').value.trim(),$('pass').value);
-  await updateProfile(r.user,{displayName:$('name').value.trim()});
-  await setDoc(doc(db,'users',r.user.uid),{name:$('name').value.trim(),phone:phone,email:$('email').value.trim()});
- }catch(e){$('err').textContent=e.message}};
+ main.innerHTML='<h2>VoxChat Login</h2><input id="name" placeholder="Name (new users)">'+countryHtml('country')+
+ '<input id="phone" placeholder="Phone"><input id="email" type="email" placeholder="Email">'+
+ '<input id="pass" type="password" placeholder="Password"><button id="go">Login</button> <button id="reg">Register</button><p id="err"></p>';
+ go.onclick=async()=>{try{await signInWithEmailAndPassword(auth,email.value.trim(),pass.value)}catch(e){err.textContent=e.message}};
+ reg.onclick=async()=>{try{const phone=phoneFrom('phone','country');
+  if(!valid(phone)){err.textContent='Enter correct phone';return}
+  const r=await createUserWithEmailAndPassword(auth,email.value.trim(),pass.value);
+  await updateProfile(r.user,{displayName:name.value.trim()});
+  await setDoc(doc(db,'users',r.user.uid),{name:name.value.trim(),phone,email:email.value.trim()});
+ }catch(e){err.textContent=e.message}};
 }
-function page(title,html){
- if(unsub)unsub();
- $('main').innerHTML='<div class="top"><button id="back">←</button><h2>'+esc(title)+'</h2></div>'+html;
- $('back').onclick=home;
-}
-function userChecks(){
- return users.map((c,i)=>'<label><input type="checkbox" class="pick" value="'+i+'"> '+esc(c.name||c.email)+' '+esc(show(c.phone))+'</label>').join('')||'No users yet';
-}
-function picked(){
- return Array.from(document.querySelectorAll('.pick:checked')).map(x=>users[+x.value]);
-}
-function openMenuItem(action){
- if(action==='group'){
-  page('New group','<input id="gname" placeholder="Group name"><h3>Add members</h3>'+userChecks()+'<button id="create">Create group</button>');
-  $('create').onclick=async()=>{
-   const name=$('gname').value.trim(),members=picked();
-   if(!name||!members.length){alert('Enter group name and select members');return}
-   const ref=await addDoc(collection(db,'groups'),{name:name,members:[user.uid].concat(members.map(m=>m.uid)),createdBy:user.uid,t:serverTimestamp()});
-   openChat({uid:'group_'+ref.id,name:'👥 '+name,isGroup:true});
-  };
- }
- if(action==='broadcast'){
-  page('New broadcast','<h3>Select people</h3>'+userChecks()+'<input id="bmsg" placeholder="Broadcast message"><button id="bsend">Send broadcast</button>');
-  $('bsend').onclick=async()=>{
-   const people=picked(),text=$('bmsg').value.trim();
-   if(!people.length||!text){alert('Select people and type message');return}
-   for(const p of people){
-    const id=[user.uid,p.uid].sort().join('_');
-    await addDoc(collection(db,'chats',id,'messages'),{from:user.uid,text:text,t:serverTimestamp()});
-   }
-   alert('Broadcast sent to '+people.length+' people');home();
-  };
- }
- if(action==='linked'){
-  page('Linked devices','<div class="row">📱 This device<br><small>'+esc(navigator.userAgent)+'</small></div><p>Your account: '+esc(user.email)+'</p><p>Open VoxChat for another phone/browser and login with same email to link am.</p>');
- }
- if(action==='starred'){
-  const starred=JSON.parse(localStorage.starred||'[]');
-  page('Starred',starred.length?starred.map(s=>'<div class="row">⭐ '+esc(s)+'</div>').join(''):'<p>No starred messages yet. Tap ⭐ beside any message.</p>');
- }
- if(action==='readall'){
-  localStorage.readAll=Date.now();
-  page('Read all','<p>✅ All chats marked as read.</p>');
- }
- if(action==='events'){
-  const events=JSON.parse(localStorage.events||'[]');
-  page('Events','<input id="etitle" placeholder="Event title"><input id="edate" type="datetime-local"><button id="eadd">Create event</button><div id="elist">'+
-   events.map(e=>'<div class="row">📅 <b>'+esc(e.title)+'</b><br>'+esc(e.date)+'</div>').join('')+'</div>');
-  $('eadd').onclick=()=>{
-   if(!$('etitle').value.trim()){alert('Enter event title');return}
-   events.push({title:$('etitle').value.trim(),date:$('edate').value});
-   localStorage.events=JSON.stringify(events);openMenuItem('events');
-  };
- }
- if(action==='settings'){
-  page('Settings',
-   '<h3>Profile</h3><input id="sname" value="'+esc(me.name||user.displayName||'')+'" placeholder="Name">'+
-   countryHtml('scountry')+'<input id="sphone" value="'+esc(show(me.phone))+'" placeholder="Phone">'+
-   '<button id="ssave">Save profile</button>'+
-   '<h3>Appearance</h3><button id="dark">Toggle dark mode</button>'+
-   '<h3>Account</h3><p>'+esc(user.email)+'</p><button id="logout">Log out</button>');
-  loadCountries();
-  $('ssave').onclick=async()=>{
-   me={name:$('sname').value.trim(),phone:phoneFrom('sphone','scountry'),email:user.email};
-   await setDoc(doc(db,'users',user.uid),me,{merge:true});
-   await updateProfile(user,{displayName:me.name});
-   alert('Saved');home();
-  };
-  $('dark').onclick=()=>{
-   document.body.classList.toggle('dark');
-   localStorage.dark=document.body.classList.contains('dark')?'1':'0';
-  };
-  $('logout').onclick=()=>signOut(auth);
- }
+function page(t,h){if(unsub)unsub();main.innerHTML='<div class="top"><button id="back">←</button><h2>'+t+'</h2></div>'+h;back.onclick=home}
+const checks=()=>users.map((c,i)=>'<label><input type="checkbox" class="pick" value="'+i+'"> '+esc(c.name||c.email)+' '+show(c.phone)+'</label>').join('')||'No users';
+const picked=()=>[...document.querySelectorAll('.pick:checked')].map(x=>users[+x.value]);
+function menuItem(a){
+ if(a=='group'){page('New group','<input id="gname" placeholder="Group name">'+checks()+'<button id="create">Create</button>');
+  create.onclick=async()=>{const m=picked();if(!gname.value.trim()||!m.length)return alert('Name + members');
+   const r=await addDoc(collection(db,'groups'),{name:gname.value.trim(),members:[user.uid,...m.map(x=>x.uid)]});
+   openChat({uid:'group_'+r.id,name:'👥 '+gname.value.trim(),isGroup:1})};}
+ if(a=='broadcast'){page('New broadcast',checks()+'<input id="bmsg" placeholder="Message"><button id="bsend">Send</button>');
+  bsend.onclick=async()=>{for(const p of picked())
+   await addDoc(collection(db,'chats',[user.uid,p.uid].sort().join('_'),'messages'),{from:user.uid,text:bmsg.value,t:serverTimestamp()});
+   alert('Broadcast sent');home()};}
+ if(a=='linked')page('Linked devices','<div class="row">📱 This device<br><small>'+esc(navigator.userAgent)+'</small></div><p>'+esc(user.email)+'</p>');
+ if(a=='starred'){const s=JSON.parse(localStorage.starred||'[]');
+  page('Starred',s.length?s.map(x=>'<div class="row">⭐ '+esc(x)+'</div>').join(''):'No starred yet. Tap ⭐ for message.');}
+ if(a=='readall'){localStorage.readAll=Date.now();page('Read all','<p>✅ All chats marked read.</p>');}
+ if(a=='events'){const ev=JSON.parse(localStorage.events||'[]');
+  page('Events','<input id="et" placeholder="Event title"><input id="ed" type="datetime-local"><button id="ea">Create</button>'+
+  ev.map(e=>'<div class="row">📅 '+esc(e.title)+'<br>'+esc(e.date)+'</div>').join(''));
+  ea.onclick=()=>{ev.push({title:et.value,date:ed.value});localStorage.events=JSON.stringify(ev);menuItem('events')};}
+ if(a=='settings'){page('Settings','<h3>Profile</h3><input id="sn" value="'+esc(me.name||'')+'">'+countryHtml('sc')+
+  '<input id="sp" value="'+show(me.phone)+'"><button id="ss">Save</button><h3>Appearance</h3><button id="dark">Dark mode</button>'+
+  '<h3>Account</h3><p>'+esc(user.email)+'</p><button id="out">Log out</button>');
+  ss.onclick=async()=>{me={name:sn.value.trim(),phone:phoneFrom('sp','sc'),email:user.email};
+   await setDoc(doc(db,'users',user.uid),me,{merge:true});alert('Saved');home()};
+  dark.onclick=()=>{document.body.classList.toggle('dark');localStorage.dark=document.body.classList.contains('dark')?'1':'0'};
+  out.onclick=()=>signOut(auth);}
 }
 async function home(){
- me={};
- try{const s=await getDoc(doc(db,'users',user.uid));if(s.exists())me=s.data()}catch(e){}
- if(!valid(me.phone)){
-  const p=prompt('Enter your number: 0916... or +1... or +44...');
-  if(p&&valid(p)){me={name:user.displayName||'',phone:norm(p),email:user.email};await setDoc(doc(db,'users',user.uid),me,{merge:true})}
- }
- $('main').innerHTML='<div class="top"><h2>VoxChat</h2><button id="topAI">🤖</button><button id="topAdd">➕</button><button id="dots">⋮</button>'+
- '<div id="menu">'+
- '<button data-a="group">New group</button><button data-a="broadcast">New broadcast</button>'+
- '<button data-a="linked">Linked devices</button><button data-a="starred">Starred</button>'+
- '<button data-a="readall">Read all</button><button data-a="events">Events</button>'+
- '<button data-a="settings">Settings</button></div></div>'+
+ me={};try{const s=await getDoc(doc(db,'users',user.uid));if(s.exists())me=s.data()}catch(e){}
+ if(!valid(me.phone)){const p=prompt('Your number: 0916... or +1...');
+  if(p&&valid(p)){me={name:user.displayName||'',phone:norm(p),email:user.email};await setDoc(doc(db,'users',user.uid),me,{merge:true})}}
+ main.innerHTML='<div class="top"><h2>VoxChat</h2><button id="topAI">🤖</button><button id="topAdd">➕</button><button id="dots">⋮</button>'+
+ '<div id="menu"><button data-a="group">New group</button><button data-a="broadcast">New broadcast</button><button data-a="linked">Linked devices</button>'+
+ '<button data-a="starred">Starred</button><button data-a="readall">Read all</button><button data-a="events">Events</button><button data-a="settings">Settings</button></div></div>'+
  '<div id="addPanel"><h3>Add contact</h3><input id="addName" placeholder="Name (optional)">'+countryHtml('addCountry')+
- '<input id="addPhone" placeholder="Phone number"><button id="add">Add / Message</button></div>'+
- '<button class="row" id="aiBtn">🤖 <b>VoxChat AI</b><br><small>Ask anything, send picture/video</small></button>'+
- '<div id="glist"></div><div id="list">Loading users...</div>'+
- '<p>My number: <b>'+esc(show(me.phone))+'</b> <button id="share">Share</button></p>';
- loadCountries();
- $('topAI').onclick=openAI;$('aiBtn').onclick=openAI;
- $('dots').onclick=()=>{const m=$('menu');m.style.display=m.style.display==='block'?'none':'block'};
- document.querySelectorAll('#menu button').forEach(b=>b.onclick=()=>openMenuItem(b.dataset.a));
- $('topAdd').onclick=()=>{const p=$('addPanel');p.style.display=p.style.display==='block'?'none':'block'};
- $('share').onclick=()=>{
-  const link=location.origin+location.pathname+'?phone='+norm(me.phone);
-  const text='Add me for VoxChat: '+show(me.phone)+' '+link;
-  if(navigator.share)navigator.share({text:text,url:link}).catch(()=>{});
-  else window.open('https://wa.me/?text='+encodeURIComponent(text));
- };
- try{
-  const snap=await getDocs(collection(db,'users'));
-  users=snap.docs.filter(d=>d.id!==user.uid).map(d=>Object.assign({uid:d.id},d.data()));
-  $('list').innerHTML=users.length?users.map((c,i)=>'<button class="row" data-i="'+i+'"><b>'+esc(c.name||c.email||'User')+'</b><br><small>'+esc(show(c.phone))+'</small></button>').join(''):'No other users yet';
+ '<input id="addPhone" placeholder="Phone"><button id="add">Add / Message</button></div>'+
+ '<button class="row" id="aiBtn">🤖 <b>VoxChat AI</b><br><small>Ask, send document/picture/video</small></button>'+
+ '<div id="glist"></div><div id="list">Loading users...</div><p>My number: <b>'+show(me.phone)+'</b> <button id="share">Share</button></p>';
+ topAI.onclick=openAI;aiBtn.onclick=openAI;
+ dots.onclick=()=>menu.style.display=menu.style.display=='block'?'none':'block';
+ document.querySelectorAll('#menu button').forEach(b=>b.onclick=()=>menuItem(b.dataset.a));
+ topAdd.onclick=()=>addPanel.style.display=addPanel.style.display=='block'?'none':'block';
+ share.onclick=()=>{const link=location.origin+location.pathname+'?phone='+norm(me.phone);
+  navigator.share?navigator.share({text:'Add me for VoxChat '+show(me.phone),url:link}):open('https://wa.me/?text='+encodeURIComponent(link))};
+ try{const s=await getDocs(collection(db,'users'));
+  users=s.docs.filter(d=>d.id!=user.uid).map(d=>({uid:d.id,...d.data()}));
+  list.innerHTML=users.map((c,i)=>'<button class="row" data-i="'+i+'"><b>'+esc(c.name||c.email)+'</b><br><small>'+show(c.phone)+'</small></button>').join('')||'No users';
   document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>openChat(users[+b.dataset.i]));
- }catch(e){$('list').textContent=e.message}
- try{
-  const gs=await getDocs(collection(db,'groups'));
-  groups=gs.docs.map(d=>Object.assign({id:d.id},d.data())).filter(g=>(g.members||[]).includes(user.uid));
-  $('glist').innerHTML=groups.map((g,i)=>'<button class="row" data-g="'+i+'">👥 <b>'+esc(g.name)+'</b><br><small>'+(g.members||[]).length+' members</small></button>').join('');
-  document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{
-   const g=groups[+b.dataset.g];
-   openChat({uid:'group_'+g.id,name:'👥 '+g.name,isGroup:true});
-  });
+ }catch(e){list.textContent=e.message}
+ try{const s=await getDocs(collection(db,'groups'));
+  const gs=s.docs.map(d=>({id:d.id,...d.data()})).filter(g=>(g.members||[]).includes(user.uid));
+  glist.innerHTML=gs.map((g,i)=>'<button class="row" data-g="'+i+'">👥 <b>'+esc(g.name)+'</b></button>').join('');
+  document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>openChat({uid:'group_'+gs[+b.dataset.g].id,name:'👥 '+gs[+b.dataset.g].name,isGroup:1}));
  }catch(e){}
- const find=phone=>users.find(x=>norm(x.phone)===norm(phone));
- $('add').onclick=()=>{
-  const phone=phoneFrom('addPhone','addCountry');
-  if(!valid(phone)){alert('Enter correct number');return}
-  const c=find(phone);
-  if(c)openChat(Object.assign({},c,{name:$('addName').value.trim()||c.name}));
-  else if(confirm('Number never register. Invite for WhatsApp?'))
-   window.open('https://wa.me/'+norm(phone)+'?text='+encodeURIComponent('Join VoxChat: '+location.origin+location.pathname));
- };
- const wanted=new URLSearchParams(location.search).get('phone');
- if(wanted&&norm(wanted)!==norm(me.phone)){
-  const c=find(wanted);
-  if(c)openChat(c);else alert('That number never register yet');
- }
+ add.onclick=()=>{const phone=phoneFrom('addPhone','addCountry');
+  if(!valid(phone))return alert('Enter correct number');
+  const c=users.find(x=>norm(x.phone)==norm(phone));
+  if(c)openChat({...c,name:addName.value.trim()||c.name});
+  else if(confirm('Never register. Invite WhatsApp?'))open('https://wa.me/'+norm(phone)+'?text='+encodeURIComponent('Join VoxChat '+location.origin+location.pathname))};
+ const w=new URLSearchParams(location.search).get('phone');
+ if(w&&norm(w)!=norm(me.phone)){const c=users.find(x=>norm(x.phone)==norm(w));c?openChat(c):alert('Number never register')}
 }
-function bubble(text,mine){
- $('msgs').innerHTML+='<p style="text-align:'+(mine?'right':'left')+'"><span class="b '+(mine?'mine':'theirs')+'">'+esc(text)+'</span></p>';
- scrollTo(0,document.body.scrollHeight);
+function bubble(t,mine){msgs.innerHTML+='<p style="text-align:'+(mine?'right':'left')+'"><span class="b '+(mine?'mine':'theirs')+'">'+esc(t)+'</span></p>';scrollTo(0,document.body.scrollHeight)}
+function explainLocal(d){
+ const t=d.toLowerCase();let p=[];
+ if(t.includes('affidavit'))p.push('Na affidavit: written statement wey person swear say na true.');
+ if(t.includes('undertake'))p.push('Person dey promise to behave well.');
+ if(t.includes('indiscipline')||t.includes('misconduct')||t.includes('hooliganism'))
+  p.push('E promise no indiscipline, misconduct, unruly behavior, hooliganism or destroy property.');
+ if(t.includes('university'))p.push('Na university matter, to protect university progress and property.');
+ if(t.includes('disciplinary'))p.push('If e break promise, university fit punish am.');
+ if(t.includes('deponent'))p.push('Deponent na person wey swear.');
+ if(t.includes('oath'))p.push('Commissioner for Oaths witness the swearing.');
+ if(t.includes('payment')||t.includes('amount'))p.push('Document talk about money/payment, check amount/date.');
+ if(!p.length)p=d.replace(/\s+/g,' ').split('.').map(s=>s.trim()).filter(s=>s.length>25).slice(0,5);
+ return'Explanation:\n'+p.map((x,i)=>(i+1)+'. '+x).join('\n')+
+ '\n\nHard words:\nAffidavit = sworn statement\nUndertake = promise\nDeponent = person wey swear\nDisciplinary = punishment\nInimical = harmful';
 }
+async function meaning(w){try{const r=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w));
+ if(r.ok){const d=await r.json();return d[0].meanings[0].definitions[0].definition}}catch(e){}return''}
 async function askAI(q){
- if(/^(hi|hello|hey)$/i.test(q.trim()))return'Hello! How I fit help you?';
- try{
-  const r=await fetch('https://text.pollinations.ai/'+encodeURIComponent('You are VoxChat AI. Answer clearly and simply. '+q)+'?model=openai');
-  if(r.ok){const t=(await r.text()).trim();if(t&&!t.toLowerCase().includes('error'))return t}
- }catch(e){}
- if(lastDoc&&/explain|summar|meaning|document|this/i.test(q)){
-  return'I read the document, but explanation server no answer now. The main text na:\n'+lastDoc;
- }
- const topic=q.replace(/^(what is|who is|define|explain)\s+/i,'').replace(/\?$/,'');
- try{
-  const r=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(topic));
-  if(r.ok){const d=await r.json();return topic+': '+d[0].meanings[0].definitions[0].definition}
- }catch(e){}
- try{
-  const r=await fetch('https://en.wikipedia.org/w/api.php?action=opensearch&limit=1&format=json&origin=*&search='+encodeURIComponent(topic));
-  const d=await r.json();
-  if(d[1][0]){
-   const r2=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(d[1][0]));
-   const p=await r2.json();if(p.extract)return p.extract;
-  }
- }catch(e){}
- return'I no fit answer that now. Try another way.';
+ if(/^(hi|hello|hey)$/i.test(q.trim()))return'Hello! How I fit help?';
+ const isDoc=q.includes('Document:')||(lastDoc&&/explain|summar|document|this/i.test(q));
+ const docText=q.includes('Document:')?q.split('Document:')[1]:lastDoc;
+ try{const r=await fetch('https://text.pollinations.ai/'+encodeURIComponent(('Answer simply: '+q).slice(0,1600))+'?model=openai');
+  if(r.ok){const t=(await r.text()).trim();if(t.length>20&&!t.toLowerCase().includes('error'))return t}}catch(e){}
+ if(isDoc&&docText)return explainLocal(docText);
+ const topic=q.replace(/^(what is|who is|define|meaning of|explain|spelling of)\s+/i,'').replace(/\?$/,'').trim();
+ const m=await meaning(topic);if(m)return topic+': '+m;
+ if(!topic.includes(' ')){try{
+  const r=await fetch('https://api.datamuse.com/sug?s='+encodeURIComponent(topic)+'&max=5');
+  const d=await r.json(),sug=d.map(x=>x.word).filter(w=>w.toLowerCase()!=topic.toLowerCase());
+  if(sug.length)return'Correct spelling: '+sug[0]+(sug[1]?'\nOther: '+sug.slice(1).join(', '):'')+
+   '\nMeaning: '+(await meaning(sug[0])||'');
+ }catch(e){}}
+ try{const r=await fetch('https://en.wikipedia.org/w/api.php?action=opensearch&limit=1&format=json&origin=*&search='+encodeURIComponent(topic));
+  const d=await r.json();if(d[1][0]){const r2=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(d[1][0]));
+   const p=await r2.json();if(p.extract)return p.extract}}catch(e){}
+ return'I no fit answer. Check spelling or try again.';
 }
-function readFile(f,cb){const r=new FileReader();r.onload=()=>cb(r.result);r.readAsDataURL(f)}
-function shrink(data){
- return new Promise(res=>{
-  const img=new Image();
-  img.onload=()=>{const s=Math.min(1,1000/img.width),c=document.createElement('canvas');
-   c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-   res(c.toDataURL('image/jpeg',0.8))};
-  img.onerror=()=>res(data);img.src=data;
- });
-}
+const readFile=(f,cb)=>{const r=new FileReader();r.onload=()=>cb(r.result);r.readAsDataURL(f)};
+function shrink(data){return new Promise(res=>{const img=new Image();
+ img.onload=()=>{const s=Math.min(1,1000/img.width),c=document.createElement('canvas');
+  c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  res(c.toDataURL('image/jpeg',.8))};img.onerror=()=>res(data);img.src=data})}
 async function askImage(data,q){
  const small=await shrink(data);
- try{
-  const r=await fetch('https://text.pollinations.ai/openai',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({model:'openai',messages:[{role:'user',content:[{type:'text',text:q},{type:'image_url',image_url:{url:small}}]}]})});
-  const d=await r.json();
-  const t=d.choices&&d.choices[0]&&d.choices[0].message.content;
-  if(t){lastDoc=t;return t}
+ try{const form=new FormData();form.append('apikey','helloworld');
+  form.append('base64Image',small);form.append('OCREngine','2');
+  const r=await fetch('https://api.ocr.space/parse/image',{method:'POST',body:form});
+  const d=await r.json(),text=d.ParsedResults?.[0]?.ParsedText;
+  if(text?.trim()){lastDoc=text.trim();
+   return askAI('Explain simply. Question: '+q+' Document: '+lastDoc)}
  }catch(e){}
- try{
-  const form=new FormData();
-  form.append('apikey','helloworld');
-  form.append('base64Image',small);
-  form.append('OCREngine','2');
-  const r2=await fetch('https://api.ocr.space/parse/image',{method:'POST',body:form});
-  const d2=await r2.json();
-  const text=d2.ParsedResults&&d2.ParsedResults[0]&&d2.ParsedResults[0].ParsedText;
-  if(text&&text.trim()){
-   lastDoc=text.trim();
-   const explanation=await askAI('Explain this document simply, point by point. User question: '+q+' Document: '+lastDoc);
-   if(explanation&&!explanation.startsWith('I read the document'))return explanation;
-   return'I read this document:\n'+lastDoc+'\n\nType Explain make I try again.';
-  }
- }catch(e){}
- return'I don see the picture/video, but AI vision server no answer now. Try again.';
+ return'I no fit read text inside. Try clearer picture.';
 }
-function videoFrame(f){
- return new Promise((res,rej)=>{
-  const v=document.createElement('video'),url=URL.createObjectURL(f);
-  v.muted=true;v.src=url;
-  v.onloadedmetadata=()=>v.currentTime=Math.min(1,(v.duration||2)/2);
-  v.onseeked=()=>{const s=Math.min(1,800/v.videoWidth),c=document.createElement('canvas');
-   c.width=v.videoWidth*s;c.height=v.videoHeight*s;c.getContext('2d').drawImage(v,0,0,c.width,c.height);
-   URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.75))};
-  v.onerror=rej;
- });
-}
+function videoFrame(f){return new Promise((res,rej)=>{const v=document.createElement('video'),url=URL.createObjectURL(f);
+ v.muted=true;v.src=url;v.onloadedmetadata=()=>v.currentTime=Math.min(1,(v.duration||2)/2);
+ v.onseeked=()=>{const s=Math.min(1,800/v.videoWidth),c=document.createElement('canvas');
+  c.width=v.videoWidth*s;c.height=v.videoHeight*s;c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.75))};v.onerror=rej})}
 function openAI(){
  if(unsub)unsub();
- $('main').innerHTML='<div class="top"><button id="back">←</button><h2>🤖 VoxChat AI</h2></div><div id="msgs"></div>'+
- '<div id="bar"><div id="box"><button id="attach">📎</button><input id="text" placeholder="Ask or send picture/video"><button id="cam">📷</button></div><button id="send">➤</button></div>'+
- '<input id="file" type="file" accept="image/*,video/*" hidden><input id="camFile" type="file" accept="image/*,video/*" capture="environment" hidden>';
- $('back').onclick=home;
- bubble('Hello! Ask me anything, or send picture/video/document.',false);
- async function answer(p){bubble('Thinking...',false);const el=$('msgs').lastElementChild;
+ main.innerHTML='<div class="top"><button id="back">←</button><h2>🤖 VoxChat AI</h2></div><div id="msgs"></div>'+
+ '<div id="bar"><div id="box"><button id="attach">📎</button><input id="text" placeholder="Ask or send document"><button id="cam">📷</button></div><button id="send">➤</button></div>'+
+ '<input id="file" type="file" accept="image/*,video/*"><input id="camFile" type="file" accept="image/*,video/*" capture="environment">';
+ back.onclick=home;bubble('Hello! Send document/picture, I go explain am automatically.',false);
+ async function answer(p){bubble('Thinking...',false);const el=msgs.lastElementChild;
   el.innerHTML='<span class="b theirs">'+esc(await p)+'</span>';scrollTo(0,document.body.scrollHeight)}
- async function handle(f){
-  if(!f)return;
-  const q=$('text').value.trim()||'Explain this document/picture simply.';
-  $('text').value='';
+ async function handle(f){if(!f)return;const q=text.value.trim()||'Explain this simply.';text.value='';
   if(f.type.startsWith('image/'))readFile(f,d=>{
-   $('msgs').innerHTML+='<p style="text-align:right"><span class="b mine"><img src="'+d+'"></span></p>';
-   bubble(q,true);answer(askImage(d,q));
-  });
+   msgs.innerHTML+='<p style="text-align:right"><span class="b mine"><img src="'+d+'"></span></p>';
+   bubble(q,true);answer(askImage(d,q))});
   else if(f.type.startsWith('video/')){
-   $('msgs').innerHTML+='<p style="text-align:right"><span class="b mine"><video controls src="'+URL.createObjectURL(f)+'"></video></span></p>';
-   bubble(q,true);
-   try{answer(askImage(await videoFrame(f),q))}catch(e){bubble('I no fit open video',false)}
-  }
- }
- $('attach').onclick=()=>$('file').click();
- $('cam').onclick=()=>$('camFile').click();
- $('file').onchange=e=>handle(e.target.files[0]);
- $('camFile').onchange=e=>handle(e.target.files[0]);
- $('send').onclick=()=>{
-  const q=$('text').value.trim();if(!q)return;
-  $('text').value='';bubble(q,true);
-  if(lastDoc&&/explain|summar|meaning|document|this|wetin/i.test(q))
-   answer(askAI('Explain this document simply, point by point. User question: '+q+' Document: '+lastDoc));
-  else answer(askAI(q));
- };
- $('text').onkeydown=e=>{if(e.key==='Enter')$('send').click()};
+   msgs.innerHTML+='<p style="text-align:right"><span class="b mine"><video controls src="'+URL.createObjectURL(f)+'"></video></span></p>';
+   bubble(q,true);try{answer(askImage(await videoFrame(f),q))}catch(e){bubble('Video no open',false)}}}
+ attach.onclick=()=>file.click();cam.onclick=()=>camFile.click();
+ file.onchange=e=>handle(e.target.files[0]);camFile.onchange=e=>handle(e.target.files[0]);
+ send.onclick=()=>{const q=text.value.trim();if(!q)return;text.value='';bubble(q,true);
+  answer(lastDoc&&/explain|summar|document|this/i.test(q)?
+   askAI('Explain simply. Question: '+q+' Document: '+lastDoc):askAI(q))};
+ text.onkeydown=e=>{if(e.key=='Enter')send.click()};
 }
-function chatId(){return peer.isGroup?peer.uid:[user.uid,peer.uid].sort().join('_')}
-async function send(data){
- try{await addDoc(collection(db,'chats',chatId(),'messages'),Object.assign({from:user.uid,fromName:me.name||user.displayName||user.email,t:serverTimestamp()},data))}
- catch(e){alert(e.message)}
-}
-function sendFile(f){
- if(!f)return;
- if(f.type.startsWith('image/')){
-  readFile(f,async d=>send({image:await shrink(d)}));return;
- }
- if(f.size>650000){alert('Too big, use under 650KB');return}
- readFile(f,d=>{
-  if(f.type.startsWith('video/'))send({video:d});
-  else send({file:d,name:f.name});
- });
-}
+const chatId=()=>peer.isGroup?peer.uid:[user.uid,peer.uid].sort().join('_');
+async function send(data){try{await addDoc(collection(db,'chats',chatId(),'messages'),
+ {from:user.uid,fromName:me.name||user.email,t:serverTimestamp(),...data})}catch(e){alert(e.message)}}
+function sendFile(f){if(!f)return;
+ if(f.type.startsWith('image/'))return readFile(f,async d=>send({image:await shrink(d)}));
+ if(f.size>650000)return alert('Too big, under 650KB');
+ readFile(f,d=>send(f.type.startsWith('video/')?{video:d}:{file:d,name:f.name}))}
 function openChat(c){
  peer=c;
- $('main').innerHTML='<div class="top"><button id="back">←</button><h2>'+esc(c.name||show(c.phone))+'</h2></div><div id="msgs"></div>'+
- '<div id="bar"><div id="box"><button id="emoji">😊</button><input id="text" pla
+ main.innerHTML='<div class="top"><button id="back">←</button><h2>'+esc(c.name||show(c.phone))+'</h2></div><div id="msgs"></div>'+
+ '<div id="bar"><div id="box"><button id="emoji">😊</button><input id="text" placeholder="Message"><button id="attach">📎</button><button id="cam">📷</button></div>'+
+ '<button id="send" style="display:none">➤</button><button id="mic">🎤</button></div>'+
+ '<input id="file" type="file"><input id="camFile" type="file" accept="image/*,video/*" capture="environment">';
+ back.onclick=()=>{if(unsub)unsub();home()};
+ unsub=onSnapshot(query(collection(db,'chats',chatId(),'messages'),orderBy('t')),snap=>{
+  msgs=snap.docs.map(d=>d.data());
+  $('msgs').innerHTML=msgs.map((m,i)=>{const mine=m.from==user.uid;let body=esc(m.text);
+   if(m.image)body='<img src="'+m.image+'">';
+   else if(m.video)body='<video controls src="'+m.video+'"></video>';
+   else if(m.audio)body='<audio controls src="'+m.audio+'"></audio>';
+   else if(m.file)body='📄 <a href="'+m.file+'" download="'+esc(m.name)+'">'+esc(m.name)+'</a>';
+   else if(m.contactName)body='👤 '+esc(m.contactName)+'<br>'+esc(m.contactPhone);
+   return'<p style="text-align:'+(mine?'right':'left')+'"><span class="b '+(mine?'mine':'theirs')+'">'+
+    (peer.isGroup&&!mine?'<b>'+esc(m.fromName)+'</b><br>':'')+body+'</span><button class="star" data-s="'+i+'">⭐</button></p>'}).join('');
+  document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
+   const s=JSON.parse(localStorage.starred||'[]');s.push(msgs[+b.dataset.s].text||'Media');
+   localStorage.starred=JSON.stringify(s);alert('Starred ⭐')});
+  scrollTo(0,document.body.scrollHeight)});
+ text.oninput=()=>{send.style.display=text.value.trim()?'block':'none';mic.style.display=text.value.trim()?'none':'block'};
+ send.onclick=()=>{if(text.value.trim()){send({text:text.value.trim()});text.value='';text.oninput()}};
+ text.onkeydown=e=>{if(e.key=='Enter')send.click()};
+ emoji.onclick=()=>{text.value+='😀';tex

@@ -146,13 +146,13 @@ function startTranscription(){
  recognition=new SR();
  recognition.continuous=true;recognition.interimResults=true;
  recognition.lang=localStorage.getItem('vox_transcription_language')||'en-NG';recognition.maxAlternatives=1;
- recognition.onstart=()=>{recRunning=true;recognitionRetryDelay=1200;ccStatus='🎙️ Listening… talk now';drawLines()};
+ recognition.onstart=()=>{recRunning=true;ccStatus='🎙️ Listening… talk now';drawLines()};
  recognition.onresult=e=>{
   let interim='';
   for(let i=e.resultIndex;i<e.results.length;i++){
    const r=e.results[i],text=r[0].transcript.trim();
    if(!text)continue;
-   if(r.isFinal)sendFinal(text);else interim+=text+' ';
+   if(r.isFinal){recognitionRetryDelay=1500;sendFinal(text)}else interim+=text+' ';
   }
   if(interim.trim())sendLive(interim.trim());
  };
@@ -169,7 +169,7 @@ function startTranscription(){
    scheduleTranscription(Math.max(recognitionRetryDelay,5000));
    recognitionRetryDelay=Math.min(Math.max(recognitionRetryDelay*2,5000),20000);
   }else if(e.error=='no-speech'){
-   ccStatus='🎙️ Ready — speak when you are ready.';drawLines();
+   ccStatus='🎙️ Ready — speak when you are ready.';recognitionRetryDelay=Math.max(recognitionRetryDelay,2500);drawLines();
   }else{
    ccStatus='⚠️ Transcription paused ('+e.error+'); retrying…';drawLines();
    scheduleTranscription(recognitionRetryDelay);
@@ -256,7 +256,7 @@ async function start(user){
    createdAt:serverTimestamp()
   },{merge:true}).catch(()=>{});
  }
- const audioOptions={echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true},channelCount:{ideal:1}};
+ const audioOptions={echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1};
  try{localStream=await navigator.mediaDevices.getUserMedia({audio:audioOptions,video:videoOn?{facingMode:facing}:false})}
  catch(e){if(videoOn){toast('Camera unavailable. Starting voice-only call.');videoOn=false;}localStream=await navigator.mediaDevices.getUserMedia({audio:audioOptions})}
  const micTrack=localStream.getAudioTracks()[0];if(micTrack){try{await micTrack.applyConstraints(audioOptions)}catch(e){}}

@@ -30,7 +30,7 @@ input{user-select:text}.top{position:sticky;top:0;background:#1f2c34;padding:14p
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged,signOut}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,collection,doc,setDoc,addDoc,updateDoc,deleteDoc,getDocs,query,where,onSnapshot,orderBy,serverTimestamp,arrayRemove}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getFirestore,collection,doc,setDoc,addDoc,updateDoc,deleteDoc,getDoc,getDocs,query,where,onSnapshot,orderBy,serverTimestamp,arrayRemove}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),main=document.getElementById('main'),$=i=>document.getElementById(i);
 document.addEventListener('contextmenu',e=>{if(e.target.tagName!='INPUT')e.preventDefault()});
@@ -206,6 +206,20 @@ if(m.from==me&&(!m.type||m.type=='text')){let timer;
 div.onpointerdown=()=>timer=setTimeout(()=>editMessage(m),550);
 div.onpointerup=div.onpointerleave=()=>clearTimeout(timer)}
 box.appendChild(div)});window.scrollTo(0,document.body.scrollHeight)})}
-onAuthStateChanged(auth,u=>{if(!u){main.innerHTML='<p class="muted">Login first <a href="index.html" style="color:#00a884">Go login</a></p>';return}
-me=localStorage.getItem('voxnumber')||u.email.split('@')[0];presence(true);list()});
+onAuthStateChanged(auth,async u=>{
+ if(!u){main.innerHTML='<p class="muted">Login first <a href="index.html" style="color:#00a884">Go login</a></p>';return}
+ try{
+  const uidSnap=await getDoc(doc(db,'users',u.uid));
+  let profile=uidSnap.exists()?uidSnap.data():{};
+  if(!profile.number){
+   const matches=await getDocs(query(collection(db,'users'),where('uid','==',u.uid)));
+   if(!matches.empty)profile=matches.docs[0].data();
+  }
+  me=clean(profile.number||localStorage.getItem('voxnumber')||'');
+  if(!me)throw new Error('Phone number missing from your account. Please sign in again.');
+  localStorage.setItem('voxnumber',me);
+  if(profile.name)localStorage.setItem('voxname',profile.name);
+  presence(true);list();
+ }catch(e){main.innerHTML='<p class="muted">Could not load your account: '+esc(e.message)+'</p>'}
+});
 </script><script src="nav.js?v=24"></script></body></html>

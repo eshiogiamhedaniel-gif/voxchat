@@ -244,9 +244,9 @@ async function ask(question,file,box){
  throw new Error('All VoxChat AI models are busy or unavailable right now. Please wait a moment and tap send to try again. '+(lastError||''));
 }
 let isGenerating=false;
-async function send(){
+async function send(retryQuestion=null,retryFile=null){
  if(isGenerating)return;
- const file=selected;let question=q.value.trim();
+ const file=retryQuestion!==null?retryFile:selected;let question=retryQuestion!==null?retryQuestion:q.value.trim();
  if(!question&&!file)return;
  if(!question)question='Explain this file with full details';
  isGenerating=true;const sendBtn=document.getElementById('send');sendBtn.disabled=true;sendBtn.textContent='…';
@@ -254,7 +254,11 @@ async function send(){
  add(question,'me',file);rememberMessage('user',question);
  const box=add('Thinking deep...','ai');
  try{const a=await ask(question,file,box);renderMarkdown(box,a);rememberMessage('ai',a)}
- catch(e){box.textContent='❌ '+e.message}
+ catch(e){
+  box.textContent='❌ '+e.message;
+  const retry=document.createElement('button');retry.type='button';retry.className='speak-btn';retry.textContent='↻ Try again';
+  retry.onclick=()=>send(question,file);box.appendChild(retry);
+ }
  finally{isGenerating=false;sendBtn.disabled=false;sendBtn.textContent='➤'}
  scrollTo(0,document.body.scrollHeight);
 }

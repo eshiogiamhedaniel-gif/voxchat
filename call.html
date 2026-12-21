@@ -260,7 +260,7 @@ async function start(user){
    createdAt:serverTimestamp()
   },{merge:true}).catch(()=>{});
  }
- const audioOptions={echoCancellation:true,noiseSuppression:true,autoGainControl:false,channelCount:{ideal:1}};
+ const audioOptions={echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true},channelCount:{ideal:1},sampleRate:{ideal:48000}};
  try{localStream=await navigator.mediaDevices.getUserMedia({audio:audioOptions,video:videoOn?{facingMode:facing}:false})}
  catch(e){if(videoOn){toast('Camera unavailable. Starting voice-only call.');videoOn=false;}localStream=await navigator.mediaDevices.getUserMedia({audio:audioOptions})}
  const micTrack=localStream.getAudioTracks()[0];if(micTrack){try{await micTrack.applyConstraints(audioOptions)}catch(e){}}

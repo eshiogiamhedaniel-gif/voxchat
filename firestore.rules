@@ -176,6 +176,13 @@ service cloud.firestore {
         request.resource.data.read is bool;
     }
 
+    // Page social data is accessed through trusted callable functions only.
+    match /pagePosts/{postId} {
+      allow read, write: if false;
+      match /{subcollection}/{itemId} { allow read, write: if false; }
+    }
+    match /pageFollows/{followId} { allow read, write: if false; }
+
     match /reports/{reportId} {
       allow create: if signedIn();
       allow read, update, delete: if isAdmin();

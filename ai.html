@@ -36,7 +36,7 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 #saveKey{background:#00a884;color:white}#clearKey{background:#34434c;color:white}#closeKey{background:transparent;color:#cbd5da;border:1px solid #52616b}
 #keyStatus{font-size:12px;color:#00c897;margin-top:10px}
 </style></head><body>
-<header><div><b>🤖 VoxChat AI</b><small>AI Engine: Gemini Flash-Lite · Smart model fallback</small></div>
+<header><div><b>🤖 VoxChat AI</b><small>AI Engine: Fast Gemini · History-aware answers</small></div>
 <div class="head-actions"><button id="historyBtn" type="button">🕘 History</button><button id="newChatBtn" type="button">＋ New</button><button id="keyBtn">🔑 AI Key</button></div></header>
 <div id="historyModal" role="dialog" aria-modal="true"><div class="history-card"><div class="history-top"><b>🕘 Your conversations</b><div><button id="clearHistory" type="button">Clear all</button> <button id="closeHistory" type="button">✕</button></div></div><div id="historyList"></div></div></div>
 <div id="keyModal" role="dialog" aria-modal="true" aria-labelledby="keyTitle">
@@ -264,8 +264,8 @@ async function ask(question,file,box){
    extra='Attached file: '+file.name+'\n'+(await file.text()).slice(0,30000);
   }else throw new Error('This file format is not supported yet. Upload a picture, video, audio recording, PDF, or text file.');
  }
- const context=savedConversation.slice(-12).map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).join('\n').slice(-12000);
- parts.unshift({text:'You are VoxChat AI. Respond quickly and directly. Give the answer first in clear, simple English; keep ordinary replies brief, and add detail only when needed or requested. Do not invent facts. Use recent conversation only when relevant.\n'+(context?'Full conversation history (keep all earlier context):\n'+context+'\n':'')+(extra?extra+'\n':'')+'Latest update / question (most recent message; answer this now): '+question});
+ const context=savedConversation.slice(-6).map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).join('\n').slice(-6000);
+ const wantsDepth=/\b(deep|deeply|detailed|in detail|step by step|comprehensive|full details|explain|teach me|analyse|analyze|compare|why|how does|how do)\b/i.test(question)||question.length>500;\n const outputLimit=wantsDepth?1024:384;\n parts.unshift({text:'You are VoxChat AI. Answer the latest question directly and quickly. Use the recent conversation below only when relevant, and keep the latest question as the main focus. For simple questions, answer briefly. For complex questions or when the user asks for depth, give a thorough, well-organized explanation with examples or steps. Do not omit important details when depth is requested. Do not repeat the whole history. Do not invent facts.\n'+(context?'Relevant recent conversation history:\n'+context+'\n':'')+(extra?extra+'\n':'')+'Latest question to answer now: '+question});
  const models=['gemini-3.5-flash-lite','gemini-3.8-flash','gemini-4-hydrogen','gemini-4-helium'];let lastError='';
  for(let m=0;m<models.length;m++){
   box.textContent='⚡ '+(m===0?'Connecting to Gemini':'Trying backup model')+'…';
@@ -273,7 +273,7 @@ async function ask(question,file,box){
   try{
    const controller=new AbortController();activeController=controller;
    requestTimer=setTimeout(()=>controller.abort(),15000);
-   const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+models[m]+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:controller.signal,body:JSON.stringify({contents:[{parts}],generationConfig:{maxOutputTokens:512,temperature:0.3,topP:0.85}})});
+   const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+models[m]+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:controller.signal,body:JSON.stringify({contents:[{parts}],generationConfig:{maxOutputTokens:outputLimit,temperature:0.2,topP:0.8}})});
    clearTimeout(requestTimer);
    if(!res.ok){let err={};try{err=await res.json()}catch(e){}lastError=err.error?.message||'Gemini error '+res.status;if(res.status===404||res.status===429||res.status>=500)continue;if(res.status===400||res.status===401||res.status===403)throw new Error('Gemini rejected this request ('+res.status+'): '+lastError+'. Check that your API key is valid, enabled for the Gemini API, and allowed to use this model.');throw new Error(lastError);}
    if(!res.body)throw new Error('Streaming is unavailable in this browser.');

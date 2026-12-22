@@ -160,6 +160,13 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Orders and payment history are private to the signed-in account owner.
+    // Only trusted backend/payment integrations may create or change financial records.
+    match /orders/{orderId} {
+      allow get, list: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
     match /userNotifications/{notificationId} {
       allow get, list: if signedIn() && resource.data.ownerUid == request.auth.uid;
       allow create, delete: if false;

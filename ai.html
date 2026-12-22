@@ -27,7 +27,7 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 .round{width:52px;height:52px;border:0;border-radius:50%;background:#202c33;color:#fff;font-size:22px;flex:none}
 #send{background:#00a884}#send:disabled{opacity:.55;cursor:wait}#voice{background:#263943}#voice.listening{background:#b3261e;color:#fff}.speak-btn{display:inline-flex;margin-top:10px;border:0;border-radius:18px;padding:7px 11px;background:#31434c;color:#e9edef;font-size:13px;cursor:pointer}
 #keyBtn{position:relative;z-index:10;cursor:pointer;touch-action:manipulation}
-#keyModal{display:none;position:fixed;inset:0;z-index:1000;background:#000b;align-items:center;justify-content:center;padding:20px}
+#keyModal{display:none;position:fixed;inset:0;z-index:10020;pointer-events:auto;background:#000b;align-items:center;justify-content:center;padding:20px}
 #keyModal.open{display:flex}
 .key-card{width:100%;max-width:420px;background:#202c33;border:1px solid #ffffff22;border-radius:18px;padding:20px;box-shadow:0 15px 50px #0009}
 .key-card h2{margin:0 0 8px;font-size:20px}.key-card p{color:#aebac1;line-height:1.5;font-size:13px}
@@ -37,7 +37,7 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 #keyStatus{font-size:12px;color:#00c897;margin-top:10px}
 </style></head><body>
 <header><div><b>🤖 VoxChat AI</b><small>AI Engine: Fast Gemini · History-aware answers</small></div>
-<div class="head-actions"><button id="historyBtn" type="button">🕘 History</button><button id="newChatBtn" type="button">＋ New</button><button id="keyBtn">🔑 AI Key</button></div></header>
+<div class="head-actions"><button id="historyBtn" type="button">🕘 History</button><button id="newChatBtn" type="button">＋ New</button><button id="keyBtn" type="button">🔑 AI Key</button></div></header>
 <div id="historyModal" role="dialog" aria-modal="true"><div class="history-card"><div class="history-top"><b>🕘 Your conversations</b><div><button id="clearHistory" type="button">Clear all</button> <button id="closeHistory" type="button">✕</button></div></div><div id="historyList"></div></div></div>
 <div id="keyModal" role="dialog" aria-modal="true" aria-labelledby="keyTitle">
  <div class="key-card">

@@ -106,6 +106,7 @@ const statusUnsub=onSnapshot(query(collection(db,'statuses'),orderBy('createdAt'
  if(ownCard){
   const preview=ownCard.querySelector('.story-preview'),ring=ownCard.querySelector('.story-avatar-ring .story-avatar');
   const media=own&&(own.image||own.media);
+  ownCard.querySelectorAll('.story-cover').forEach(old=>old.remove());
   if(media&&(!own.mediaType||own.mediaType==='image')){
    preview.textContent='';const cover=document.createElement('img');cover.className='story-cover';cover.src=media;cover.alt='';ownCard.insertBefore(cover,preview);preview.style.background='transparent';
   }else if(own){preview.textContent=own.text||(own.mediaType==='video'?'▶ Video status':'My status')}

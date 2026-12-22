@@ -62,28 +62,45 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   const destinationUrl = text(d.destinationUrl, 1000);
   if (destinationUrl && !/^https:\/\//i.test(destinationUrl))
     throw new HttpsError('invalid-argument', 'Promotion link must use HTTPS.');
-  const country = text(d.country || 'Worldwide', 100);
-  const age = text(d.age || '18+', 20);
+  const targetCountries = Array.isArray(d.targetCountries) ? d.targetCountries.map(v => text(v, 100)).filter(Boolean).slice(0, 250) : [text(d.country || 'Worldwide', 100)];
+  const country = targetCountries.includes('Worldwide') ? 'Worldwide' : (targetCountries.length === 1 ? targetCountries[0] : 'Selected countries');
+  const ageMin = Number(d.ageMin ?? 18), ageMax = Number(d.ageMax ?? 65);
+  const age = ageMin + '-' + ageMax;
   const interests = text(d.interests, 250);
   const budget = Number(d.budget);
   const currency = text(d.currency || 'NGN', 3).toUpperCase();
   const days = Number(d.days);
-  if (!Number.isSafeInteger(budget) || budget <= 0 || budget > 1000000000)
-    throw new HttpsError('invalid-argument', 'Enter a valid positive daily budget.');
-  if (!['NGN','USD','GHS','KES'].includes(currency))
-    throw new HttpsError('invalid-argument', 'Unsupported campaign currency.');
-  if (![3,7,14,30].includes(days))
-    throw new HttpsError('invalid-argument', 'Choose a duration of 3, 7, 14 or 30 days.');
+  const mediaUrl = text(d.mediaUrl, 1500);
+  if (!Number.isSafeInteger(budget) || budget < 1800 || budget > 100000000000)
+    throw new HttpsError('invalid-argument', 'The minimum campaign amount is ₦1,800.');
+  if (currency !== 'NGN')
+    throw new HttpsError('invalid-argument', 'Campaign budgets are currently in Nigerian naira (NGN).');
+  if (!Number.isInteger(ageMin) || !Number.isInteger(ageMax) || ageMin < 18 || ageMax > 65 || ageMax < ageMin)
+    throw new HttpsError('invalid-argument', 'Choose an audience age between 18 and 65.');
+  if (!targetCountries.length || (targetCountries.length > 1 && targetCountries.includes('Worldwide')))
+    throw new HttpsError('invalid-argument', 'Choose Worldwide or specific countries, not both.');
+  if (!Number.isInteger(days) || days < 1 || days > 5)
+    throw new HttpsError('invalid-argument', 'Choose a duration between 1 and 5 days.');
+  if (mediaUrl && !/^https:\/\//i.test(mediaUrl))
+    throw new HttpsError('invalid-argument', 'The uploaded image URL must use HTTPS.');
   const ref = db.collection('promotions').doc();
+  const adminFree = await isAdmin(uid);
+  const now = Date.now();
   await ref.set({
-    ownerUid: uid, name, content, goal, campaignType, destinationUrl, country, age, interests,
-    dailyBudget: budget, currency, durationDays: days, impressions: 0, clicks: 0,
-    status: 'pending_review', paymentStatus: 'not_started',
+    ownerUid: uid, name, content, goal, campaignType, destinationUrl, country, targetCountries,
+    age, ageMin, ageMax, interests, mediaUrl, totalBudget: budget, dailyBudget: budget,
+    currency, durationDays: days, impressions: 0, clicks: 0, spentAmount: 0,
+    status: adminFree ? 'approved' : 'pending_review',
+    paymentStatus: adminFree ? 'paid' : 'not_started',
     deliveryStatus: 'not_delivering',
+    ...(adminFree ? {paidAt: Timestamp.fromMillis(now), startsAt: Timestamp.fromMillis(now),
+      endsAt: Timestamp.fromMillis(now + days * 86400000), adminComped: true, approvedBy: uid,
+      reviewedAt: FieldValue.serverTimestamp()} : {}),
     createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
   });
-  return {ok: true, campaignId: ref.id, status: 'pending_review',
-    message: 'Campaign submitted for review. It will not run or charge you until an approved payment flow is connected.'};
+  return {ok: true, campaignId: ref.id, status: adminFree ? 'approved' : 'pending_review',
+    message: adminFree ? 'Admin campaign saved with payment waived. Ad delivery still requires the live delivery service.' :
+      'Campaign submitted for review. Pay ₦' + budget.toLocaleString('en-NG') + after approval to activate it.'};
 });
 
 
@@ -137,7 +154,8 @@ exports.getSponsoredCampaigns = onCall({region: REGION, enforceAppCheck: false},
       const paidAt = c.paidAt && c.paidAt.toMillis ? c.paidAt.toMillis() : 0;
       const startsAt = c.startsAt && c.startsAt.toMillis ? c.startsAt.toMillis() : paidAt;
       const endsAt = c.endsAt && c.endsAt.toMillis ? c.endsAt.toMillis() : (startsAt + Number(c.durationDays || 0) * 86400000);
-      const countryMatch = !country || target === 'worldwide' || target === country;
+      const targets = Array.isArray(c.targetCountries) ? c.targetCountries.map(v => String(v).toLowerCase()) : [target];
+      const countryMatch = !country || targets.includes('worldwide') || targets.includes(country);
       const typeMatch = !campaignType || (c.campaignType || 'business') === campaignType;
       const ownerMatch = !ownerUid || c.ownerUid === ownerUid;
       return countryMatch && typeMatch && ownerMatch && startsAt <= now && endsAt > now && c.deliveryStatus !== 'paused';
@@ -278,7 +296,7 @@ exports.initializeCampaignPayment = onCall({region: REGION, secrets: [PAYSTACK_S
   const supported = ['NGN','GHS','KES','USD'];
   if (!supported.includes(campaign.currency))
     throw new HttpsError('failed-precondition', 'Paystack checkout currently supports NGN, GHS, KES and USD campaigns.');
-  const amountMajor = Number(campaign.dailyBudget) * Number(campaign.durationDays);
+  const amountMajor = Number(campaign.totalBudget || (Number(campaign.dailyBudget) * Number(campaign.durationDays)));
   if (!Number.isSafeInteger(amountMajor) || amountMajor <= 0 || amountMajor > 100000000)
     throw new HttpsError('invalid-argument', 'Campaign total must be a whole-number amount within the supported limit.');
   const profileSnap = await db.doc('users/' + uid).get();

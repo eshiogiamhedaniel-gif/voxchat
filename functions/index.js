@@ -87,6 +87,12 @@ exports.adminGetActivity = onCall({region: REGION, enforceAppCheck: false}, asyn
     {collection:'reports', type:'report', date:'time', title:d=>'User report submitted', detail:d=>text(d.reason || 'Report',180), actor:d=>d.from || ''},
     {collection:'promotions', type:'promotion', date:'createdAt', title:d=>'Promotion / advert activity', detail:d=>text((d.name || 'Campaign')+' · '+(d.status || 'submitted')+' · '+(d.paymentStatus || ''),180), actor:d=>d.ownerUid || ''},
     {collection:'pagePosts', type:'page', date:'createdAt', title:d=>'Page post activity', detail:d=>text(d.text || d.content || 'Page post',180), actor:d=>d.ownerUid || d.uid || ''},
+    {collection:'businessPages', type:'business', date:'updatedAt', title:d=>'Business page activity', detail:d=>text((d.name || 'Business page')+' · '+(d.status || 'updated'),180), actor:d=>d.ownerUid || ''},
+    {collection:'campaignPayments', type:'payment', date:'createdAt', title:d=>'Campaign payment activity', detail:d=>text((d.status || 'Payment')+' · '+(d.currency || '')+' '+(d.amount || ''),180), actor:d=>d.ownerUid || ''},
+    {collection:'promotionEvents', type:'ad_event', date:'createdAt', title:d=>'Promotion delivery event', detail:d=>text(d.type || d.event || 'Promotion event',180), actor:d=>d.ownerUid || ''},
+    {collection:'communities', type:'community', date:'updatedAt', title:d=>'Community activity', detail:d=>text(d.name || d.title || 'Community updated',180), actor:d=>d.owner || d.ownerUid || ''},
+    {collection:'userNotifications', type:'notification', date:'createdAt', title:d=>'User notification activity', detail:d=>text(d.title || d.type || 'Notification',180), actor:d=>d.ownerUid || ''},
+    {collection:'promotionNotifications', type:'promotion_notice', date:'createdAt', title:d=>'Promotion notification', detail:d=>text(d.title || d.type || 'Promotion notification',180), actor:d=>d.ownerUid || ''},
     {collection:'adminNotifications', type:'admin', date:'createdAt', title:d=>'Admin event', detail:d=>text(d.type || 'Admin activity',180), actor:d=>d.actorUid || ''}
   ];
   const rows = await Promise.all(specs.map(async spec => {
@@ -101,7 +107,23 @@ exports.adminGetActivity = onCall({region: REGION, enforceAppCheck: false}, asyn
       });
     } catch (e) { return []; }
   }));
-  return {events:rows.flat().sort((a,b)=>b.at-a.at).slice(0,150), refreshedAt:Date.now()};
+  const nestedSpecs = [
+    {name:'messages',type:'message',date:'t',title:'Chat message activity',detail:d=>text(d.text || d.type || 'Media message',180),actor:d=>d.fromName || d.from || ''},
+    {name:'captions',type:'transcription',date:'t',title:'Live call transcription',detail:d=>text(d.text || 'Transcription segment',180),actor:d=>d.fromName || d.from || ''},
+    {name:'reactions',type:'reaction',date:'createdAt',title:'Status / post reaction',detail:d=>text(d.reaction || d.emoji || 'Reaction',180),actor:d=>d.from || d.uid || ''},
+    {name:'replies',type:'reply',date:'createdAt',title:'Status reply activity',detail:d=>text(d.text || 'Status reply',180),actor:d=>d.from || ''}
+  ];
+  const nestedRows = await Promise.all(nestedSpecs.map(async spec => {
+    try {
+      const snap = await db.collectionGroup(spec.name).limit(100).get();
+      return snap.docs.map(docSnap => {
+        const d=docSnap.data(),raw=d[spec.date];
+        const millis=raw&&typeof raw.toMillis==='function'?raw.toMillis():(typeof raw==='number'?raw:(raw?Date.parse(raw):0));
+        return {id:spec.name+'_'+docSnap.ref.path,type:spec.type,title:spec.title,detail:spec.detail(d),actor:text(spec.actor(d),80),at:millis||0};
+      });
+    } catch(e) { return []; }
+  }));
+  return {events:rows.flat().concat(nestedRows.flat()).sort((a,b)=>b.at-a.at).slice(0,200), refreshedAt:Date.now()};
 });
 
 exports.adminFindUser = onCall({region: REGION, enforceAppCheck: false}, async (request) => {

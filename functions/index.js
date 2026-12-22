@@ -3,6 +3,7 @@ const {defineSecret} = require('firebase-functions/params');
 const crypto = require('crypto');
 const {onDocumentUpdated, onDocumentCreated} = require('firebase-functions/v2/firestore');
 const {initializeApp} = require('firebase-admin/app');
+const {getAuth} = require('firebase-admin/auth');
 const {getFirestore, FieldValue, Timestamp} = require('firebase-admin/firestore');
 
 initializeApp();
@@ -24,6 +25,50 @@ async function isAdmin(uid) {
   return snap.exists && snap.data().role === 'admin';
 }
 function safeId(uid) { return uid.replace(/[^a-zA-Z0-9_-]/g, '_'); }
+
+exports.adminFindUser = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const adminUid = signedIn(request);
+  if (!(await isAdmin(adminUid))) throw new HttpsError('permission-denied', 'Only administrators can manage accounts.');
+  const query = required(request.data && request.data.query, 'Enter a user UID or phone number', 128);
+  let snap = await db.doc('users/' + query).get();
+  if (!snap.exists) {
+    let matches = await db.collection('users').where('uid', '==', query).limit(1).get();
+    if (matches.empty) matches = await db.collection('users').where('number', '==', query).limit(1).get();
+    if (matches.empty) matches = await db.collection('users').where('phone', '==', query).limit(1).get();
+    if (!matches.empty) snap = matches.docs[0];
+  }
+  if (!snap.exists) throw new HttpsError('not-found', 'No user was found. Try their exact UID or phone number.');
+  const d = snap.data(), uid = text(d.uid || snap.id, 128);
+  let authUser; try { authUser = await getAuth().getUser(uid); } catch (e) {}
+  return {uid, name:text(d.name || d.displayName || 'VoxChat user',80), phone:text(d.number || d.phone || '',40), status:d.accountStatus || (authUser && authUser.disabled ? 'suspended' : 'active')};
+});
+
+exports.adminSetUserStatus = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const adminUid = signedIn(request);
+  if (!(await isAdmin(adminUid))) throw new HttpsError('permission-denied', 'Only administrators can suspend or restore accounts.');
+  const uid = required(request.data && request.data.uid, 'User UID', 128);
+  const status = text(request.data && request.data.status, 20);
+  const reason = required(request.data && request.data.reason, 'Policy reason', 500);
+  if (!['active','suspended'].includes(status)) throw new HttpsError('invalid-argument', 'Invalid account status.');
+  if (uid === adminUid) throw new HttpsError('failed-precondition', 'You cannot suspend your own administrator account.');
+  try { await getAuth().updateUser(uid, {disabled:status === 'suspended'}); if (status === 'suspended') await getAuth().revokeRefreshTokens(uid); }
+  catch (e) { throw new HttpsError('not-found', 'The authentication account could not be updated.'); }
+  await db.doc('users/' + uid).set({accountStatus:status, accountStatusReason:reason, accountStatusChangedBy:adminUid, accountStatusChangedAt:FieldValue.serverTimestamp()}, {merge:true});
+  await db.collection('adminNotifications').add({type:'account_'+status,targetUid:uid,actorUid:adminUid,reason,createdAt:FieldValue.serverTimestamp()});
+  return {ok:true,status};
+});
+
+exports.adminDeleteUser = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const adminUid = signedIn(request);
+  if (!(await isAdmin(adminUid))) throw new HttpsError('permission-denied', 'Only administrators can permanently delete accounts.');
+  const uid = required(request.data && request.data.uid, 'User UID', 128);
+  const reason = required(request.data && request.data.reason, 'Policy reason', 500);
+  if (uid === adminUid) throw new HttpsError('failed-precondition', 'You cannot delete your own administrator account.');
+  try { await getAuth().deleteUser(uid); } catch (e) { if (e.code !== 'auth/user-not-found') throw new HttpsError('failed-precondition', 'The authentication account could not be deleted.'); }
+  await db.doc('users/' + uid).delete();
+  await db.collection('adminNotifications').add({type:'account_deleted',targetUid:uid,actorUid:adminUid,reason,createdAt:FieldValue.serverTimestamp()});
+  return {ok:true,deleted:true};
+});
 
 exports.saveBusinessPage = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
   const uid = signedIn(request);

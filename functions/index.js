@@ -57,9 +57,9 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   const budget = Number(d.budget);
   const currency = text(d.currency || 'NGN', 3).toUpperCase();
   const days = Number(d.days);
-  if (!Number.isFinite(budget) || budget <= 0 || budget > 1000000000)
+  if (!Number.isSafeInteger(budget) || budget <= 0 || budget > 1000000000)
     throw new HttpsError('invalid-argument', 'Enter a valid positive daily budget.');
-  if (!['NGN','USD','GBP','EUR','GHS','KES'].includes(currency))
+  if (!['NGN','USD','GHS','KES'].includes(currency))
     throw new HttpsError('invalid-argument', 'Unsupported campaign currency.');
   if (![3,7,14,30].includes(days))
     throw new HttpsError('invalid-argument', 'Choose a duration of 3, 7, 14 or 30 days.');

@@ -306,8 +306,16 @@
     await setPersistence(auth,browserLocalPersistence);
     onAuthStateChanged(auth,async user=>{
       if(!user)return;
-      if(!navigator.onLine){setMessage('You are offline. Reconnect to verify your account and open VoxChat. Messages and calls require internet.','error');return;}
       if(!user.emailVerified){setMessage('Your email is not verified yet. Sign in to request a new verification link.');return;}
+      // Returning users with an existing local session go straight into VoxChat.
+      if(!navigator.onLine){
+        if(localStorage.getItem('voxuid')===user.uid&&localStorage.getItem('voxnumber')){
+          location.replace('chats.html');
+        }else{
+          setMessage('Connect to the internet once to finish opening this account. Messages and calls always require internet.','error');
+        }
+        return;
+      }
       try{const ready=await checkAccount(user);if(ready)location.replace('chats.html');}
       catch(error){setMessage(error.message,'error');}
     });

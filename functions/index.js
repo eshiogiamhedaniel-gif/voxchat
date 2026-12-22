@@ -118,11 +118,11 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   const currency = text(d.currency || 'NGN', 3).toUpperCase();
   const days = Number(d.days);
   const mediaUrl = text(d.mediaUrl, 1500);
-  if (!Number.isSafeInteger(budget) || budget < 1800 || budget > 100000)
-    throw new HttpsError('invalid-argument', 'The minimum campaign amount is ₦1,800.');
+  if (!Number.isSafeInteger(budget) || budget < 1800 || budget > 100000000)
+    throw new HttpsError('invalid-argument', 'Choose a campaign amount from 1,800 to 100,000,000 in your selected currency.');
   if (d.termsAccepted !== true) throw new HttpsError('failed-precondition', 'Please review and accept the campaign payment terms before checkout.');
-  if (currency !== 'NGN')
-    throw new HttpsError('invalid-argument', 'Campaign budgets are currently in Nigerian naira (NGN).');
+  if (!['NGN','USD','GHS','ZAR','KES','XOF'].includes(currency))
+    throw new HttpsError('invalid-argument', 'This currency is not currently supported for checkout. Choose NGN, USD, GHS, ZAR, KES or XOF.');
   if (!Number.isInteger(ageMin) || !Number.isInteger(ageMax) || ageMin < 18 || ageMax > 65 || ageMax < ageMin)
     throw new HttpsError('invalid-argument', 'Choose an audience age between 18 and 65.');
   if (!targetCountries.length || (targetCountries.length > 1 && targetCountries.includes('Worldwide')))
@@ -145,7 +145,7 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   await Promise.all(admins.docs.map(admin => db.collection('userNotifications').add({
     ownerUid: admin.id, type: 'promotion_review_required', campaignId: ref.id,
     title: 'New boost/ad awaiting approval',
-    body: name + ' (' + campaignType + ') was submitted. Budget: ₦' + budget.toLocaleString('en-NG') + '. Review it in Page → Boost Ad.',
+    body: name + ' (' + campaignType + ') was submitted. Budget: ' + budget.toLocaleString('en-US') + ' ' + currency + '. Review it in Page → Boost Ad.',
     read: false, createdAt: FieldValue.serverTimestamp()
   })));
   return {ok: true, campaignId: ref.id, status: 'pending_review', paymentRequired: !adminFree,

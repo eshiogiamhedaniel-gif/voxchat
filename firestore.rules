@@ -12,11 +12,19 @@ service cloud.firestore {
       return signedIn() &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
+    function canReadDirectContactProfile(userId) {
+      let mine = myNumber();
+      let chatId = mine < userId ? mine + '_' + userId : userId + '_' + mine;
+      return signedIn() && userId != mine &&
+        exists(/databases/$(database)/documents/chats/$(chatId)) &&
+        mine in get(/databases/$(database)/documents/chats/$(chatId)).data.participants &&
+        userId in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+    }
 
     // UID profile is the authority for role checks. Phone-keyed duplicate
     // profile documents remain accessible only to their owning Firebase UID.
     match /users/{userId} {
-      allow get: if isAdmin() || myProfile();
+      allow get: if isAdmin() || myProfile() || canReadDirectContactProfile(userId);
       allow list: if isAdmin();
       allow create: if signedIn() &&
         request.resource.data.uid == request.auth.uid &&

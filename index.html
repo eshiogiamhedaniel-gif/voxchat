@@ -304,6 +304,8 @@
       catch(error){document.body.classList.remove('auth-checking');setMessage(error.message,'error');}
     });
     updateNetwork();
+    // Never leave the welcome screen hidden forever if Firebase auth/network is slow.
+    setTimeout(()=>document.body.classList.remove('auth-checking'),3500);
     await setPersistence(auth,browserLocalPersistence);
     onAuthStateChanged(auth,async user=>{
       if(!user){document.body.classList.remove('auth-checking');return;}

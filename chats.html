@@ -71,7 +71,7 @@ async function showDots(){let isAdmin=false;try{
  if(!isAdmin){const matches=await getDocs(query(collection(db,'users'),where('uid','==',auth.currentUser.uid)));isAdmin=matches.docs.some(d=>d.data().isAdmin===true)}
  }catch(e){console.error('Admin permission check failed:',e)}
  menu(`<div class="sheet topmenu"><button id="dgroup">New group</button>
-<button onclick="location.href='community.html'">New community</button><button id="dwall">🖼️ Wallpaper</button>
+<button onclick="location.href='community.html'">New community</button><button onclick="location.href='profile.html'">👤 My Profile</button><button id="dwall">🖼️ Wallpaper</button>
 <button id="darch">Archived (${archived.length})</button><button id="dblock">🚫 Blocked (${blocked.length})</button>
 <button id="dset">Settings</button>${isAdmin?'<button onclick="location.href=\'admin.html\'">🛡️ Admin Dashboard</button>':''}<button id="dout">Log out</button></div>`);
 $('dgroup').onclick=showGroup;$('dwall').onclick=showWall;

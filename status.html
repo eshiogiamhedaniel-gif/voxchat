@@ -34,7 +34,8 @@ async function home(){
   myPhone=clean(profile.number||profile.phone||profile.phoneNumber||user.phoneNumber||(localStorage.getItem('voxuid')===user.uid?localStorage.getItem('voxnumber'):'')||'');
   if(!myPhone)throw new Error('Your phone number is not saved. Return to the login page and use Restore account.');
   localStorage.setItem('voxnumber',myPhone);localStorage.setItem('voxuid',user.uid);
-  // Keep the UID profile in sync: Firestore and Storage rules use it to verify ownership.\n  await setDoc(doc(db,'users',user.uid),{uid:user.uid,number:myPhone},{merge:true});
+  // Keep the UID profile in sync: Firestore and Storage rules use it to verify ownership.
+  await setDoc(doc(db,'users',user.uid),{uid:user.uid,number:myPhone},{merge:true});
   if(profile.name)localStorage.setItem('voxname',profile.name);
  }catch(e){main.innerHTML='<div class="card">Could not load your account: '+esc(e.message)+'<p><a href="index.html">Return to sign in</a></p></div>';return;}
 main.innerHTML=`

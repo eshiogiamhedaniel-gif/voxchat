@@ -177,7 +177,7 @@ $('copyTranscript').onclick=async()=>{
 };
 const languagePicker=$('transcriptLanguage');
 languagePicker.value=localStorage.getItem('vox_transcription_language')||'auto';
-languagePicker.onchange=()=>{localStorage.setItem('vox_transcription_language',languagePicker.value);toast(languagePicker.value==='auto'?'Automatic multilingual detection selected.':'English transcription selected. Restart transcription to apply.')};
+languagePicker.onchange=()=>{localStorage.setItem('vox_transcription_language',languagePicker.value);if(ccOn&&!muted&&!ended){stopTranscription();ccStatus='Applying transcription language…';drawLines();scheduleTranscription(350)}toast(languagePicker.value==='auto'?'Automatic multilingual detection selected.':'English transcription selected.')};
 $('ccBtn').onclick=()=>{
  ccOn=!ccOn;
  $('ccBtn').textContent='💬 Live transcription: '+(ccOn?'ON':'OFF');

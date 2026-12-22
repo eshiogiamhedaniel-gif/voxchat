@@ -100,14 +100,14 @@ document.getElementById('testKey').addEventListener('click',async()=>{
  keyStatus.textContent='Checking your API key and Gemini access…';
  let last='';
  try{
-  for(const model of ['gemini-4-hydrogen','gemini-helium','gemini-3.8-flash','gemini-3.5-flash-lite']){
+  for(const model of ['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-4-hydrogen','gemini-4-helium']){
    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
     method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
     body:JSON.stringify({contents:[{parts:[{text:'Reply with the single word OK.'}]}],generationConfig:{maxOutputTokens:8}})
    });
    if(res.ok){const data=await res.json();const answer=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'connected';keyStatus.textContent='Connection successful using '+model+'. Save the key to start chatting.';return;}
    let data={};try{data=await res.json()}catch(e){}last=data.error?.message||('Gemini error '+res.status);
-   if(res.status===404||res.status===429||res.status>=500)continue;
+   if(res.status===404||res.status===408||res.status===429||res.status===500||res.status===502||res.status===503||res.status===504)continue;
    throw new Error('Gemini rejected the key ('+res.status+'): '+last);
   }
   throw new Error(last||'No available Gemini model responded.');
@@ -250,6 +250,7 @@ function renderMarkdown(container,source){
 function readFile(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)})}
 function fileAsInline(f){return readFile(f).then(result=>({mimeType:f.type||'application/octet-stream',data:result.substring(result.indexOf(',')+1)}))}
 async function ask(question,file,box){
+ if(!navigator.onLine)throw new Error('No internet connection. Connect to the internet before using VoxChat AI.');
  const key=localStorage.getItem('vox_gemini_key');
  if(!key)throw new Error('Tap 🔑 AI Key first and paste your Gemini API key.');
  let extra='',parts=[];
@@ -265,7 +266,7 @@ async function ask(question,file,box){
  }
  const context=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).join('\n');
  parts.unshift({text:'You are VoxChat AI. Respond quickly and directly. Give the answer first in clear, simple English; keep ordinary replies brief, and add detail only when needed or requested. Do not invent facts. Use recent conversation only when relevant.\n'+(context?'Full conversation history (keep all earlier context):\n'+context+'\n':'')+(extra?extra+'\n':'')+'Latest update / question (most recent message; answer this now): '+question});
- const models=['gemini-4-hydrogen','gemini-helium','gemini-3.8-flash','gemini-3.5-flash-lite'];let lastError='';
+ const models=['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-4-hydrogen','gemini-4-helium'];let lastError='';
  for(let m=0;m<models.length;m++){
   box.textContent='⚡ '+(m===0?'Connecting to Gemini':'Trying backup model')+'…';
   let requestTimer,idleTimer;
@@ -288,7 +289,7 @@ async function ask(question,file,box){
    throw new Error('Gemini returned an empty answer. Please try again.');
   }catch(e){clearTimeout(requestTimer);clearTimeout(idleTimer);activeController=null;if(userStopped)throw new Error('Generation stopped.');if(/API key|permission|PERMISSION_DENIED|unauthorized|invalid argument/i.test(e.message))throw e;lastError=e.name==='AbortError'?'The request timed out. Check your connection and try again.':e.message;}
  }
- throw new Error('VoxChat AI could not get a response from either Gemini model. '+(lastError||'Check your internet connection and API key.'));
+ throw new Error('VoxChat AI could not get a response from the available Gemini models. '+(lastError||'Check your internet connection, API key, and Google AI Studio model access.'));
 }
 let isGenerating=false,activeController=null,userStopped=false;
 async function send(retryQuestion=null,retryFile=null){

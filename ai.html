@@ -74,11 +74,11 @@ function persistChats(){try{localStorage.setItem(MEMORY_KEY,JSON.stringify(conve
 function saveConversation(){
  let c=conversations.find(x=>x.id===currentChatId);
  if(!c){c={id:currentChatId||String(Date.now()),title:'New conversation',messages:[],updated:Date.now()};currentChatId=c.id;conversations.unshift(c);}
- c.messages=savedConversation.slice(-60);c.updated=Date.now();
+ c.messages=savedConversation.slice();c.updated=Date.now();
  const first=savedConversation.find(x=>x.role==='user');if(first&&c.title==='New conversation')c.title=first.text.slice(0,48);
  conversations=[c,...conversations.filter(x=>x.id!==c.id)].slice(0,30);persistChats();
 }
-function rememberMessage(role,text){savedConversation.push({role,text,at:Date.now()});savedConversation=savedConversation.slice(-60);history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).slice(-12);saveConversation();}
+function rememberMessage(role,text){savedConversation.push({role,text,at:Date.now()});history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text);saveConversation();}
 // API keys are stored only in this browser; never commit a private key to GitHub.
 const keyModal=document.getElementById('keyModal');
 const apiKeyInput=document.getElementById('apiKeyInput');
@@ -110,7 +110,7 @@ function restoreConversation(){
   const d=add(item.text,item.role==='user'?'me':'ai');
   if(item.role==='ai')renderMarkdown(d,item.text);
  }
- history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).slice(-12);
+ history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text);
 }
 function startNewChat(){
  if(isGenerating)return;
@@ -241,8 +241,8 @@ async function ask(question,file,box){
    extra='Attached file: '+file.name+'\n'+(await file.text()).slice(0,30000);
   }else throw new Error('This file format is not supported yet. Upload a picture, video, audio recording, PDF, or text file.');
  }
- const context=history.slice(-3).map(x=>x.slice(0,1200)).join('\n');
- parts.unshift({text:'You are VoxChat AI. Respond quickly and directly. Give the answer first in clear, simple English; keep ordinary replies brief, and add detail only when needed or requested. Do not invent facts. Use recent conversation only when relevant.\n'+(context?'Recent conversation:\n'+context+'\n':'')+(extra?extra+'\n':'')+'Question: '+question});
+ const context=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).join('\n');
+ parts.unshift({text:'You are VoxChat AI. Respond quickly and directly. Give the answer first in clear, simple English; keep ordinary replies brief, and add detail only when needed or requested. Do not invent facts. Use recent conversation only when relevant.\n'+(context?'Full conversation history (keep all earlier context):\n'+context+'\n':'')+(extra?extra+'\n':'')+'Latest update / question (most recent message; answer this now): '+question});
  const models=['gemini-3.5-flash-lite','gemini-3.8-flash'];let lastError='';
  for(let m=0;m<models.length;m++){
   box.textContent='⚡ '+(m===0?'Connecting to Gemini':'Trying backup model')+'…';

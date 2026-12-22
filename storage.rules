@@ -18,7 +18,7 @@ service firebase.storage {
             firestore.get(/databases/(default)/documents/users/$(phone)).data.uid == request.auth.uid)
         && request.resource != null
         && request.resource.size <= 30 * 1024 * 1024
-        && request.resource.contentType.matches('(image/.*|video/.*)');
+        && request.resource.contentType.matches('(image/.*|video/.*|audio/.*)');
     }
     // Chat media is private to authenticated participants of the chat.
     match /chatMedia/{chatId}/{fileName} {

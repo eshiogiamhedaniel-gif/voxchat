@@ -15,8 +15,9 @@ input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import{getFirestore,collection,addDoc,query,orderBy,onSnapshot,serverTimestamp,doc,getDoc,getDocs,where}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getStorage,ref as storageRef,uploadBytes,getDownloadURL}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
+const auth=getAuth(app),db=getFirestore(app),storage=getStorage(app),$=i=>document.getElementById(i),main=$('main');
 let user,myPhone='';
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
@@ -38,21 +39,19 @@ async function home(){
 main.innerHTML=`
 <div class="card"><h3>My status</h3>
 <input id="text" maxlength="280" placeholder="Write status... (max 280 characters)">
+<input id="media" type="file" accept="image/*,video/*">
+<div class="muted">Photo or video status · maximum 30 MB</div>
 <div class="muted" id="count">0/280</div>
 <button class="btn" id="post">Post status</button>
 <p id="msg" class="muted"></p></div>
 <div class="card"><h3>Recent updates</h3><div id="list">Loading...</div></div>`;
 $('text').oninput=()=>{$('count').textContent=$('text').value.length+'/280'};
-$('post').onclick=async()=>{const t=$('text').value.trim();if(!t){$('msg').textContent='Write something before posting.';return;}if(t.length>280){$('msg').textContent='Status must be 280 characters or fewer.';return;}
- try{await addDoc(collection(db,'statuses'),
- {phone:myPhone,name:user.displayName||myPhone,text:t,createdAt:serverTimestamp()});
- $('text').value='';$('msg').textContent='Posted ✅';}
- catch(e){$('msg').textContent='Error: '+e.message}};
+$('post').onclick=async()=>{const t=$('text').value.trim(),file=$('media').files[0];if(!t&&!file){$('msg').textContent='Write a status or choose a photo/video.';return;}if(t.length>280){$('msg').textContent='Status must be 280 characters or fewer.';return;}if(file&&!(/^(image|video)\//.test(file.type))){$('msg').textContent='Choose an image or video.';return;}if(file&&file.size>30*1024*1024){$('msg').textContent='Media must be 30 MB or smaller.';return;}try{$('post').disabled=true;$('msg').textContent=file?'Uploading media…':'Posting…';let media='',mediaType='';if(file){mediaType=file.type.startsWith('video/')?'video':'image';const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const path='statusMedia/'+myPhone+'/'+Date.now()+'_'+safe;const uploaded=await uploadBytes(storageRef(storage,path),file,{contentType:file.type});media=await getDownloadURL(uploaded.ref);}await addDoc(collection(db,'statuses'),{phone:myPhone,name:user.displayName||myPhone,text:t,media:media,mediaType:mediaType,createdAt:serverTimestamp(),viewedBy:[]});$('text').value='';$('media').value='';$('msg').textContent='Posted ✅';}catch(e){$('msg').textContent='Error: '+e.message;}finally{$('post').disabled=false;}};
 onSnapshot(query(collection(db,'statuses'),orderBy('createdAt','desc')),
 s=>{let html='';s.forEach(d=>{const m=d.data();if(m.createdAt?.toDate&&Date.now()-m.createdAt.toDate().getTime()>86400000)return;
  html+=`<div class="status"><div class="avatar">${esc((m.name||'?')[0]).toUpperCase()}</div>
  <div><b>${esc(m.name)}</b><br><span class="muted">+${esc(m.phone)}</span>
- <div>${esc(m.text)}</div><div class="muted">${m.createdAt?.toDate?esc(m.createdAt.toDate().toLocaleString()):''}</div></div></div>`;});
+ <div>${esc(m.text)}</div>${m.media?(m.mediaType==='video'?'<video src="'+esc(m.media)+'" controls playsinline style="max-width:100%;max-height:360px;border-radius:12px;margin-top:8px"></video>':'<img src="'+esc(m.media)+'" alt="Status photo" style="max-width:100%;max-height:360px;object-fit:contain;border-radius:12px;margin-top:8px">'):''}<div class="muted">${m.createdAt?.toDate?esc(m.createdAt.toDate().toLocaleString()):''}</div></div></div>`;});
  $('list').innerHTML=html||'<p class="muted">No status yet. Post first one.</p>';},
 e=>{$('list').innerHTML='Error: '+e.message});}
 let done=false;

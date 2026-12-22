@@ -112,6 +112,12 @@ service cloud.firestore {
       }
     }
 
+    match /statuses/{statusId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.phone == myNumber();
+      allow update, delete: if signedIn() && resource.data.phone == myNumber();
+    }
+
     match /reports/{reportId} {
       allow create: if signedIn();
       allow read, update, delete: if isAdmin();

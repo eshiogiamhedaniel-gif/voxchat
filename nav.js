@@ -102,9 +102,9 @@ async function notify(title,body,url,kind='message'){
        if(c.lastFrom!==phone)notify('💬 +'+other,c.lastText||'New message','chats.html','message');
       }});
     });
-    let activeIncoming=null;
+    let activeIncoming=null,lastIncomingNotified='';
     const incomingBox=document.getElementById('voxIncoming');
-    const onCallPage=location.pathname.endsWith('calls.html')||location.pathname.endsWith('call.html');
+    const onCallPage=location.pathname.endsWith('call.html');
     onSnapshot(query(collection(db,'calls'),where('callee','==',phone)),s=>{
      s.docChanges().forEach(async ch=>{
       const c=ch.doc.data(),id=ch.doc.id;
@@ -129,7 +129,7 @@ async function notify(title,body,url,kind='message'){
         incomingBox.style.display='none';activeIncoming=null;
        };
       }
-      notify('📞 Incoming VoxChat Call','+'+clean(c.caller)+' is calling you','calls.html','call');
+      if(lastIncomingNotified!==id){lastIncomingNotified=id;notify('📞 Incoming VoxChat Call','+'+clean(c.caller)+' is calling you','calls.html','call');}
      });
     },()=>{});
     onSnapshot(query(collection(db,'calls'),where('caller','==',phone)),s=>{

@@ -71,8 +71,7 @@
 </head>
 <body class="auth-checking">
 <script>
-// Fast path for returning users: let the chat page restore the Firebase session in the background.
-try{if(localStorage.getItem('voxuid')&&localStorage.getItem('voxnumber'))location.replace('chats.html');}catch(e){}
+// Do not trust cached account details as proof of login. Firebase must restore the session first.
 </script><div id="sessionBoot"><span><i></i>Opening your VoxChat account…</span></div>
   <main class="shell">
     <section class="intro" aria-label="About VoxChat">
@@ -313,7 +312,9 @@ try{if(localStorage.getItem('voxuid')&&localStorage.getItem('voxnumber'))locatio
     await setPersistence(auth,browserLocalPersistence);
     onAuthStateChanged(auth,async user=>{
       if(!user){document.body.classList.remove('auth-checking');return;}
-      if(!user.emailVerified){document.body.classList.remove('auth-checking');setMessage('Your email is not verified yet. Sign in to request a new verification link.');return;}
+      try{await user.reload();}catch(error){document.body.classList.remove('auth-checking');setMessage('Could not refresh your sign-in status. Check your internet connection and try again.','error');return;}
+      if(!auth.currentUser||!auth.currentUser.emailVerified){document.body.classList.remove('auth-checking');setMessage('Your email is not verified yet. Open the verification link in your inbox, then return here and sign in again.');return;}
+      user=auth.currentUser;
       // Returning users with an existing local session go straight into VoxChat.
       if(!navigator.onLine){
         if(localStorage.getItem('voxuid')===user.uid&&localStorage.getItem('voxnumber')){

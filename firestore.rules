@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function myProfile() {
+      return signedIn() && (
+        resource.data.uid == request.auth.uid ||
+        (resource.id == request.auth.uid)
+      );
+    }
+    function isAdmin() {
+      return signedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // UID profile is the authority for role checks. Phone-keyed duplicate
+    // profile documents remain accessible only to their owning Firebase UID.
+    match /users/{userId} {
+      allow get: if isAdmin() || myProfile();
+      allow list: if isAdmin();
+      allow create: if signedIn() &&
+        request.resource.data.uid == request.auth.uid &&
+        (userId == request.auth.uid || request.resource.data.number == userId ||
+         request.resource.data.phone == userId);
+      allow update: if isAdmin() || (
+        signedIn() && resource.data.uid == request.auth.uid &&
+        request.resource.data.uid == request.auth.uid &&
+        !('role' in request.resource.data.diff(resource.data).affectedKeys())
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Chat documents are readable/writable only by authenticated participants.
+    match /chats/{chatId} {
+      allow read, create: if signedIn() &&
+        request.resource.data.participants is list &&
+        request.auth.uid in request.resource.data.participants;
+      allow get, list: if signedIn() && request.auth.uid in resource.data.participants;
+      allow update: if signedIn() && request.auth.uid in resource.data.participants &&
+        request.resource.data.participants == resource.data.participants;
+      allow delete: if signedIn() && request.auth.uid in resource.data.participants;
+      match /messages/{messageId} {
+        function chatMember() {
+          return signedIn() &&
+            request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+        }
+        allow read, create, update, delete: if chatMember();
+      }
+    }
+
+    match /reports/{reportId} {
+      allow create: if signedIn();
+      allow read, update, delete: if isAdmin();
+    }
+    match /adminNotifications/{notificationId} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

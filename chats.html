@@ -89,18 +89,29 @@ await updateDoc(doc(db,'chats',chatId,'messages',m.id),{text:t.trim(),edited:tru
 await setDoc(doc(db,'chats',chatId),{lastText:t.trim(),updated:serverTimestamp()},{merge:true});alert('Edited ✅')}
 function list(){if(unsub)unsub();if(unsubP)unsubP();if(unsubChatMeta)unsubChatMeta();selected=null;sendMsg=null;presence(true);
 main.innerHTML=`<div class="top" id="topbar"><h1>VoxChat</h1><button id="newTop" type="button" style="border:0;border-radius:22px;padding:10px 13px;background:#00a884;color:#fff;font-weight:700;white-space:nowrap">＋ New chat</button><span class="icon" id="topcam">📷</span><span class="icon" id="dots">⋮</span></div>
-<div class="status-head"><h2>Status</h2><a href="status.html" aria-label="Status privacy" style="color:#d9e3e8;text-decoration:none;font-size:22px">♙</a></div><div id="statusStrip" class="status-strip"><a class="story-card own" href="status.html"><div class="story-preview">My status</div><div class="story-avatar-ring"><div class="story-avatar">＋</div></div><span class="story-add">＋</span><span class="story-name">My status</span></a><div id="statusContacts" style="display:flex;gap:10px"></div></div>
+<div class="status-head"><h2>Status</h2><a href="status.html" aria-label="Status privacy" style="color:#d9e3e8;text-decoration:none;font-size:22px">🔒</a></div><div id="statusStrip" class="status-strip"><a class="story-card own" href="status.html"><div class="story-preview">My status</div><div class="story-avatar-ring"><div class="story-avatar">＋</div></div><span class="story-add">＋</span><span class="story-name">My status</span></a><div id="statusContacts" style="display:flex;gap:10px"></div></div>
 <div class="search" onclick="location.href='ai.html'">🔍 Ask VoxChat AI or Search</div>
 <div id="recent"><p class="muted">Your conversations will appear here. Syncing updates in the background…</p></div><div id="menu"></div><button class="fab" id="new">＋</button>`;
 const statusUnsub=onSnapshot(query(collection(db,'statuses'),orderBy('createdAt','desc')),snap=>{
  const wrap=$('statusContacts');if(!wrap)return;wrap.replaceChildren();
- const latest=new Map(),cutoff=Date.now()-86400000;
+ const latest=new Map(),cutoff=Date.now()-86400000;let own=null;
  snap.forEach(d=>{
   const st={id:d.id,...(d.data()||{})},created=st.createdAt?.toDate?st.createdAt.toDate().getTime():Date.now();
   if(created<cutoff)return;
-  const phone=clean(st.owner||st.phone||'');if(!phone||phone===me||latest.has(phone))return;
-  latest.set(phone,st);
+  const phone=clean(st.owner||st.phone||'');if(!phone)return;
+  if(phone===me){if(!own)own=st;return}
+  if(!latest.has(phone))latest.set(phone,st);
  });
+ const ownCard=document.querySelector('#statusStrip .story-card.own');
+ if(ownCard){
+  const preview=ownCard.querySelector('.story-preview'),ring=ownCard.querySelector('.story-avatar-ring .story-avatar');
+  const media=own&&(own.image||own.media);
+  if(media&&(!own.mediaType||own.mediaType==='image')){
+   preview.textContent='';const cover=document.createElement('img');cover.className='story-cover';cover.src=media;cover.alt='';ownCard.insertBefore(cover,preview);preview.style.background='transparent';
+  }else if(own){preview.textContent=own.text||(own.mediaType==='video'?'▶ Video status':'My status')}
+  const avatarUrl=own&&(own.avatarUrl||own.photoURL||own.photoUrl||own.profilePhoto||own.avatar);
+  if(avatarUrl){const img=document.createElement('img');img.src=avatarUrl;img.alt='';ring.replaceChildren(img)}
+ }
  latest.forEach((st,phone)=>{
   const item=document.createElement('a');item.href='status.html';item.className='story-card';
   const media=st.image||st.media||'';

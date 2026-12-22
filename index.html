@@ -69,7 +69,11 @@
     @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
   </style>
 </head>
-<body class="auth-checking"><div id="sessionBoot"><span><i></i>Opening your VoxChat account…</span></div>
+<body class="auth-checking">
+<script>
+// Fast path for returning users: let the chat page restore the Firebase session in the background.
+try{if(localStorage.getItem('voxuid')&&localStorage.getItem('voxnumber'))location.replace('chats.html');}catch(e){}
+</script><div id="sessionBoot"><span><i></i>Opening your VoxChat account…</span></div>
   <main class="shell">
     <section class="intro" aria-label="About VoxChat">
       <div class="brand"><div class="mark" aria-hidden="true">V</div><div><div class="brand-name">VoxChat</div><div class="brand-tag">Your voice. Your words. Your connection.</div></div></div>

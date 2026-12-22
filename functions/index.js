@@ -76,8 +76,8 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
     throw new HttpsError('invalid-argument', 'Choose a duration of 3, 7, 14 or 30 days.');
   const ref = db.collection('promotions').doc();
   await ref.set({
-    ownerUid: uid, name, content, goal, country, age, interests,
-    dailyBudget: budget, currency, durationDays: days,
+    ownerUid: uid, name, content, goal, campaignType, destinationUrl, country, age, interests,
+    dailyBudget: budget, currency, durationDays: days, impressions: 0, clicks: 0,
     status: 'pending_review', paymentStatus: 'not_started',
     deliveryStatus: 'not_delivering',
     createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()

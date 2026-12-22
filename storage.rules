@@ -10,5 +10,16 @@ service firebase.storage {
         && request.resource.size <= 5 * 1024 * 1024
         && request.resource.contentType.matches('image/(jpeg|png|webp)');
     }
+    // Chat media is private to authenticated participants of the chat.
+    match /chatMedia/{chatId}/{fileName} {
+      function isChatMember() {
+        return request.auth != null &&
+          firestore.get(/databases/(default)/documents/chats/$(chatId)).data.participants.hasAny([
+            firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.number
+          ]);
+      }
+      allow read: if isChatMember();
+      allow write: if isChatMember() && request.resource != null && request.resource.size <= 100 * 1024 * 1024;
+    }
   }
 }

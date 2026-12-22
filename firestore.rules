@@ -47,10 +47,13 @@ service cloud.firestore {
             myNumber() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
         }
         allow read: if chatMember();
-        allow create: if chatMember() && request.resource.data.sender == myNumber();
-        allow update: if chatMember() && resource.data.sender == myNumber() &&
-          request.resource.data.sender == myNumber();
-        allow delete: if chatMember() && resource.data.sender == myNumber();
+        allow create: if chatMember() && request.resource.data.from == myNumber();
+        // Authors may edit/delete their own messages; other members may update only reactions, stars and read status.
+        allow update: if chatMember() && request.resource.data.from == resource.data.from && (
+          resource.data.from == myNumber() ||
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reactions','starredBy'])
+        );
+        allow delete: if chatMember() && resource.data.from == myNumber();
       }
     }
 

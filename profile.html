@@ -16,16 +16,16 @@ input,textarea{width:100%;background:#0b141a;color:#fff;border:1px solid #ffffff
 <div class="card"><div class="field"><label>PHONE NUMBER</label><div class="value" id="phone">—</div></div><div class="field"><label>EMAIL ADDRESS</label><div class="value" id="email">—</div></div><div class="field"><label>ACCOUNT STATUS</label><div class="value" id="accountStatus">—</div></div></div>
 <div class="card"><label for="newName">DISPLAY NAME</label><input id="newName" maxlength="50" placeholder="Your name">
 <label for="about" style="margin-top:16px">ABOUT</label><textarea id="about" maxlength="139" placeholder="Tell people a little about yourself"></textarea>
-<button class="btn" id="save">Save profile</button><p id="message" role="status" aria-live="polite"></p>
+<button class="btn" id="save">Save profile</button><button class="btn secondary" id="verifyPhone">Verify phone by SMS</button><div id="recaptcha-container" style="margin-top:10px"></div><div id="otpArea" style="display:none;margin-top:10px"><label for="otpCode">6-digit verification code</label><input id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Enter SMS code"><button class="btn" id="confirmOtp">Confirm code</button></div><p id="message" role="status" aria-live="polite"></p>
 <button class="btn secondary" id="reset">Change password by email</button><button class="btn danger" id="logout">Log out</button></div>
 <p class="muted center">VoxChat · Your voice. Your words. Your connection.</p></main>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import{getAuth,onAuthStateChanged,signOut,sendPasswordResetEmail}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getAuth,onAuthStateChanged,signOut,sendPasswordResetEmail,RecaptchaVerifier,linkWithPhoneNumber}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import{getFirestore,doc,getDoc,getDocs,query,collection,where,setDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import{getStorage,ref,uploadBytes,getDownloadURL}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',storageBucket:'voxchat-813d2.firebasestorage.app',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),db=getFirestore(app),storage=getStorage(app),$=id=>document.getElementById(id);let current=null,profile={},phone='',avatarUrl='';
+const auth=getAuth(app),db=getFirestore(app),storage=getStorage(app),$=id=>document.getElementById(id);let current=null,profile={},phone='',avatarUrl='',confirmation=null,recaptcha=null;
 const clean=p=>{const digits=String(p||'').replace(/\D/g,'');return digits.startsWith('0')?'234'+digits.slice(1):digits};
 function showPhoto(url,name){if(url){$('avatar').src=url;$('avatar').style.background='transparent'}else{$('avatar').removeAttribute('src');$('avatar').style.background='linear-gradient(135deg,#7047ff,#00a884)';$('avatar').alt=(name||'V').charAt(0).toUpperCase()}}
 onAuthStateChanged(auth,async user=>{
@@ -34,7 +34,7 @@ onAuthStateChanged(auth,async user=>{
  if(!profile.number&&!profile.phone&&!profile.phoneNumber){const q=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));if(!q.empty)profile={...profile,...q.docs[0].data()};}
  phone=clean(profile.number||profile.phone||profile.phoneNumber||user.phoneNumber||(localStorage.getItem('voxuid')===user.uid?localStorage.getItem('voxnumber'):''));
  if(phone){const p=await getDoc(doc(db,'users',phone));if(p.exists())profile={...profile,...p.data()};}
- const name=profile.name||user.displayName||'VoxChat user';avatarUrl=profile.photoURL||profile.avatarUrl||'';
+ const name=profile.name||user.displayName||'VoxChat user';avatarUrl=profile.photoURL||profile.avatarUrl||'';$('verifyPhone').textContent=profile.phoneVerified?'Phone number verified ✓':'Verify phone by SMS';$('verifyPhone').disabled=!!profile.phoneVerified;
  $('name').textContent=name;showPhoto(avatarUrl,name);$('status').textContent='Your VoxChat account';$('phone').textContent=phone?'+'+phone:'Not set';$('email').textContent=user.email||'Not available';$('accountStatus').textContent=profile.status||'active';
  $('newName').value=name;$('about').value=profile.about||'';localStorage.setItem('voxuid',user.uid);if(phone)localStorage.setItem('voxnumber',phone);localStorage.setItem('voxname',name);
  }catch(e){$('status').textContent='Could not load profile: '+e.message;}
@@ -53,6 +53,6 @@ $('save').onclick=async()=>{
  localStorage.setItem('voxname',name);$('name').textContent=name;showPhoto(avatarUrl,name);$('message').textContent='Profile saved successfully.';
  }catch(e){$('message').textContent='Could not save profile: '+e.message;}finally{$('save').disabled=false;}
 };
-$('reset').onclick=async()=>{if(!current?.email)return alert('Sign in first');try{await sendPasswordResetEmail(auth,current.email);alert('Password reset link sent to your email.');}catch(e){alert(e.message)}};
+\n$('verifyPhone').onclick=async()=>{if(!current||!phone)return alert('Your phone number is missing. Sign in again.');if(profile.phoneVerified)return;try{if(!recaptcha){recaptcha=new RecaptchaVerifier(auth,'recaptcha-container',{size:'normal'});await recaptcha.render()}$('message').textContent='Sending verification SMS…';confirmation=await linkWithPhoneNumber(current,'+'+phone,recaptcha);$('otpArea').style.display='block';$('message').textContent='Verification code sent to +'+phone+'. SMS charges may apply.'}catch(e){$('message').textContent='Could not send SMS: '+e.message;try{await recaptcha?.clear();recaptcha=null}catch(_){}}};\n$('confirmOtp').onclick=async()=>{const code=$('otpCode').value.trim();if(!confirmation||!/^\\d{6}$/.test(code))return alert('Enter the six-digit code sent by SMS.');try{$('message').textContent='Verifying phone…';await confirmation.confirm(code);const data={phoneVerified:true,phoneVerifiedAt:Date.now()};await setDoc(doc(db,'users',current.uid),data,{merge:true});if(phone)await setDoc(doc(db,'users',phone),data,{merge:true});profile.phoneVerified=true;$('verifyPhone').textContent='Phone number verified ✓';$('verifyPhone').disabled=true;$('otpArea').style.display='none';$('message').textContent='Phone number verified successfully.'}catch(e){$('message').textContent='Verification failed: '+e.message}};\n$('reset').onclick=async()=>{if(!current?.email)return alert('Sign in first');try{await sendPasswordResetEmail(auth,current.email);alert('Password reset link sent to your email.');}catch(e){alert(e.message)}};
 $('logout').onclick=async()=>{if(confirm('Log out of VoxChat?')){await signOut(auth);localStorage.removeItem('voxnumber');localStorage.removeItem('voxname');location.href='index.html';}};
 </script><script src="nav.js"></script></body></html>

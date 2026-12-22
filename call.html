@@ -83,7 +83,7 @@ function startRing(inc){stopRing();try{
  const notes=inc?[659.25,783.99,0,0]:[523.25,659.25,0,0];let step=0;
  const beep=()=>{const hz=notes[step%notes.length];step++;
   ringOsc.frequency.setTargetAtTime(hz||523.25,audioCtx.currentTime,.025);
-  ringGain.gain.setTargetAtTime(hz?.065:0,audioCtx.currentTime,.025)};
+  ringGain.gain.setTargetAtTime(hz ? 0.065 : 0,audioCtx.currentTime,.025)};
  beep();ringTimer=setInterval(beep,420);
 }catch(e){}}
 function stopRing(){clearInterval(ringTimer);try{ringOsc&&ringOsc.stop()}catch(e){}ringOsc=null}
@@ -385,7 +385,7 @@ async function finish(send=true,status='ended'){
 }
 $('end').onclick=()=>finish(true,'ended');
 $('mute').onclick=()=>{
- const t=localStream.getAudioTracks()[0];t.enabled=!t.enabled;muted=!t.enabled;
+ const t=localStream?.getAudioTracks?.()[0];if(!t){toast('Microphone is not ready yet.');return}t.enabled=!t.enabled;muted=!t.enabled;
  $('mute').classList.toggle('on',muted);
  $('mute').querySelector('.circle').textContent=muted?'🔇':'🎙️';
  if(muted){stopTranscription()}else startTranscription();

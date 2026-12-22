@@ -75,6 +75,35 @@ exports.adminSetRole = onCall({region: REGION, enforceAppCheck: false}, async (r
   return {ok:true, uid:targetUid, role, name:target.displayName || target.phoneNumber || target.email || targetUid};
 });
 
+// Central admin activity feed: reads app-wide operational collections with Admin SDK privileges.
+exports.adminGetActivity = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid = signedIn(request);
+  if (!(await isAdmin(uid))) throw new HttpsError('permission-denied', 'Only administrators can view app activity.');
+  const specs = [
+    {collection:'users', type:'user', date:'lastSeen', title:d=>d.name || d.displayName || 'User account', detail:d=>'Account activity · '+(d.status || d.accountStatus || 'active'), actor:d=>d.number || d.phone || ''},
+    {collection:'statuses', type:'status', date:'createdAt', title:d=>'New status posted', detail:d=>text(d.text || d.mediaType || 'Status update',180), actor:d=>d.name || d.phone || ''},
+    {collection:'calls', type:'call', date:'createdAt', title:d=>'Call activity', detail:d=>text((d.type || 'Voice')+' call · '+(d.status || 'started'),180), actor:d=>d.caller || d.from || ''},
+    {collection:'chats', type:'chat', date:'updatedAt', title:d=>'Chat activity', detail:d=>text(d.lastText || 'Conversation updated',180), actor:d=>d.lastFrom || ''},
+    {collection:'reports', type:'report', date:'time', title:d=>'User report submitted', detail:d=>text(d.reason || 'Report',180), actor:d=>d.from || ''},
+    {collection:'promotions', type:'promotion', date:'createdAt', title:d=>'Promotion / advert activity', detail:d=>text((d.name || 'Campaign')+' · '+(d.status || 'submitted')+' · '+(d.paymentStatus || ''),180), actor:d=>d.ownerUid || ''},
+    {collection:'pagePosts', type:'page', date:'createdAt', title:d=>'Page post activity', detail:d=>text(d.text || d.content || 'Page post',180), actor:d=>d.ownerUid || d.uid || ''},
+    {collection:'adminNotifications', type:'admin', date:'createdAt', title:d=>'Admin event', detail:d=>text(d.type || 'Admin activity',180), actor:d=>d.actorUid || ''}
+  ];
+  const rows = await Promise.all(specs.map(async spec => {
+    try {
+      const snap = await db.collection(spec.collection).limit(100).get();
+      return snap.docs.map(docSnap => {
+        const d = docSnap.data(), raw = d[spec.date];
+        const millis = raw && typeof raw.toMillis === 'function' ? raw.toMillis() :
+          (typeof raw === 'number' ? raw : (raw ? Date.parse(raw) : 0));
+        return {id:spec.collection+'_'+docSnap.id, type:spec.type, title:text(spec.title(d),120),
+          detail:text(spec.detail(d),200), actor:text(spec.actor(d),80), at:millis || 0};
+      });
+    } catch (e) { return []; }
+  }));
+  return {events:rows.flat().sort((a,b)=>b.at-a.at).slice(0,150), refreshedAt:Date.now()};
+});
+
 exports.adminFindUser = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
   const adminUid = signedIn(request);
   if (!(await isAdmin(adminUid))) throw new HttpsError('permission-denied', 'Only administrators can manage accounts.');

@@ -10,7 +10,7 @@ service cloud.firestore {
     }
     function isAdmin() {
       return signedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||\n         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin' ||\n         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isSuperAdmin == true);
     }
     function canReadDirectContactProfile(userId) {
       let mine = myNumber();
@@ -31,7 +31,7 @@ service cloud.firestore {
         !('role' in request.resource.data) &&
         (userId == request.auth.uid || request.resource.data.number == userId ||
          request.resource.data.phone == userId);
-      allow update: if isAdmin() || (
+      allow update: if (isAdmin() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role','isAdmin','isSuperAdmin'])) || (
         signedIn() && resource.data.uid == request.auth.uid &&
         request.resource.data.uid == request.auth.uid &&
         !('role' in request.resource.data.diff(resource.data).affectedKeys())

@@ -347,7 +347,10 @@ div.addEventListener('contextmenu',e=>{e.preventDefault();showMessageActions(m)}
 window.addEventListener('offline',()=>{const n=document.getElementById('networkNotice');if(n)n.textContent='You are offline. You can view cached content, but sending messages and voice notes is disabled.';});
 window.addEventListener('online',()=>{const n=document.getElementById('networkNotice');if(n)n.textContent='Back online.';});
 onAuthStateChanged(auth,async u=>{
- if(!u){main.innerHTML='<p class="muted">Login first <a href="index.html" style="color:#00a884">Go login</a></p>';return}
+ if(!u){main.innerHTML='<div class="top"><h1>VoxChat</h1></div><section style="padding:22px"><h2>Sign in required</h2><p class="muted">Please sign in to open your chats.</p><a href="index.html" style="color:#00a884">Go to sign in</a></section>';return}
+ // Refresh Firebase's verification flag before rendering any cached conversations.
+ try{await u.reload();u=auth.currentUser;}catch(error){main.innerHTML='<div class="top"><h1>VoxChat</h1></div><p class="muted">Could not verify your account session. Check your internet connection and reload.</p>';return;}
+ if(!u||!u.emailVerified){main.innerHTML='<div class="top"><h1>VoxChat</h1></div><section style="padding:22px"><h2>Verify your email</h2><p class="muted">Open the verification link sent to your email address, then sign in again.</p><a href="index.html" style="color:#00a884">Return to sign in</a></section>';return;}
  // Render from the last saved account immediately; refresh account data in the background.
  const cached=localStorage.getItem('voxuid')===u.uid?clean(localStorage.getItem('voxnumber')||''):'';
  if(cached){me=cached;presence(true);list();}

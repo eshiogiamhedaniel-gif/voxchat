@@ -485,3 +485,23 @@ exports.discoverPageUsers = onCall({region: REGION, enforceAppCheck: false}, asy
   }
   return {users};
 });
+
+
+exports.notifyPageComment = onDocumentCreated({region: REGION, document: 'pagePosts/{postId}/comments/{commentId}'}, async (event) => {
+  const comment=event.data?.data(); if(!comment) return;
+  const post=await db.doc('pagePosts/'+event.params.postId).get(); if(!post.exists) return;
+  const ownerUid=post.data().ownerUid;
+  if(!ownerUid || ownerUid===comment.ownerUid) return;
+  await db.collection('userNotifications').add({ownerUid,type:'page_comment',
+    title:'New comment on your post',body:text(comment.authorName,80)+' commented: '+text(comment.content,180),
+    postId:event.params.postId,read:false,createdAt:FieldValue.serverTimestamp()});
+});
+
+exports.notifyPageFollow = onDocumentCreated({region: REGION, document: 'pageFollows/{followId}'}, async (event) => {
+  const follow=event.data?.data(); if(!follow) return;
+  const follower=await db.doc('users/'+follow.followerUid).get();
+  const u=follower.exists?follower.data():{};
+  await db.collection('userNotifications').add({ownerUid:follow.followingUid,type:'page_follow',
+    title:'You have a new follower',body:text(u.name||u.displayName||'Someone',80)+' started following you.',
+    read:false,createdAt:FieldValue.serverTimestamp()});
+});

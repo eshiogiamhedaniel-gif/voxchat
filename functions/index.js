@@ -21,8 +21,10 @@ const signedIn = (request) => {
   return request.auth.uid;
 };
 async function isAdmin(uid) {
-  const snap = await db.doc('users/' + uid).get();
-  return snap.exists && snap.data().role === 'admin';
+  const direct = await db.doc('users/' + uid).get();
+  if (direct.exists && (direct.data().role === 'admin' || direct.data().isAdmin === true)) return true;
+  const matches = await db.collection('users').where('uid', '==', uid).limit(5).get();
+  return matches.docs.some(d => d.data().role === 'admin' || d.data().isAdmin === true);
 }
 function safeId(uid) { return uid.replace(/[^a-zA-Z0-9_-]/g, '_'); }
 

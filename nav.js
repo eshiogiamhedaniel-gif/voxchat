@@ -47,6 +47,7 @@ function voxTone(kind){
  }catch(e){}
 }
 async function notify(title,body,url,kind='message'){
+ if(localStorage.getItem(kind==='call'?'vox_call_notifications':'vox_message_notifications')==='off')return;
  if(kind==='call')voxTone('call');else voxTone('message');
  if(!('Notification' in window)||Notification.permission!=='granted')return;
  try{const reg=await navigator.serviceWorker.ready;await reg.showNotification(title,{body,tag:kind==='call'?'vox-call-'+Date.now():undefined,data:{url},vibrate:[200,100,200],renotify:true})}

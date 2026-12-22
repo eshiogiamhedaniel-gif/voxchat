@@ -142,6 +142,10 @@ exports.initializeCampaignPayment = onCall({region: REGION, secrets: [PAYSTACK_S
   const amountMajor = Number(campaign.dailyBudget) * Number(campaign.durationDays);
   if (!Number.isSafeInteger(amountMajor) || amountMajor <= 0 || amountMajor > 100000000)
     throw new HttpsError('invalid-argument', 'Campaign total must be a whole-number amount within the supported limit.');
+  const profileSnap = await db.doc('users/' + uid).get();
+  const payerEmail = text(request.auth.token.email || (profileSnap.exists && profileSnap.data().email), 200);
+  if (!payerEmail || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(payerEmail))
+    throw new HttpsError('failed-precondition', 'Add a valid email address to your VoxChat account before paying with Paystack.');
   const reference = 'VXC_' + campaignId.slice(0, 18) + '_' + crypto.randomBytes(8).toString('hex');
   const amountMinor = amountMajor * 100;
   const paymentRef = db.doc('campaignPayments/' + reference);
@@ -150,7 +154,7 @@ exports.initializeCampaignPayment = onCall({region: REGION, secrets: [PAYSTACK_S
   const response = await fetch('https://api.paystack.co/transaction/initialize', {
     method: 'POST',
     headers: {'Authorization': 'Bearer ' + PAYSTACK_SECRET_KEY.value(), 'Content-Type': 'application/json'},
-    body: JSON.stringify({email: request.auth.token.email, amount: amountMinor,
+    body: JSON.stringify({email: payerEmail, amount: amountMinor,
       currency: campaign.currency, reference, metadata: {campaignId, ownerUid: uid, purpose: 'voxchat_campaign'}})
   });
   const result = await response.json();

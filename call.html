@@ -192,6 +192,7 @@ async function cleanOld(){
  }
 }
 async function start(user){
+ if(!navigator.onLine){$('status').textContent='No internet connection. Voice and video calls require internet.';return;}
  const profileSnap=await getDoc(doc(db,'users',user.uid));
  let profile=profileSnap.exists()?profileSnap.data():{};
  if(!profile.number&&!profile.phone&&!profile.phoneNumber){

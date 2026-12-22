@@ -100,7 +100,7 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   });
   return {ok: true, campaignId: ref.id, status: adminFree ? 'approved' : 'pending_review',
     message: adminFree ? 'Admin campaign saved with payment waived. Ad delivery still requires the live delivery service.' :
-      'Campaign submitted for review. Pay ₦' + budget.toLocaleString('en-NG') + after approval to activate it.'};
+      'Campaign submitted for review. Pay ₦' + budget.toLocaleString('en-NG') + ' after approval to activate it.'};
 });
 
 

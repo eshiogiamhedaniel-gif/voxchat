@@ -163,7 +163,7 @@ exports.getSponsoredCampaigns = onCall({region: REGION, enforceAppCheck: false},
   return {campaigns: rows.map(c => ({
     id: c.id, ownerUid: c.ownerUid, name: c.name, content: c.content, goal: c.goal,
     campaignType: c.campaignType || 'business', destinationUrl: c.destinationUrl || '',
-    country: c.country || 'Worldwide'
+    mediaUrl: c.mediaUrl || '', country: c.country || 'Worldwide', targetCountries: c.targetCountries || [c.country || 'Worldwide'], ageMin: c.ageMin || 18, ageMax: c.ageMax || 65
   }))};
 });
 

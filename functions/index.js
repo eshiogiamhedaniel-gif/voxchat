@@ -430,7 +430,7 @@ exports.getPageFeed = onCall({region: REGION, enforceAppCheck: false}, async (re
     const reaction = await docSnap.ref.collection('reactions').doc(uid).get();
     posts.push({id:docSnap.id, ownerUid:d.ownerUid, authorName:d.authorName || 'VoxChat user',
       authorPhoto:d.authorPhoto || '', content:d.content || '', mediaUrl:d.mediaUrl || '', mediaType:d.mediaType || '', mediaItems:Array.isArray(d.mediaItems)?d.mediaItems:[],
-      myReaction:reaction.exists ? reaction.data().reaction : '',
+      myReaction:reaction.exists ? reaction.data().reaction : '', edited:!!d.edited,
       reactionCount:Number(d.reactionCount||0), commentCount:Number(d.commentCount||0),
       shareCount:Number(d.shareCount||0), createdAt:d.createdAt?.toMillis?.() || 0});
   }

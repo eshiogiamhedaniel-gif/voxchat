@@ -277,39 +277,46 @@ async function ask(question,file,box){
   if(type.startsWith('image/')||type.startsWith('video/')||type.startsWith('audio/')||type==='application/pdf'){
    if(file.size>15*1024*1024)throw new Error('This attachment is over 15 MB. Please choose a smaller file.');
    parts.push({inlineData:await fileAsInline(file)});
-   extra='The user attached a '+(type==='application/pdf'?'PDF document':type.startsWith('image/')?'picture':type.startsWith('video/')?'video':'audio recording')+'. Inspect it and answer the user\'s question.';
-  }else if(type.startsWith('text/')||/\.(txt|md|csv|json|html|css|js|py|xml|log)$/i.test(file.name)){
-   extra='Attached file: '+file.name+'\n'+(await file.text()).slice(0,30000);
+   extra='The user attached a '+(type==='application/pdf'?'PDF document':type.startsWith('image/')?'picture':type.startsWith('video/')?'video':'audio recording')+'. Inspect it and answer the user\\'s question.';
+  }else if(type.startsWith('text/')||/\\.(txt|md|csv|json|html|css|js|py|xml|log)$/i.test(file.name)){
+   extra='Attached file: '+file.name+'\\n'+(await file.text()).slice(0,30000);
   }else throw new Error('This file format is not supported yet. Upload a picture, video, audio recording, PDF, or text file.');
  }
- const context=savedConversation.slice(-6).map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).join('\n').slice(-6000);
- const wantsDepth=/\b(deep|deeply|detailed|in detail|step by step|comprehensive|full details|explain|teach me|analyse|analyze|compare|why|how does|how do)\b/i.test(question)||question.length>500;
- const outputLimit=wantsDepth?2048:768;
- parts.unshift({text:'You are VoxChat AI. Answer the latest question directly and quickly. Use the recent conversation below only when relevant, and keep the latest question as the main focus. For simple questions, answer briefly. For complex questions or when the user asks for depth, give a thorough, well-organized explanation with examples or steps. Do not omit important details when depth is requested. Do not repeat the whole history. Do not invent facts.\n'+(context?'Relevant recent conversation history:\n'+context+'\n':'')+(extra?extra+'\n':'')+'Latest question to answer now: '+question});
- const models=['gemini-3.5-flash-lite','gemini-3.8-flash'];let lastError='';
+ const context=savedConversation.slice(-6).map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).join('\\n').slice(-6000);
+ const wantsDepth=/\\b(deep|deeply|detailed|in detail|step by step|comprehensive|full details|explain|teach me|analyse|analyze|compare|why|how does|how do)\\b/i.test(question)||question.length>500;
+ const outputLimit=wantsDepth?4096:1024;
+ parts.unshift({text:'You are VoxChat AI. Answer the latest question directly and quickly. Use the recent conversation below only when relevant. For simple questions, answer briefly. For complex questions or when depth is requested, give a thorough, well-organized explanation with examples or steps. Do not invent facts.\\n'+(context?'Relevant recent conversation history:\\n'+context+'\\n':'')+(extra?extra+'\\n':'')+'Latest question: '+question});
+ const models=['gemini-3.8-flash','gemini-3.5-flash-lite'];let lastError='';
  for(let m=0;m<models.length;m++){
   box.textContent='⚡ '+(m===0?'Connecting to Gemini':'Trying backup model')+'…';
-  let requestTimer,idleTimer;
+  let timer;
   try{
    const controller=new AbortController();activeController=controller;
-   requestTimer=setTimeout(()=>controller.abort(),15000);
-   const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+models[m]+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:controller.signal,body:JSON.stringify({contents:[{parts}],generationConfig:{maxOutputTokens:outputLimit,temperature:0.2,topP:0.8}})});
-   clearTimeout(requestTimer);
-   if(!res.ok){let err={};try{err=await res.json()}catch(e){}lastError=err.error?.message||'Gemini error '+res.status;if(res.status===404||res.status===429||res.status>=500)continue;if(res.status===400||res.status===401||res.status===403)throw new Error('Gemini rejected this request ('+res.status+'): '+lastError+'. Check that your API key is valid, enabled for the Gemini API, and allowed to use this model.');throw new Error(lastError);}
-   if(!res.body)throw new Error('Streaming is unavailable in this browser.');
-   const reader=res.body.getReader(),decoder=new TextDecoder();
-   const readChunk=()=>Promise.race([reader.read(),new Promise((_,reject)=>{idleTimer=setTimeout(()=>{controller.abort();reject(new Error('AI stream paused for 12 seconds. Switching model.'));},12000);})]).finally(()=>clearTimeout(idleTimer));
-   let buffer='',answer='',lastPaint=0;
-   const paintAnswer=force=>{const now=Date.now();if(force||now-lastPaint>=35){box.textContent=answer;lastPaint=now;scrollTo(0,document.body.scrollHeight);}};
-   const consumeDataLine=line=>{if(!line.startsWith('data:'))return;const raw=line.slice(5).trim();if(!raw||raw==='[DONE]')return;try{const chunk=JSON.parse(raw);const piece=chunk.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';if(piece){answer+=piece;paintAnswer(false);}if(chunk.error)lastError=chunk.error.message||'Gemini streaming error';}catch(e){}};
-   while(true){const {value,done}=await readChunk();buffer+=decoder.decode(value||new Uint8Array(),{stream:!done});buffer=buffer.replace(/\r\n/g,'\n');const lines=buffer.split('\n');buffer=lines.pop()||'';for(const line of lines)consumeDataLine(line);if(done)break;}
-   if(buffer.trim())consumeDataLine(buffer);
-   if(answer.trim()){paintAnswer(true);activeController=null;return answer.trim();}
-   if(lastError)continue;
-   throw new Error('Gemini returned an empty answer. Please try again.');
-  }catch(e){clearTimeout(requestTimer);clearTimeout(idleTimer);activeController=null;if(userStopped)throw new Error('Generation stopped.');if(/API key|permission|PERMISSION_DENIED|unauthorized|invalid argument/i.test(e.message))throw e;lastError=e.name==='AbortError'?'The request timed out. Check your connection and try again.':e.message;}
+   timer=setTimeout(()=>controller.abort(),30000);
+   const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+models[m]+':generateContent',{
+    method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:controller.signal,
+    body:JSON.stringify({contents:[{parts}],generationConfig:{maxOutputTokens:outputLimit,temperature:0.2,topP:0.8}})
+   });
+   clearTimeout(timer);
+   let data={};try{data=await res.json()}catch(e){}
+   if(!res.ok){
+    lastError=data.error?.message||('Gemini error '+res.status);
+    if([404,408,429,500,502,503,504].includes(res.status))continue;
+    if([400,401,403].includes(res.status))throw new Error('Gemini rejected this request ('+res.status+'): '+lastError+'. Check your API key and Gemini API access.');
+    throw new Error(lastError);
+   }
+   const answer=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';
+   if(answer.trim()){activeController=null;return answer.trim();}
+   const reason=data.candidates?.[0]?.finishReason||data.promptFeedback?.blockReason||'empty response';
+   lastError='Gemini returned no text ('+reason+').';
+  }catch(e){
+   clearTimeout(timer);activeController=null;
+   if(userStopped)throw new Error('Generation stopped.');
+   if(/API key|permission|PERMISSION_DENIED|unauthorized|invalid argument/i.test(e.message))throw e;
+   lastError=e.name==='AbortError'?'Gemini request timed out after 30 seconds.':e.message;
+  }
  }
- throw new Error('VoxChat AI could not get a response from the available Gemini models. '+(lastError||'Check your internet connection, API key, and Google AI Studio model access.'));
+ throw new Error('VoxChat AI could not get a response. '+(lastError||'Check your internet connection and API key.'));
 }
 let isGenerating=false,activeController=null,userStopped=false;
 async function send(retryQuestion=null,retryFile=null){

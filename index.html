@@ -96,6 +96,7 @@
           <div class="forgot-row" id="forgotRow"><a href="#" id="forgot">Forgot password?</a></div>
           <button class="primary" id="submitButton" type="submit">Sign in</button>
           <p class="message" id="message" role="status" aria-live="polite"></p>
+          <p id="networkNotice" class="message" role="status" aria-live="polite"></p>
           <div id="mfaLoginRecaptcha"></div>
         </form>
         <section id="phoneRecovery" class="hidden" style="margin-top:18px;padding:16px;border:1px solid #8065ff66;border-radius:14px;background:#121a2d">
@@ -127,6 +128,8 @@
     const $=id=>document.getElementById(id);
     let mode='login',busy=false;
     const setMessage=(text,type='')=>{$('message').textContent=text;$('message').className='message'+(type?' '+type:'')};
+    function updateNetwork(){const online=navigator.onLine;$('networkNotice').textContent=online?'Internet connection available.':'You are offline. Sign in and account creation need internet; messages and calls are unavailable offline.';$('networkNotice').className='message'+(online?' success':' error');$('submitButton').disabled=!online||busy;}
+    window.addEventListener('online',updateNetwork);window.addEventListener('offline',updateNetwork);
     const digits=value=>String(value||'').replace(/\D/g,'');
     function getPhone(){
       let local=digits($('phone').value),code=digits($('dialCode').value);
@@ -152,7 +155,7 @@
       setMessage('');
     }
     function setBusy(value,label){
-      busy=value;$('submitButton').disabled=value;
+      busy=value;$('submitButton').disabled=value||!navigator.onLine;
       $('submitButton').textContent=value?label:(mode==='signup'?'Create account':'Sign in');
     }
     async function saveProfile(user){
@@ -238,6 +241,7 @@
       event.preventDefault();if(busy)return;
       const email=$('email').value.trim(),password=$('password').value;
       try{
+        if(!navigator.onLine)throw new Error('Internet connection required. Connect to the internet to create an account or sign in.');
         if(!email)throw new Error('Enter your email address.');
         if(password.length<6)throw new Error('Your password must contain at least 6 characters.');
         setBusy(true,mode==='signup'?'Creating account…':'Signing in…');setMessage('');
@@ -298,9 +302,11 @@
       try{await sendPasswordResetEmail(auth,email);setMessage('Password reset link sent. Check your inbox and spam folder.','success');}
       catch(error){setMessage(error.message,'error');}
     });
+    updateNetwork();
     await setPersistence(auth,browserLocalPersistence);
     onAuthStateChanged(auth,async user=>{
       if(!user)return;
+      if(!navigator.onLine){setMessage('You are offline. Reconnect to verify your account and open VoxChat. Messages and calls require internet.','error');return;}
       if(!user.emailVerified){setMessage('Your email is not verified yet. Sign in to request a new verification link.');return;}
       try{const ready=await checkAccount(user);if(ready)location.replace('chats.html');}
       catch(error){setMessage(error.message,'error');}

@@ -66,6 +66,7 @@ countryCodes.forEach(code=>{const option=document.createElement('option');option
 let savedTargetCountries=['Worldwide'];
 function setCountrySelection(values){const chosen=new Set(values||['Worldwide']);[...countrySelect.options].forEach(o=>o.selected=chosen.has(o.value));$('countrySelectionStatus').textContent=(values||['Worldwide']).join(', ')+' saved.'}
 function readCountrySelection(){const chosen=[...countrySelect.selectedOptions].map(o=>o.value);if(chosen.includes('Worldwide'))return ['Worldwide'];return chosen}
+countrySelect.addEventListener('change',()=>{const chosen=[...countrySelect.selectedOptions].map(o=>o.value);if(chosen.length>1&&chosen.includes('Worldwide')){[...countrySelect.options].forEach(o=>{if(o.value==='Worldwide')o.selected=false})}});
 $('saveCountries').onclick=()=>{const chosen=readCountrySelection();if(!chosen.length){alert('Choose at least one country or Worldwide before saving.');return}savedTargetCountries=chosen;setCountrySelection(savedTargetCountries)};
 $('cancelCountries').onclick=()=>setCountrySelection(savedTargetCountries);
 setCountrySelection(savedTargetCountries);

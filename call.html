@@ -59,7 +59,7 @@ const clean=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.s
 const peer=clean(q.get('to')||q.get('from')||q.get('phone')||'');
 const incoming=q.get('incoming')=='1'||!!q.get('from');
 let my='',myName='You',peerName=q.get('name')||peer,room='',pc,localStream,remoteStream=new MediaStream(),videoSender=null;
-let connected=false,seconds=0,timer,speakerOn=true,facing='user',muted=false,ended=false,ringTimeout=null;
+let connected=false,seconds=0,timer,speakerOn=true,facing='user',muted=false,ended=false,ringTimeout=null,peerOnline=false;
 let pendingIceCandidates=[];
 let videoOn=q.get('type')=='video'||q.get('video')=='1';
 let lastInterimSent=0,lines=new Map(),ccOn=true,ccStatus='🎙️ Live transcription ON, talk…';let scribeSocket=null,scribeAudioContext=null,scribeSource=null,scribeProcessor=null,scribeSilentGain=null,scribeStarting=false,scribeRetryTimer=null,scribeStopping=false;
@@ -216,10 +216,10 @@ async function start(user){
  room=[my,peer].sort().join('_');
  /* Show incoming call to receiver immediately */
  if(!incoming){
-  let recipientOnline=false;
-  try{const recipient=await getDoc(doc(db,'users',peer));const rp=recipient.exists()?recipient.data():{};recipientOnline=rp.online===true&&rp.lastSeen?.toDate&&(Date.now()-rp.lastSeen.toDate().getTime())<45000;}catch(e){}
-  const callState=recipientOnline?'calling':'ringing';
-  $('status').textContent=recipientOnline?'Calling…':'Ringing…';
+  peerOnline=false;
+  try{const recipient=await getDoc(doc(db,'users',peer));const rp=recipient.exists()?recipient.data():{};peerOnline=rp.online===true&&rp.lastSeen?.toDate&&(Date.now()-rp.lastSeen.toDate().getTime())<45000;}catch(e){}
+  const callState=peerOnline?'calling':'ringing';
+  $('status').textContent=peerOnline?'Calling…':'Ringing…';
   setDoc(doc(db,'calls',room),{caller:my,callee:peer,callerName:myName,status:callState,type:videoOn?'video':'voice',video:videoOn,createdAt:serverTimestamp()},{merge:true}).catch(()=>{});
  }
  // Ask the browser's audio processor to suppress echo and steady background noise.
@@ -351,12 +351,12 @@ async function start(user){
  },e=>{ccStatus='❌ Caption listen error: '+e.message;drawLines();drawTranscript()});
  drawLines();startTranscription();
  if(!incoming){
-  $('status').textContent='Ringing…';startRing(false);startRingTimeout();
+  $('status').textContent=peerOnline?'Calling…':'Ringing…';startRing(false);startRingTimeout();
   await cleanOld();
   const offer=await pc.createOffer();await pc.setLocalDescription(offer);
   await setDoc(callRef,{caller:my,callee:peer,callerName:myName,
    offer:{type:offer.type,sdp:offer.sdp},answer:null,
-   status:'ringing',type:videoOn?'video':'voice',video:videoOn,
+   status:peerOnline?'calling':'ringing',type:videoOn?'video':'voice',video:videoOn,
    createdAt:serverTimestamp()},{merge:true});
   onSnapshot(callRef,async s=>{const d=s.data();if(!d)return;
    if(d.answer&&!pc.currentRemoteDescription){

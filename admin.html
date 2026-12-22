@@ -20,8 +20,9 @@
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import{getFirestore,collection,doc,getDoc,getDocs,query,where,setDoc,deleteDoc,onSnapshot,serverTimestamp,addDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getFunctions,httpsCallable}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),db=getFirestore(app),main=document.getElementById('main');
+const auth=getAuth(app),db=getFirestore(app),functions=getFunctions(app,'europe-west1'),adminFindUser=httpsCallable(functions,'adminFindUser'),adminSetUserStatus=httpsCallable(functions,'adminSetUserStatus'),adminDeleteUser=httpsCallable(functions,'adminDeleteUser'),main=document.getElementById('main');
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const when=t=>t?.toDate?t.toDate().toLocaleString():'—';
 const norm=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
@@ -58,17 +59,9 @@ function start(){
   s.forEach(d=>reports.push({id:d.id,...d.data()}));render()},e=>console.log(e.message));
 }
 function isOnline(u){return u.online&&u.lastSeen?.toDate&&(Date.now()-u.lastSeen.toDate())<45000}
-async function setStatus(u,status){
- if(!u)return;let msg='';
- if(status!='active'){
-  msg=prompt((status=='banned'?'Ban':'Suspend')+' +'+u.id+'\nWrite message wey user go see:',
-  status=='banned'?'Your account don ban for breaking VoxChat rules.':'Your account don suspend. Contact support.');
-  if(msg===null)return;
- }
- await setDoc(doc(db,'users',u.id),{status,suspensionMessage:msg,statusBy:me,statusAt:serverTimestamp()},{merge:true});
- await addDoc(collection(db,'adminNotifications'),{type:status,user:u.id,by:me,message:msg,time:serverTimestamp()}).catch(()=>{});
- alert('✅ +'+u.id+' now: '+status);
-}
+async function findTargetAccount(u){const lookup=await adminFindUser({query:u.uid||u.id});return lookup.data}
+async function setStatus(u,status){if(!u)return;const reason=prompt('Enter policy violation/reason for '+status+' on +'+u.id+':');if(reason===null)return;if(!reason.trim())return alert('A policy reason is required.');try{const target=await findTargetAccount(u);const result=await adminSetUserStatus({uid:target.uid,status:status==='active'?'active':'suspended',reason:reason.trim()});await setDoc(doc(db,'users',u.id),{status:status==='banned'?'banned':result.data.status,suspensionMessage:reason,statusBy:me,statusAt:serverTimestamp()},{merge:true});alert('Account updated: '+status)}catch(e){alert(e.message||'Unable to update account.')}}
+async function deleteAccount(u){if(!u)return;const reason=prompt('Reason for permanently deleting +'+u.id+':');if(reason===null)return;if(!reason.trim())return alert('A policy reason is required.');if(!confirm('Permanently delete this account? This cannot be undone.'))return;try{const target=await findTargetAccount(u);await adminDeleteUser({uid:target.uid,reason:reason.trim()});alert('Account permanently deleted.')}catch(e){alert(e.message||'Unable to delete account.')}}
 async function sendNotice(u){
  const msg=prompt('Send admin message to +'+u.id+':');if(!msg)return;
  await setDoc(doc(db,'users',u.id),{adminMessage:msg,adminMessageAt:serverTimestamp()},{merge:true});
@@ -84,10 +77,12 @@ function userCard(u){
  <div class="row"><button class="orange" onclick="adminAct('${u.id}','suspended')">Suspend</button>
  <button class="red" onclick="adminAct('${u.id}','banned')">Ban</button>
  <button class="green" onclick="adminAct('${u.id}','active')">Reactivate</button>
+ <button class="red" onclick="adminDelete('${u.id}')">Delete account</button>
  <button onclick="adminNotice('${u.id}')">✉️ Message</button></div></div>`;
 }
 window.adminAct=(id,st)=>setStatus(users.find(u=>u.id==id)||{id},st);
 window.adminNotice=id=>sendNotice(users.find(u=>u.id==id)||{id});
+window.adminDelete=id=>deleteAccount(users.find(u=>u.id==id)||{id});
 window.delReport=async id=>{if(confirm('Delete this report?'))await deleteDoc(doc(db,'reports',id))};
 window.banReported=id=>setStatus(users.find(x=>x.id==id)||{id},'banned');
 function render(){

@@ -17,7 +17,7 @@
 <div class="row"><div class="field"><label for="bizCategory">Category</label><select id="bizCategory"><option>Retail / Shopping</option><option>Food and drink</option><option>Beauty and wellness</option><option>Education</option><option>Professional services</option><option>Creator / Artist</option><option>Technology</option><option>Other</option></select></div><div class="field"><label for="bizCountry">Country</label><input id="bizCountry" placeholder="Nigeria"></div></div>
 <div class="field"><label for="bizAbout">About your business</label><textarea id="bizAbout" placeholder="What do you offer?"></textarea></div>
 <div class="field"><label for="bizContact">Public contact / website</label><input id="bizContact" placeholder="Phone, email or website"></div>
-<button class="btn" id="saveBusiness">Save business page details</button><div class="result" id="bizResult"></div>
+<button class="btn" id="saveBusiness">Submit business page for review</button><div class="result" id="bizResult"></div><h3 style="margin-top:20px">Discover businesses</h3><div id="businessDirectory"><p class="muted">Sign in to view published businesses.</p></div>
 </section>
 <section id="ads" class="card pane" style="display:none"><h3>🚀 Boost a profile or advertise</h3><p class="muted">Prepare a campaign to introduce your profile, post, product or service to a selected audience.</p>
 <div class="field"><label for="adName">Campaign name</label><input id="adName" placeholder="My worldwide launch"></div>
@@ -29,10 +29,10 @@
 <div class="field"><label for="adDays">Campaign duration</label><select id="adDays"><option value="3">3 days</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></div>
 <button class="btn" id="saveAd">Save campaign draft</button><div class="result" id="adResult"></div>
 <div class="note">Saving a draft does not charge you or make an advert live. Worldwide delivery, real audience reach, paid boosts and delivery notifications need an ad-serving backend, fraud/policy review and a secure payment provider. No payment details are collected on this page.</div>
-<h3 style="margin-top:20px">Your campaign drafts</h3><div id="drafts"><p class="muted">No campaign drafts yet.</p></div>
+<h3 style="margin-top:20px">Your campaign drafts</h3><div id="drafts"><p class="muted">Sign in to load your campaigns.</p></div>
 </section>
 <section id="insights" class="card pane" style="display:none"><h3>📊 Insights</h3><p class="muted">Your saved campaign workspace overview.</p><div class="grid"><div class="tile"><b id="draftCount">0</b><small>Saved campaign drafts</small></div><div class="tile"><b id="bizStatus">Not set up</b><small>Business page details</small></div></div><div class="note">Reach, impressions, clicks, follows and ad spend will appear here after a live advertising service is connected. Drafts are not counted as ad results.</div></section>
-<section id="notifications" class="card pane" style="display:none"><h3>🔔 Promotion notifications</h3><p class="muted">Choose whether VoxChat should alert you about promotion activity when the notification service is connected.</p><label style="display:flex;gap:10px;align-items:center"><input id="promoNotify" type="checkbox" style="width:auto"> Notify me about campaign reviews, results and billing</label><button class="btn" id="saveNotify" style="margin-top:12px">Save preference</button><div class="result" id="notifyResult"></div><div class="note">This preference is stored on this device for now. Actual campaign and billing notifications require the server-side advertising service.</div></section>
+<section id="notifications" class="card pane" style="display:none"><h3>🔔 Promotion notifications</h3><p class="muted">Choose whether VoxChat should alert you about promotion activity when the notification service is connected.</p><label style="display:flex;gap:10px;align-items:center"><input id="promoNotify" type="checkbox" style="width:auto"> Notify me about campaign reviews, results and billing</label><button class="btn" id="saveNotify" style="margin-top:12px">Save preference</button><div class="result" id="notifyResult"></div><div class="note">Review updates are loaded from your VoxChat account when the notification backend is deployed.</div><p id="promotionUnread" class="muted">Notifications will appear here.</p><div id="promotionNotificationList"></div></section>
 </main>
 <script>
 (()=>{const $=id=>document.getElementById(id),key='vox_professional_workspace';let data={business:null,drafts:[],notify:true};try{data={...data,...JSON.parse(localStorage.getItem(key)||'{}')}}catch(e){}const save=()=>localStorage.setItem(key,JSON.stringify(data));function show(id,msg){$(id).textContent=msg;$(id).style.display='block'}function render(){ $('draftCount').textContent=data.drafts.length;$('bizStatus').textContent=data.business?'Saved':'Not set up';$('drafts').innerHTML=data.drafts.length?data.drafts.map((d,i)=>'<div class="draft"><b>'+safe(d.name)+'</b> <span class="pill">Draft · not live</span><p class="muted">'+safe(d.goal)+' · '+safe(d.country)+' · '+safe(d.budget+' '+d.currency+'/day')+' · '+d.days+' days</p><button class="btn alt" data-remove="'+i+'">Delete draft</button></div>').join(''):'<p class="muted">No campaign drafts yet.</p>';document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{data.drafts.splice(Number(b.dataset.remove),1);save();render()})}function safe(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -42,4 +42,54 @@ $('saveAd').onclick=()=>{const name=$('adName').value.trim(),content=$('adConten
 $('promoNotify').checked=data.notify!==false;$('saveNotify').onclick=()=>{data.notify=$('promoNotify').checked;save();show('notifyResult','Your notification preference is saved on this device.')};
 if(data.business){$('bizName').value=data.business.name||'';$('bizCategory').value=data.business.category||'Other';$('bizCountry').value=data.business.country||'';$('bizAbout').value=data.business.about||'';$('bizContact').value=data.business.contact||''}render();if(location.hash==='#ads')document.querySelector('[data-tab="ads"]').click();if(location.hash==='#insights')document.querySelector('[data-tab="insights"]').click();if(location.hash==='#business')document.querySelector('[data-tab="business"]').click();
 })();
+</script><script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {getFirestore,doc,getDoc,collection,query,where,orderBy,limit,getDocs,onSnapshot,updateDoc} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js';
+const config={apiKey:'AIzaSyDrXDoTsRUP6GYDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',storageBucket:'voxchat-813d2.firebasestorage.app',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'};
+const app=initializeApp(config),auth=getAuth(app),db=getFirestore(app),functions=getFunctions(app,'europe-west1');
+const $=id=>document.getElementById(id);let currentUser=null,stopNotifications=null;
+const saveBusinessPage=httpsCallable(functions,'saveBusinessPage');
+const submitPromotion=httpsCallable(functions,'submitPromotion');
+function notice(id,msg){const el=$(id);if(el){el.textContent=msg;el.style.display='block'}}
+function safe(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
+function fail(id,error){notice(id,error?.message||'Unable to save. Please try again.')}
+function renderPromotions(rows){const el=$('drafts');if(!el)return;el.innerHTML=rows.length?rows.map(d=>'<div class="draft"><b>'+safe(d.name)+'</b> <span class="pill">'+safe(d.status||'pending_review')+'</span><p class="muted">'+safe(d.goal)+' · '+safe(d.country)+' · '+safe(d.dailyBudget+' '+d.currency+'/day')+' · '+safe(d.durationDays)+' days</p><p class="muted">'+safe(d.deliveryStatus||'not_delivering')+'</p></div>').join(''):'<p class="muted">No campaigns submitted yet.</p>';$('draftCount').textContent=rows.length}
+function renderNotifications(rows){const el=$('promotionNotificationList');if(!el)return;el.innerHTML=rows.length?rows.map(n=>'<div class="draft"><b>'+safe(n.title)+'</b><p class="muted">'+safe(n.body)+'</p><span class="pill">'+(n.read?'Read':'New')+'</span> '+(!n.read?'<button class="btn alt" data-read="'+safe(n.id)+'">Mark read</button>':'')+'</div>').join(''):'<p class="muted">No promotion notifications yet.</p>';el.querySelectorAll('[data-read]').forEach(b=>b.onclick=()=>updateDoc(doc(db,'promotionNotifications',b.dataset.read),{read:true}).catch(e=>alert(e.message)))}
+function renderBusinessDirectory(rows){const el=$('businessDirectory');if(!el)return;el.innerHTML=rows.length?rows.map(d=>'<div class="draft"><b>'+safe(d.name)+'</b> <span class="pill">'+safe(d.category)+'</span><p class="muted">'+safe(d.country)+' · '+safe(d.about)+'</p>'+(d.publicContact?'<p>'+safe(d.publicContact)+'</p>':'')+'</div>').join(''):'<p class="muted">No published business pages yet.</p>'}
+onAuthStateChanged(auth,async user=>{
+ currentUser=user;
+ if(!user){notice('bizResult','Sign in to your VoxChat account to save business pages, submit campaigns and receive review notifications.');notice('adResult','Please sign in first.');return}
+ try{
+  const page=await getDoc(doc(db,'businessPages',user.uid));
+  if(page.exists()){const d=page.data();$('bizName').value=d.name||'';$('bizCategory').value=d.category||'Other';$('bizCountry').value=d.country||'';$('bizAbout').value=d.about||'';$('bizContact').value=d.publicContact||'';$('bizStatus').textContent=d.status||'Pending review'}
+  const [campaigns,pages]=await Promise.all([
+   getDocs(query(collection(db,'promotions'),where('ownerUid','==',user.uid),orderBy('createdAt','desc'),limit(50))),
+   getDocs(query(collection(db,'businessPages'),where('status','==','published'),limit(40)))
+  ]);
+  renderPromotions(campaigns.docs.map(x=>({id:x.id,...x.data()})));
+  renderBusinessDirectory(pages.docs.map(x=>x.data()));
+  if(stopNotifications)stopNotifications();
+  stopNotifications=onSnapshot(query(collection(db,'promotionNotifications'),where('ownerUid','==',user.uid),orderBy('createdAt','desc'),limit(30)),snap=>{
+   const rows=snap.docs.map(x=>({id:x.id,...x.data()}));renderNotifications(rows);
+   const unread=rows.filter(x=>!x.read).length;
+   const badge=$('promotionUnread');if(badge)badge.textContent=unread?unread+' new':'No new notifications';
+  },err=>notice('notifyResult','Notification loading error: '+err.message));
+ }catch(e){notice('bizResult','Could not load your professional account: '+e.message)}
+});
+$('saveBusiness').onclick=async()=>{
+ if(!currentUser)return notice('bizResult','Sign in first to save your business page.');
+ const btn=$('saveBusiness');btn.disabled=true;
+ try{const result=await saveBusinessPage({name:$('bizName').value,category:$('bizCategory').value,country:$('bizCountry').value,about:$('bizAbout').value,contact:$('bizContact').value});notice('bizResult',result.data.message+' Status: '+result.data.status+'.');$('bizStatus').textContent=result.data.status}
+ catch(e){fail('bizResult',e)}finally{btn.disabled=false}
+};
+$('saveAd').onclick=async()=>{
+ if(!currentUser)return notice('adResult','Sign in first to submit a campaign.');
+ const name=$('adName').value.trim(),content=$('adContent').value.trim(),budget=Number($('adBudget').value);
+ if(!name||!content||!budget||budget<1)return alert('Enter a campaign name, what you are promoting and a valid daily budget.');
+ const btn=$('saveAd');btn.disabled=true;
+ try{const result=await submitPromotion({name,content,goal:$('adGoal').value,country:$('adCountry').value.trim()||'Worldwide',age:$('adAge').value,interests:$('adInterests').value,budget,currency:$('adCurrency').value,days:Number($('adDays').value)});notice('adResult',result.data.message);const q=await getDocs(query(collection(db,'promotions'),where('ownerUid','==',currentUser.uid),orderBy('createdAt','desc'),limit(50)));renderPromotions(q.docs.map(x=>({id:x.id,...x.data()})))}
+ catch(e){fail('adResult',e)}finally{btn.disabled=false}
+};
 </script><script src="nav.js"></script></body></html>

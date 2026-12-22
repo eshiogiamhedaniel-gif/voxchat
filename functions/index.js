@@ -396,3 +396,92 @@ exports.paystackWebhook = onRequest({region: REGION, secrets: [PAYSTACK_SECRET_K
     return res.status(500).send('Webhook processing failed');
   }
 });
+
+
+// Page social feed: authenticated publishing, discovery, following, reactions and comments.
+exports.createPagePost = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid = signedIn(request), d = request.data || {};
+  const content = required(d.content, 'Post text', 3000);
+  const mediaUrl = text(d.mediaUrl, 1500);
+  if (mediaUrl && !/^https:\/\//i.test(mediaUrl)) throw new HttpsError('invalid-argument', 'Post media must use HTTPS.');
+  const profile = await db.doc('users/' + uid).get();
+  const u = profile.exists ? profile.data() : {};
+  const ref = await db.collection('pagePosts').add({
+    ownerUid: uid, authorName: text(u.name || u.displayName || u.fullName || 'VoxChat user', 80),
+    authorPhoto: text(u.photoURL || u.photoUrl || u.profilePhoto || '', 1000),
+    content, mediaUrl, reactionCount: 0, commentCount: 0, shareCount: 0,
+    createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
+  });
+  return {ok:true, postId:ref.id};
+});
+
+exports.getPageFeed = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  signedIn(request);
+  const snap = await db.collection('pagePosts').orderBy('createdAt','desc').limit(50).get();
+  const posts = [];
+  for (const docSnap of snap.docs) {
+    const d = docSnap.data();
+    posts.push({id:docSnap.id, ownerUid:d.ownerUid, authorName:d.authorName || 'VoxChat user',
+      authorPhoto:d.authorPhoto || '', content:d.content || '', mediaUrl:d.mediaUrl || '',
+      reactionCount:Number(d.reactionCount||0), commentCount:Number(d.commentCount||0),
+      shareCount:Number(d.shareCount||0), createdAt:d.createdAt?.toMillis?.() || 0});
+  }
+  return {posts};
+});
+
+exports.reactToPagePost = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid=signedIn(request), id=required(request.data?.postId,'Post ID',140);
+  const reaction=text(request.data?.reaction || 'like',20);
+  if (!['like','love','haha','wow','sad','angry'].includes(reaction)) throw new HttpsError('invalid-argument','Unsupported reaction.');
+  const postRef=db.doc('pagePosts/'+id), reactionRef=postRef.collection('reactions').doc(uid);
+  await db.runTransaction(async tx=>{
+    const post=await tx.get(postRef); if(!post.exists) throw new HttpsError('not-found','Post not found.');
+    const old=await tx.get(reactionRef);
+    if(old.exists && old.data().reaction===reaction){tx.delete(reactionRef);tx.update(postRef,{reactionCount:FieldValue.increment(-1)});}
+    else {tx.set(reactionRef,{ownerUid:uid,reaction,createdAt:FieldValue.serverTimestamp()});if(!old.exists)tx.update(postRef,{reactionCount:FieldValue.increment(1)});}
+  });
+  return {ok:true};
+});
+
+exports.addPageComment = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid=signedIn(request), id=required(request.data?.postId,'Post ID',140);
+  const content=required(request.data?.content,'Comment',1000);
+  const postRef=db.doc('pagePosts/'+id), profile=await db.doc('users/'+uid).get(), u=profile.exists?profile.data():{};
+  await db.runTransaction(async tx=>{
+    const post=await tx.get(postRef);if(!post.exists)throw new HttpsError('not-found','Post not found.');
+    const commentRef=postRef.collection('comments').doc();
+    tx.set(commentRef,{ownerUid:uid,authorName:text(u.name||u.displayName||u.fullName||'VoxChat user',80),content,createdAt:FieldValue.serverTimestamp()});
+    tx.update(postRef,{commentCount:FieldValue.increment(1)});
+  });
+  return {ok:true};
+});
+
+exports.getPageComments = onCall({region: REGION, enforceAppCheck: false}, async (request)=>{
+  signedIn(request);const id=required(request.data?.postId,'Post ID',140);
+  const snap=await db.collection('pagePosts').doc(id).collection('comments').orderBy('createdAt','asc').limit(100).get();
+  return {comments:snap.docs.map(x=>({id:x.id,authorName:x.data().authorName||'VoxChat user',content:x.data().content||'',createdAt:x.data().createdAt?.toMillis?.()||0}))};
+});
+
+exports.followPageUser = onCall({region: REGION, enforceAppCheck: false}, async (request)=>{
+  const uid=signedIn(request), target=required(request.data?.targetUid,'User ID',128);
+  if(uid===target)throw new HttpsError('failed-precondition','You cannot follow yourself.');
+  const targetSnap=await db.doc('users/'+target).get();if(!targetSnap.exists)throw new HttpsError('not-found','User not found.');
+  const ref=db.doc('pageFollows/'+uid+'_'+target), snap=await ref.get();
+  if(snap.exists){await ref.delete();return {following:false};}
+  await ref.set({followerUid:uid,followingUid:target,createdAt:FieldValue.serverTimestamp()});
+  return {following:true};
+});
+
+exports.discoverPageUsers = onCall({region: REGION, enforceAppCheck: false}, async (request)=>{
+  const uid=signedIn(request), term=text(request.data?.search,80).toLowerCase();
+  const snap=await db.collection('users').limit(100).get();
+  const users=[];
+  for(const d of snap.docs){if(d.id===uid)continue;const u=d.data();
+    const name=text(u.name||u.displayName||u.fullName||'',80);
+    if(!name || (term && !name.toLowerCase().includes(term)))continue;
+    const follow=await db.doc('pageFollows/'+uid+'_'+d.id).get();
+    users.push({uid:d.id,name,photo:text(u.photoURL||u.photoUrl||u.profilePhoto||'',1000),following:follow.exists});
+    if(users.length>=30)break;
+  }
+  return {users};
+});

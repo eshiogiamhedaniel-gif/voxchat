@@ -98,16 +98,16 @@ async function loadSponsored(country=''){
 }
 \nfunction draw(){
  const allowed=new Set([me,...contacts.map(c=>clean(c.phone))]);
- const mine=statuses.filter(s=>allowed.has(clean(s.owner)));
+ const mine=statuses.filter(s=>allowed.has(clean(s.owner||s.phone)));
  const latest={};
- mine.forEach(s=>{if(!latest[s.owner])latest[s.owner]=s});
+ mine.forEach(s=>{const owner=s.owner||s.phone;if(!latest[owner])latest[owner]=s});
  let html=`<div class="person" id="addCard">
   <div class="thumb" style="border-color:#2a3942"><span class="plus">＋</span></div>
   <small>Add status</small></div>`;
  Object.values(latest).forEach(s=>{
   html+=`<div class="person" data-id="${s.id}">
-   <div class="thumb">${s.image?`<img src="${s.image}">`:`<span>${esc(s.text||'Status')}</span>`}</div>
-   <small>${esc(nameOf(s.owner))}</small></div>`;
+   <div class="thumb">${(s.image||s.media)?`<img src="${s.image||s.media}">`:`<span>${esc(s.text||'Status')}</span>`}</div>
+   <small>${esc(nameOf(s.owner||s.phone))}</small></div>`;
  });
  if(!Object.keys(latest).length)
   html+='<p class="muted">No status from stored numbers yet.</p>';
@@ -151,8 +151,8 @@ $('post').onclick=async()=>{
 function openViewer(s){
  if(!s)return;current=s;
  $('viewer').style.display='flex';
- $('vname').textContent=nameOf(s.owner);
- $('vbody').innerHTML=s.image?`<img src="${s.image}">`:esc(s.text||'Status');
+ $('vname').textContent=nameOf(s.owner||s.phone);
+ $('vbody').innerHTML=(s.image||s.media)?(s.mediaType==='video'?`<video src="${s.media}" controls playsinline style="max-width:100%;max-height:100%"></video>`:s.mediaType==='audio'?`<audio src="${s.media}" controls></audio>`:`<img src="${s.image||s.media}" style="max-width:100%;max-height:100%;object-fit:contain">`):esc(s.text||'Status');
  if(unsubReact)unsubReact();
  unsubReact=onSnapshot(collection(db,'statuses',s.id,'reactions'),snap=>{
   let likes=0,myLike=false,myEmoji='',counts={};

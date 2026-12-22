@@ -81,6 +81,58 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
 });
 
 
+// Return approved, paid campaigns to authenticated VoxChat placements.
+// The app must call this from its feed/profile/business surfaces to display ads.
+exports.getSponsoredCampaigns = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  signedIn(request);
+  const country = text(request.data && request.data.country, 100).toLowerCase();
+  const snap = await db.collection('promotions')
+    .where('status', '==', 'approved')
+    .where('paymentStatus', '==', 'paid')
+    .limit(100).get();
+  const now = Date.now();
+  const rows = snap.docs.map(docSnap => ({id: docSnap.id, ...docSnap.data()}))
+    .filter(c => {
+      const target = text(c.country || 'Worldwide', 100).toLowerCase();
+      const paidAt = c.paidAt && c.paidAt.toMillis ? c.paidAt.toMillis() : 0;
+      const startsAt = c.startsAt && c.startsAt.toMillis ? c.startsAt.toMillis() : paidAt;
+      const endsAt = c.endsAt && c.endsAt.toMillis ? c.endsAt.toMillis() : (startsAt + Number(c.durationDays || 0) * 86400000);
+      const countryMatch = !country || target === 'worldwide' || target === country;
+      return countryMatch && startsAt <= now && endsAt > now && c.deliveryStatus !== 'paused';
+    }).slice(0, 10);
+  return {campaigns: rows.map(c => ({
+    id: c.id, name: c.name, content: c.content, goal: c.goal,
+    campaignType: c.campaignType || 'business', destinationUrl: c.destinationUrl || '',
+    country: c.country || 'Worldwide'
+  }))};
+});
+
+exports.recordPromotionEvent = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const viewerUid = signedIn(request);
+  const campaignId = required(request.data && request.data.campaignId, 'Campaign ID', 140);
+  const eventType = text(request.data && request.data.eventType, 20);
+  if (!['impression','click'].includes(eventType))
+    throw new HttpsError('invalid-argument', 'Event must be impression or click.');
+  const campaignRef = db.doc('promotions/' + campaignId);
+  const campaignSnap = await campaignRef.get();
+  if (!campaignSnap.exists) throw new HttpsError('not-found', 'Campaign not found.');
+  const campaign = campaignSnap.data();
+  if (campaign.status !== 'approved' || campaign.paymentStatus !== 'paid')
+    throw new HttpsError('failed-precondition', 'This campaign is not eligible for delivery.');
+  if (campaign.ownerUid === viewerUid)
+    throw new HttpsError('permission-denied', 'Campaign owners cannot count their own ad activity.');
+  const eventRef = db.collection('promotionEvents').doc();
+  const countField = eventType === 'impression' ? 'impressions' : 'clicks';
+  await db.runTransaction(async tx => {
+    tx.create(eventRef, {campaignId, ownerUid: campaign.ownerUid, viewerUid, eventType,
+      createdAt: FieldValue.serverTimestamp()});
+    tx.set(campaignRef, {[countField]: FieldValue.increment(1),
+      deliveryStatus: 'active', updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+  });
+  return {ok: true};
+});
+
+
 exports.reviewBusinessPage = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
   const uid = signedIn(request);
   if (!(await isAdmin(uid))) throw new HttpsError('permission-denied', 'Only VoxChat administrators can review business pages.');

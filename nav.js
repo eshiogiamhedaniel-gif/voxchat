@@ -1,3 +1,23 @@
+// Device app lock: require the locally configured PIN once per browser tab session.
+(async()=>{
+ try{
+  const path=location.pathname;
+  if(path.endsWith('settings.html')||path.endsWith('index.html'))return;
+  const saved=localStorage.getItem('vox_device_pin_hash');
+  if(!saved||sessionStorage.getItem('vox_app_unlocked')==='1')return;
+  let ok=false;
+  for(let attempt=0;attempt<3&&!ok;attempt++){
+   const pin=prompt('🔒 VoxChat is locked. Enter your 6-digit device PIN:');
+   if(pin===null)break;
+   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pin));
+   const hash=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('');
+   ok=hash===saved;
+   if(!ok)alert('Incorrect PIN.');
+  }
+  if(ok)sessionStorage.setItem('vox_app_unlocked','1');
+  else location.replace('index.html');
+ }catch(e){location.replace('index.html')}
+})();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});
 const mf=document.createElement('link');mf.rel='manifest';mf.href='manifest.json';document.head.appendChild(mf);
 document.body.insertAdjacentHTML('beforeend',`<style>#voxIncoming{display:none;position:fixed;inset:0;background:#08131b;color:#fff;z-index:999999;text-align:center;padding:18vh 22px 20px;font:16px Arial}.voxVbtn{border:0;border-radius:28px;padding:15px 24px;margin:22px 7px;font-weight:bold;font-size:16px;color:#fff}</style><div id="voxIncoming"><div style="font-size:58px">📞</div><h2 id="voxCaller">Incoming VoxChat call</h2><p>Someone is calling you</p><button class="voxVbtn" id="voxReject" style="background:#e53935">Reject</button><button class="voxVbtn" id="voxAccept" style="background:#00a884">Accept</button></div>

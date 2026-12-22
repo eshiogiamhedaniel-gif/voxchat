@@ -29,11 +29,13 @@ catch(e){$('err').textContent=e.message}};}
 function home(){myPhone=user.email.split('@')[0];
 main.innerHTML=`
 <div class="card"><h3>My status</h3>
-<input id="text" placeholder="Write status...">
+<input id="text" maxlength="280" placeholder="Write status... (max 280 characters)">
+<div class="muted" id="count">0/280</div>
 <button class="btn" id="post">Post status</button>
 <p id="msg" class="muted"></p></div>
 <div class="card"><h3>Recent updates</h3><div id="list">Loading...</div></div>`;
-$('post').onclick=async()=>{const t=$('text').value.trim();if(!t)return;
+$('text').oninput=()=>{$('count').textContent=$('text').value.length+'/280'};
+$('post').onclick=async()=>{const t=$('text').value.trim();if(!t){$('msg').textContent='Write something before posting.';return;}if(t.length>280){$('msg').textContent='Status must be 280 characters or fewer.';return;}
  try{await addDoc(collection(db,'statuses'),
  {phone:myPhone,name:user.displayName||myPhone,text:t,createdAt:serverTimestamp()});
  $('text').value='';$('msg').textContent='Posted ✅';}
@@ -42,7 +44,7 @@ onSnapshot(query(collection(db,'statuses'),orderBy('createdAt','desc')),
 s=>{let html='';s.forEach(d=>{const m=d.data();
  html+=`<div class="status"><div class="avatar">${esc((m.name||'?')[0]).toUpperCase()}</div>
  <div><b>${esc(m.name)}</b><br><span class="muted">+${esc(m.phone)}</span>
- <div>${esc(m.text)}</div></div></div>`;});
+ <div>${esc(m.text)}</div><div class="muted">${m.createdAt?.toDate?esc(m.createdAt.toDate().toLocaleString()):''}</div></div></div>`;});
  $('list').innerHTML=html||'<p class="muted">No status yet. Post first one.</p>';},
 e=>{$('list').innerHTML='Error: '+e.message});}
 let done=false;

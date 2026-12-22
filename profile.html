@@ -14,7 +14,6 @@ input,textarea{width:100%;background:#0b141a;color:#fff;border:1px solid #ffffff
 <div class="card center"><img class="avatar" id="avatar" alt="Profile photo" src=""><h2 id="name">Loading profile…</h2><p class="muted" id="status">Connecting to VoxChat</p>
 <label class="photoBtn" for="photoInput">Change profile photo</label><input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp"></div>
 <div class="card center"><button class="btn secondary" id="shareProfile">Share my public profile</button><p class="muted" id="shareProfileResult"></p></div>
-<div class="card" id="profilePromotion"><b>🚀 Profile promotion</b><p class="muted" id="profilePromotionText">Checking your profile promotion…</p><a href="promote.html#ads" style="color:#00a884">Open professional dashboard</a></div>
 <div class="card"><div class="field"><label>PHONE NUMBER</label><div class="value" id="phone">—</div></div><div class="field"><label>EMAIL ADDRESS</label><div class="value" id="email">—</div></div><div class="field"><label>ACCOUNT STATUS</label><div class="value" id="accountStatus">—</div></div></div>
 <div class="card"><label for="newName">DISPLAY NAME</label><input id="newName" maxlength="50" placeholder="Your name">
 <label for="about" style="margin-top:16px">ABOUT</label><textarea id="about" maxlength="139" placeholder="Tell people a little about yourself"></textarea>
@@ -26,9 +25,8 @@ import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-ap
 import{getAuth,onAuthStateChanged,signOut,sendPasswordResetEmail,RecaptchaVerifier,linkWithPhoneNumber}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import{getFirestore,doc,getDoc,getDocs,query,collection,where,setDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import{getStorage,ref,uploadBytes,getDownloadURL}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
-import{getFunctions,httpsCallable}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',storageBucket:'voxchat-813d2.firebasestorage.app',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),db=getFirestore(app),storage=getStorage(app),functions=getFunctions(app,'europe-west1'),getMyProfilePromotion=httpsCallable(functions,'getMyProfilePromotion'),$=id=>document.getElementById(id);let current=null,profile={},phone='',avatarUrl='',confirmation=null,recaptcha=null;
+const auth=getAuth(app),db=getFirestore(app),storage=getStorage(app) ,$=id=>document.getElementById(id);let current=null,profile={},phone='',avatarUrl='',confirmation=null,recaptcha=null;
 const clean=p=>{const digits=String(p||'').replace(/\D/g,'');return digits.startsWith('0')?'234'+digits.slice(1):digits};
 function showPhoto(url,name){if(url){$('avatar').src=url;$('avatar').style.background='transparent'}else{$('avatar').removeAttribute('src');$('avatar').style.background='linear-gradient(135deg,#7047ff,#00a884)';$('avatar').alt=(name||'V').charAt(0).toUpperCase()}}
 onAuthStateChanged(auth,async user=>{
@@ -37,7 +35,6 @@ onAuthStateChanged(auth,async user=>{
  if(!profile.number&&!profile.phone&&!profile.phoneNumber){const q=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));if(!q.empty)profile={...profile,...q.docs[0].data()};}
  phone=clean(profile.number||profile.phone||profile.phoneNumber||user.phoneNumber||(localStorage.getItem('voxuid')===user.uid?localStorage.getItem('voxnumber'):''));
  if(phone){const p=await getDoc(doc(db,'users',phone));if(p.exists())profile={...profile,...p.data()};}
- try{const promo=await getMyProfilePromotion({});const c=promo.data?.campaign;if(c){$('profilePromotionText').textContent=c.status==='approved'&&c.paymentStatus==='paid'?'Your profile promotion is approved and paid. Delivery status: '+(c.deliveryStatus||'queued')+'.':'Your latest profile promotion: '+c.status+' · payment: '+c.paymentStatus+'.'}else{$('profilePromotionText').textContent='No profile promotion yet. Create one from the professional dashboard.';}}catch(e){$('profilePromotionText').textContent='Promotion details are temporarily unavailable.';}
  const name=profile.name||user.displayName||'VoxChat user';avatarUrl=profile.photoURL||profile.avatarUrl||'';$('verifyPhone').textContent=profile.phoneVerified?'Phone number verified ✓':'Verify phone by SMS';$('verifyPhone').disabled=!!profile.phoneVerified;
  $('name').textContent=name;showPhoto(avatarUrl,name);$('status').textContent='Your VoxChat account';$('phone').textContent=phone?'+'+phone:'Not set';$('email').textContent=user.email||'Not available';$('accountStatus').textContent=profile.status||'active';
  $('newName').value=name;$('about').value=profile.about||'';localStorage.setItem('voxuid',user.uid);if(phone)localStorage.setItem('voxnumber',phone);localStorage.setItem('voxname',name);

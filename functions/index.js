@@ -404,7 +404,9 @@ exports.createPagePost = onCall({region: REGION, enforceAppCheck: false}, async 
   const content = text(d.content, 3000);
   const mediaUrl = text(d.mediaUrl, 1500);
   const mediaType = text(d.mediaType, 10);
-  if (!content && !mediaUrl) throw new HttpsError('invalid-argument', 'Write text or attach a photo/video.');
+  const mediaItems = Array.isArray(d.mediaItems) ? d.mediaItems.slice(0,5).map(m=>({url:text(m.url,1500),type:text(m.type,10)})) : [];
+  if (!content && !mediaUrl && !mediaItems.length) throw new HttpsError('invalid-argument', 'Write text or attach a photo/video.');
+  if (mediaItems.some(m=>!/^https:\/\//i.test(m.url)||!['image','video'].includes(m.type))) throw new HttpsError('invalid-argument','Attach valid HTTPS photos/videos.');
   if (mediaUrl && !/^https:\/\//i.test(mediaUrl)) throw new HttpsError('invalid-argument', 'Post media must use HTTPS.');
   if (mediaUrl && !['image','video'].includes(mediaType)) throw new HttpsError('invalid-argument', 'Choose a valid image or video attachment.');
   if (!mediaUrl && mediaType) throw new HttpsError('invalid-argument', 'Media type requires an uploaded file.');
@@ -413,7 +415,7 @@ exports.createPagePost = onCall({region: REGION, enforceAppCheck: false}, async 
   const ref = await db.collection('pagePosts').add({
     ownerUid: uid, authorName: text(u.name || u.displayName || u.fullName || 'VoxChat user', 80),
     authorPhoto: text(u.photoURL || u.photoUrl || u.profilePhoto || '', 1000),
-    content, mediaUrl, mediaType, reactionCount: 0, commentCount: 0, shareCount: 0,
+    content, mediaUrl, mediaType, mediaItems, reactionCount: 0, commentCount: 0, shareCount: 0,
     createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
   });
   return {ok:true, postId:ref.id};
@@ -426,7 +428,7 @@ exports.getPageFeed = onCall({region: REGION, enforceAppCheck: false}, async (re
   for (const docSnap of snap.docs) {
     const d = docSnap.data();
     posts.push({id:docSnap.id, ownerUid:d.ownerUid, authorName:d.authorName || 'VoxChat user',
-      authorPhoto:d.authorPhoto || '', content:d.content || '', mediaUrl:d.mediaUrl || '', mediaType:d.mediaType || '',
+      authorPhoto:d.authorPhoto || '', content:d.content || '', mediaUrl:d.mediaUrl || '', mediaType:d.mediaType || '', mediaItems:Array.isArray(d.mediaItems)?d.mediaItems:[],
       reactionCount:Number(d.reactionCount||0), commentCount:Number(d.commentCount||0),
       shareCount:Number(d.shareCount||0), createdAt:d.createdAt?.toMillis?.() || 0});
   }
@@ -508,4 +510,26 @@ exports.notifyPageFollow = onDocumentCreated({region: REGION, document: 'pageFol
   await db.collection('userNotifications').add({ownerUid:follow.followingUid,type:'page_follow',
     title:'You have a new follower',body:text(u.name||u.displayName||'Someone',80)+' started following you.',
     read:false,createdAt:FieldValue.serverTimestamp()});
+});
+
+exports.sharePagePost = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid=signedIn(request), id=required(request.data?.postId,'Post ID',140);
+  const postRef=db.doc('pagePosts/'+id), snap=await postRef.get();
+  if(!snap.exists) throw new HttpsError('not-found','Post not found.');
+  await postRef.update({shareCount:FieldValue.increment(1),updatedAt:FieldValue.serverTimestamp()});
+  const ownerUid=snap.data().ownerUid;
+  if(ownerUid && ownerUid!==uid) await db.collection('userNotifications').add({
+    ownerUid,type:'page_share',title:'Your post was shared',body:'Someone shared your Page post.',
+    postId:id,read:false,createdAt:FieldValue.serverTimestamp()
+  });
+  return {ok:true};
+});
+exports.notifyPageReaction = onDocumentCreated({region: REGION, document: 'pagePosts/{postId}/reactions/{userId}'}, async (event) => {
+  const reaction=event.data?.data(); if(!reaction) return;
+  const post=await db.doc('pagePosts/'+event.params.postId).get(); if(!post.exists) return;
+  const ownerUid=post.data().ownerUid;
+  if(!ownerUid || ownerUid===reaction.ownerUid) return;
+  await db.collection('userNotifications').add({ownerUid,type:'page_reaction',
+    title:'New reaction on your post',body:'Someone reacted to your Page post.',
+    postId:event.params.postId,read:false,createdAt:FieldValue.serverTimestamp()});
 });

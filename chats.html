@@ -271,7 +271,19 @@ onAuthStateChanged(auth,async u=>{
    if(!matches.empty)profile={...profile,...matches.docs[0].data()};
   }
   const resolved=clean(profile.number||profile.phone||profile.phoneNumber||u.phoneNumber||cached||'');
-  if(!resolved)throw new Error('Your phone number is not saved. Return to the login page and use Restore account to add it.');
+  if(!resolved){
+   main.innerHTML='<div class="top"><h1>VoxChat</h1></div><section style="padding:22px"><h2>Restore your phone number</h2><p class="muted">Your account is signed in, but its phone number is missing. Add the number registered to your VoxChat account to continue.</p><label for="voxRestoreNumber">Phone number</label><input id="voxRestoreNumber" type="tel" inputmode="tel" placeholder="0803 123 4567" style="display:block;width:100%;padding:14px;margin:10px 0;background:#1f2c34;color:#fff;border:1px solid #52616b;border-radius:10px"><button id="voxRestoreSave" style="padding:14px 20px;background:#00a884;color:white;border:0;border-radius:10px;font-weight:bold">Save number</button><p id="voxRestoreStatus" class="muted"></p><a href="index.html" style="color:#00a884">Back to sign in</a></section>';
+   document.getElementById('voxRestoreSave').onclick=async()=>{
+    const status=document.getElementById('voxRestoreStatus');let n=clean(document.getElementById('voxRestoreNumber').value||'');
+    if(n.length<8||n.length>15){status.textContent='Enter a valid phone number.';return;}
+    const ref=doc(db,'users',n),existing=await getDoc(ref);
+    if(existing.exists()&&existing.data().uid&&existing.data().uid!==u.uid){status.textContent='That number is already linked to another account.';return;}
+    const data={uid:u.uid,number:n,email:u.email||'',status:'active',...(profile.name?{name:profile.name}:{})};
+    try{await setDoc(doc(db,'users',u.uid),data,{merge:true});await setDoc(ref,data,{merge:true});localStorage.setItem('voxnumber',n);localStorage.setItem('voxuid',u.uid);location.reload();}
+    catch(err){status.textContent='Could not save: '+err.message;}
+   };
+   return;
+  }
   const changed=me!==resolved;me=resolved;
   await setDoc(doc(db,'users',u.uid),{uid:u.uid,number:me},{merge:true});
   localStorage.setItem('voxnumber',me);localStorage.setItem('voxuid',u.uid);

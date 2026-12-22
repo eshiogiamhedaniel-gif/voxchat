@@ -1,4 +1,4 @@
-const CACHE='voxchat-v52';
+const CACHE='voxchat-v53';
 const FILES=['./','index.html','chats.html','calls.html','call.html','community.html','communities.html','status.html','updates.html','ai.html','profile.html','admin.html','verify.html','manifest.json','settings.html','promote.html','business.html','public-profile.html','page.html','page-feed.html','nav.js'];
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
@@ -20,12 +20,18 @@ self.addEventListener('fetch',event=>{
  const request=event.request;
  if(request.method!=='GET'||new URL(request.url).origin!==self.location.origin)return;
  event.respondWith((async()=>{
+  const cache=await caches.open(CACHE);
+  // Open cached app pages immediately; refresh their cache in the background.
+  if(request.mode==='navigate'){
+   const cached=await caches.match(request);
+   if(cached){
+    fetch(request,{cache:'no-store'}).then(response=>{if(response&&response.ok)cache.put(request,response.clone()).catch(()=>{});}).catch(()=>{});
+    return cached;
+   }
+  }
   try{
    const response=await fetch(request,{cache:'no-store'});
-   if(response&&response.ok){
-    const cache=await caches.open(CACHE);
-    cache.put(request,response.clone()).catch(()=>{});
-   }
+   if(response&&response.ok)cache.put(request,response.clone()).catch(()=>{});
    return response;
   }catch(error){
    const cached=await caches.match(request);

@@ -22,11 +22,11 @@ import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.
 import{getFirestore,collection,doc,getDoc,getDocs,query,where,setDoc,deleteDoc,onSnapshot,serverTimestamp,addDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import{getFunctions,httpsCallable}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),db=getFirestore(app),functions=getFunctions(app,'europe-west1'),adminFindUser=httpsCallable(functions,'adminFindUser'),adminSetUserStatus=httpsCallable(functions,'adminSetUserStatus'),adminDeleteUser=httpsCallable(functions,'adminDeleteUser'),adminSetRole=httpsCallable(functions,'adminSetRole'),main=document.getElementById('main');
+const auth=getAuth(app),db=getFirestore(app),functions=getFunctions(app,'europe-west1'),adminFindUser=httpsCallable(functions,'adminFindUser'),adminSetUserStatus=httpsCallable(functions,'adminSetUserStatus'),adminDeleteUser=httpsCallable(functions,'adminDeleteUser'),adminSetRole=httpsCallable(functions,'adminSetRole'),getPendingPromotions=httpsCallable(functions,'getPendingPromotions'),reviewPromotion=httpsCallable(functions,'reviewPromotion'),main=document.getElementById('main');
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const when=t=>t?.toDate?t.toDate().toLocaleString():'—';
 const norm=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
-let me='',users=[],reports=[],tab='users',search='',isSuper=false;
+let me='',users=[],reports=[],campaigns=[],tab='users',search='',isSuper=false;
 async function checkAdmin(u){
  me=norm(localStorage.getItem('voxnumber')||localStorage.getItem('voxNumber')||u.phoneNumber||(u.email||'').split('@')[0]);
  if(!me){
@@ -86,6 +86,19 @@ window.adminNotice=id=>sendNotice(users.find(u=>u.id==id)||{id});
 window.adminDelete=id=>deleteAccount(users.find(u=>u.id==id)||{id});
 window.delReport=async id=>{if(confirm('Delete this report?'))await deleteDoc(doc(db,'reports',id))};
 window.banReported=id=>setStatus(users.find(x=>x.id==id)||{id},'banned');
+async function loadCampaigns(){
+ try{const r=await getPendingPromotions({});campaigns=r.data.campaigns||[];render()}
+ catch(e){main.innerHTML='<div class="card">Could not load paid campaigns: '+esc(e.message)+'</div>'}
+}
+async function decideCampaign(id,decision){
+ const c=campaigns.find(x=>x.id===id);if(!c)return;
+ const reason=prompt((decision==='approved'?'Approval':'Rejection')+' note for '+c.name+':');if(reason===null)return;
+ if(decision==='rejected'&&!reason.trim())return alert('A reason is required when rejecting a paid campaign.');
+ if(!confirm((decision==='approved'?'Approve':'Reject')+' this paid campaign?'))return;
+ try{await reviewPromotion({campaignId:id,decision,reason:reason.trim()});alert('Campaign '+decision+'.');await loadCampaigns()}
+ catch(e){alert(e.message||'Campaign review failed.')}
+}
+window.reviewCampaign=(id,d)=>decideCampaign(id,d);
 async function manageAdmin(){
  if(!isSuper)return alert('Only the Super Admin can appoint or remove administrators.');
  const queryText=prompt('Enter the exact VoxChat phone number or Firebase UID of the person:');if(!queryText||!queryText.trim())return;
@@ -116,6 +129,10 @@ function render(){
   <button onclick="delReport('${r.id}')">Dismiss</button></div></div>`).join('')
   :'<p class="muted" style="padding:16px">No report yet ✅</p>';
  }
+ if(tab==='ads'){
+  body='<div class="card"><h3>📢 Ads & Boosts approval queue</h3><p class="muted">Only campaigns with verified payment are shown here. Campaigns stay hidden until an administrator approves them.</p><div class="row"><button class="green" id="refreshCampaigns">Refresh queue</button></div></div>'+
+   (campaigns.length?campaigns.map(c=>'<div class="card"><h3>'+esc(c.name)+'</h3><div class="muted">'+esc(c.campaignType)+' · '+esc(c.country)+' · '+esc(c.durationDays)+' day(s)<br>Budget: '+esc(c.totalBudget)+' '+esc(c.currency)+'<br>Payment: '+esc(c.paymentStatus)+'</div><p>'+esc(c.content)+'</p><p class="muted">Goal: '+esc(c.goal)+'</p><div class="row"><button class="green" onclick="reviewCampaign(\''+c.id+'\',\'approved\')">Approve</button><button class="red" onclick="reviewCampaign(\''+c.id+'\',\'rejected\')">Reject</button></div></div>').join(''):'<p class="muted" style="padding:16px">No paid campaigns are awaiting approval.</p>');
+ }
  if(tab==='admins'){
   body=isSuper ? '<div class="card"><h3>👑 Super Admin controls</h3><p class="muted">You have full control. Appoint administrators using an exact phone number or Firebase UID. You can remove administrator access. Super Admin privileges cannot be changed here.</p><div class="row"><button class="green" id="manageAdminBtn">＋ Appoint / remove administrator</button></div></div><div class="card"><h3>Current administrators</h3>'+ (users.filter(u=>u.role==='admin'||u.isAdmin===true).map(u=>'<p>'+esc(u.name||'VoxChat user')+' · +'+esc(u.id)+'</p>').join('')||'<p class="muted">No administrator profiles are visible.</p>')+'</div>' : '<div class="card"><h3>Administrator access</h3><p class="muted">Only the Super Admin can appoint or remove administrators.</p></div>';
  }
@@ -135,14 +152,14 @@ function render(){
  <div class="stat"><b>${online}</b>Online now</div>
  <div class="stat"><b>${suspended}</b>Suspended / banned</div>
  <div class="stat"><b>${reports.length}</b>Reports</div></div>
- <div class="tabs">${[['users','👥 Users'],['activity','📡 Activity'],['suspension','⛔ Suspension'],['reports','🚩 Reports'],['security','🔐 Security'],['admins','👑 Admins']]
+ <div class="tabs">${[['users','👥 Users'],['activity','📡 Activity'],['suspension','⛔ Suspension'],['reports','🚩 Reports'],['security','🔐 Security'],['ads','📢 Ads & Boosts'],['admins','👑 Admins']]
  .map(([k,label])=>`<button class="${tab==k?'on':''}" onclick="setTab('${k}')">${label}</button>`).join('')}</div>${body}`;
- const manage=document.getElementById('manageAdminBtn');if(manage)manage.onclick=manageAdmin;
+ const refresh=document.getElementById('refreshCampaigns');if(refresh)refresh.onclick=loadCampaigns;\n const manage=document.getElementById('manageAdminBtn');if(manage)manage.onclick=manageAdmin;
  const s=document.getElementById('search');
  if(s)s.oninput=()=>{search=s.value.toLowerCase();const pos=s.selectionStart;render();
   const n=document.getElementById('search');n.focus();n.setSelectionRange(pos,pos)};
 }
-window.setTab=t=>{tab=t;render()};
+window.setTab=t=>{tab=t;render();if(t==='ads')loadCampaigns()};
 onAuthStateChanged(auth,u=>{
  if(!u){main.innerHTML='<div class="card"><h3>Login first</h3><p class="muted"><a href="index.html" style="color:#00a884">Go login</a></p></div>';return}
  checkAdmin(u).catch(e=>main.innerHTML='<div class="card">Error: '+esc(e.message)+'</div>');

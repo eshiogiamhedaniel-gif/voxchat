@@ -21,7 +21,7 @@ onAuthStateChanged(auth,async user=>{
   const d=snap.data(),offers=Array.isArray(d.productsServices)?d.productsServices:[];
   let sponsored='';
   try{
-   const result=await getSponsoredCampaigns({country:d.country||''});
+   const result=await getSponsoredCampaigns({country:d.country||'',campaignType:'business',ownerUid:uid});
    const ad=(result.data?.campaigns||[]).find(c=>c.ownerUid===uid&&c.campaignType==='business');
    if(ad){
     sponsored='<section class="card"><small style="color:#69d9c1">SPONSORED BUSINESS</small><h2>'+safe(ad.name)+'</h2><p>'+safe(ad.content)+'</p>'+(ad.destinationUrl?'<p><a style="color:#69d9c1" href="'+safe(ad.destinationUrl)+'" target="_blank" rel="noopener" id="businessAdLink">Learn more</a></p>':'')+'</section>';

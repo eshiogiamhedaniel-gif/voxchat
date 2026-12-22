@@ -176,15 +176,33 @@ recordBtn.onclick=async()=>{
  }catch(e){alert('Microphone access failed: '+(e.message||'Allow microphone permission in browser settings.'));}
 };
 const voiceBtn=document.getElementById('voice');
+async function captureMicForAI(){
+ if(mediaRecorder&&mediaRecorder.state==='recording'){mediaRecorder.stop();voiceBtn.textContent='🎙️ Speak';return;}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){alert('Microphone is unavailable. Allow microphone permission for VoxChat and try again in Chrome.');return;}
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});recordedChunks=[];
+  const mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'audio/webm';
+  mediaRecorder=new MediaRecorder(stream,{mimeType:mime});
+  mediaRecorder.ondataavailable=e=>{if(e.data&&e.data.size)recordedChunks.push(e.data)};
+  mediaRecorder.onstop=()=>{
+   const blob=new Blob(recordedChunks,{type:mediaRecorder.mimeType||'audio/webm'});
+   selected=new File([blob],'voxchat-mic-'+Date.now()+'.webm',{type:blob.type});
+   q.value='Transcribe this audio accurately, then answer any question spoken in it.';
+   q.placeholder='Voice ready — tap send to process';
+   stream.getTracks().forEach(t=>t.stop());voiceBtn.textContent='🎙️ Speak';voiceBtn.classList.remove('listening');
+  };
+  mediaRecorder.start();voiceBtn.textContent='■ Stop';voiceBtn.classList.add('listening');
+ }catch(e){alert('Microphone access failed: '+(e.message||'Allow microphone permission in browser settings.'));}
+}
 if(SpeechRecognition){
  const recognition=new SpeechRecognition();recognition.lang='en-NG';recognition.interimResults=false;recognition.maxAlternatives=1;
  recognition.onstart=()=>voiceBtn.classList.add('listening');
  recognition.onend=()=>voiceBtn.classList.remove('listening');
- recognition.onerror=()=>{voiceBtn.classList.remove('listening');};
+ recognition.onerror=()=>{voiceBtn.classList.remove('listening');captureMicForAI();};
  recognition.onresult=e=>{const spoken=e.results[0][0].transcript;q.value=(q.value+' '+spoken).trim();q.focus();};
  voiceBtn.onclick=()=>{try{recognition.start();}catch(e){recognition.stop();}};
 }else{
- voiceBtn.onclick=()=>alert('Voice input is not supported in this browser. Open VoxChat in the latest Chrome browser.');
+ voiceBtn.onclick=captureMicForAI;
 }
 function speakText(text){
  if(!('speechSynthesis' in window)){alert('Read aloud is not supported in this browser.');return;}

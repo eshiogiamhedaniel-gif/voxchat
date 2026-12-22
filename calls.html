@@ -74,7 +74,7 @@ document.body.addEventListener('click',()=>{
  if(currentCall && $('incoming').style.display==='block')startRing();
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentCall)startRing()});
-window.callNum=(phone,type)=>location.href='call.html?to='+clean(phone)+'&type='+type;
+window.callNum=(phone,type)=>{const number=clean(phone);if(number.length<10){alert('Enter a valid phone number before starting a call.');return;}location.href='call.html?to='+encodeURIComponent(number)+'&type='+(type==='video'?'video':'voice')};
 window.openSheet=()=>{const s=$('sheet');s.style.display='block';
 s.innerHTML=`<h3>Save number</h3><input id="cname" placeholder="Person name">
 <input id="cphone" type="tel" placeholder="Phone number e.g. 0803...">
@@ -125,7 +125,7 @@ function showIncoming(found){
  box.style.display='block';
  box.innerHTML=`<div class="avatar">${esc(nameOf(found.caller)[0]).toUpperCase()}</div>
  <h2>${esc(nameOf(found.caller))}</h2>
- <p class="muted">+${esc(clean(found.caller))}<br>Incoming ${found.type||'voice'} call<br>💬 Live transcription: ON</p>
+ <p class="muted">+${esc(clean(found.caller))}<br>Incoming ${found.type||'voice'} call<br>Live captions appear when transcription is available</p>
  <button class="btn danger" id="reject">❌ Reject</button>
  <button class="btn" id="accept">✅ Accept</button>`;
  startRing();

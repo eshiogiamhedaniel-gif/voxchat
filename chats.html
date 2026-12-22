@@ -166,7 +166,7 @@ async function showStarred(){
   for(const c of cs.docs){const ms=await getDocs(collection(db,'chats',c.id,'messages'));ms.forEach(m=>{const v=m.data();if((v.starredBy||[]).includes(me)&&!(v.hiddenFor||[]).includes(me))rows.push({chat:c.id,id:m.id,...v})})}
   rows.sort((a,b)=>(b.time?.seconds||0)-(a.time?.seconds||0));
   const box=$('menu');box.innerHTML='<div class="sheet"><h3>⭐ Starred messages</h3>'+(rows.length?rows.map((m,i)=>'<button data-star="'+i+'" style="white-space:normal;border-bottom:1px solid #ffffff18"><b>+'+esc(m.from||'')+'</b><br>'+esc(m.text||m.fileName||'Attachment')+'</button>').join(''):'<p>No starred messages yet. Long-press a message and choose Star.</p>')+'<button id="starClose">Close</button></div>';
-  rows.forEach((m,i)=>{const b=box.querySelector('[data-star="'+i+'"]');if(b)b.onclick=()=>{chatId=m.chat;isGroup=m.chat.startsWith('group_');other=isGroup?'':m.chat.split('_').find(x=>x!==me)||'';participants=[me,...(other?[other]:[])];menu('');openChat();}});
+  rows.forEach((m,i)=>{const b=box.querySelector('[data-star="'+i+'"]');if(b)b.onclick=async()=>{chatId=m.chat;const chatSnap=await getDoc(doc(db,'chats',chatId)),chatData=chatSnap.exists()?chatSnap.data():{};isGroup=!!chatData.isGroup;groupName=chatData.name||'Group';participants=chatData.participants||[me];other=isGroup?'':participants.find(x=>x!==me)||'';menu('');openChat();}});
   $('starClose').onclick=()=>menu('');
  }catch(e){menu('<div class="sheet"><h3>Starred messages</h3><p>Could not load: '+esc(e.message)+'</p><button id="starClose">Close</button></div>');$('starClose').onclick=()=>menu('')}
 }

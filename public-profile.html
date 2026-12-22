@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b141a"><title>VoxChat profile</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px/1.55 Arial,sans-serif}.wrap{max-width:620px;margin:auto;padding:22px 16px 90px}.card{background:#202c33;border-radius:18px;padding:20px;margin:14px 0}.center{text-align:center}.avatar{width:112px;height:112px;border-radius:50%;object-fit:cover;background:#34444d;margin:12px auto}.muted{color:#a9b8bf}.btn{border:0;border-radius:11px;padding:12px 16px;background:#00a884;color:white;font-weight:700}.tag{color:#7bd9c5;font-size:12px;font-weight:bold}
+</style></head><body><main class="wrap"><p><a href="chats.html" style="color:#7bd9c5;text-decoration:none">‹ Back to VoxChat</a></p><div id="profile" class="card center">Loading profile…</div><div id="promotion"></div></main>
+<script type="module">
+import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getFunctions,httpsCallable}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js';
+const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUP6GYDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',storageBucket:'voxchat-813d2.firebasestorage.app',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
+const auth=getAuth(app),functions=getFunctions(app,'europe-west1'),getPublicProfile=httpsCallable(functions,'getPublicProfile'),getSponsoredCampaigns=httpsCallable(functions,'getSponsoredCampaigns'),recordPromotionEvent=httpsCallable(functions,'recordPromotionEvent');
+const root=document.getElementById('profile'),promo=document.getElementById('promotion'),uid=new URLSearchParams(location.search).get('uid');
+const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+onAuthStateChanged(auth,async user=>{
+ if(!user){root.textContent='Sign in to VoxChat to view this profile.';return}
+ if(!uid){root.textContent='Profile link is incomplete.';return}
+ try{
+  const result=await getPublicProfile({uid}),d=result.data||{};
+  root.innerHTML=(d.photoURL?'<img class="avatar" src="'+safe(d.photoURL)+'" alt="Profile photo">':'<div class="avatar"></div>')+'<h1>'+safe(d.name||'VoxChat user')+'</h1>'+(d.country?'<p class="muted">'+safe(d.country)+'</p>':'')+'<p>'+safe(d.about||'')+'</p><button class="btn" id="share">Share profile</button>';
+  document.getElementById('share').onclick=async()=>{try{if(navigator.share)await navigator.share({title:d.name+' on VoxChat',url:location.href});else{await navigator.clipboard.writeText(location.href);alert('Profile link copied.')}}catch(e){if(e.name!=='AbortError')alert('Unable to share this profile.')}};
+  const ads=await getSponsoredCampaigns({country:d.country||''});
+  const ad=(ads.data?.campaigns||[]).find(c=>c.ownerUid===uid&&c.campaignType==='profile');
+  if(ad){promo.innerHTML='<section class="card"><div class="tag">PROMOTED PROFILE</div><h2>'+safe(ad.name||d.name)+'</h2><p>'+safe(ad.content||'Discover this VoxChat profile.')+'</p>'+(ad.destinationUrl?'<a href="'+safe(ad.destinationUrl)+'" target="_blank" rel="noopener" style="color:#7bd9c5">Learn more</a>':'')+'</section>';recordPromotionEvent({campaignId:ad.id,eventType:'impression'}).catch(()=>{});promo.querySelector('a')?.addEventListener('click',()=>recordPromotionEvent({campaignId:ad.id,eventType:'click'}).catch(()=>{}));}
+ }catch(e){root.textContent=e.message||'Could not load this profile.'}
+});
+</script><script src="nav.js"></script></body></html>

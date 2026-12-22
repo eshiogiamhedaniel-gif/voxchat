@@ -22,11 +22,11 @@ import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.
 import{getFirestore,collection,doc,getDoc,getDocs,query,where,setDoc,deleteDoc,onSnapshot,serverTimestamp,addDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import{getFunctions,httpsCallable}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),db=getFirestore(app),functions=getFunctions(app,'europe-west1'),adminFindUser=httpsCallable(functions,'adminFindUser'),adminSetUserStatus=httpsCallable(functions,'adminSetUserStatus'),adminDeleteUser=httpsCallable(functions,'adminDeleteUser'),main=document.getElementById('main');
+const auth=getAuth(app),db=getFirestore(app),functions=getFunctions(app,'europe-west1'),adminFindUser=httpsCallable(functions,'adminFindUser'),adminSetUserStatus=httpsCallable(functions,'adminSetUserStatus'),adminDeleteUser=httpsCallable(functions,'adminDeleteUser'),adminSetRole=httpsCallable(functions,'adminSetRole'),main=document.getElementById('main');
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const when=t=>t?.toDate?t.toDate().toLocaleString():'—';
 const norm=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
-let me='',users=[],reports=[],tab='users',search='';
+let me='',users=[],reports=[],tab='users',search='',isSuper=false;
 async function checkAdmin(u){
  me=norm(localStorage.getItem('voxnumber')||localStorage.getItem('voxNumber')||u.phoneNumber||(u.email||'').split('@')[0]);
  if(!me){
@@ -37,13 +37,14 @@ async function checkAdmin(u){
  localStorage.setItem('voxnumber',me);
  const ref=doc(db,'users',me),snap=await getDoc(ref),data=snap.data()||{};
  const uidSnap=await getDoc(doc(db,'users',u.uid)),uidData=uidSnap.data()||{};
- let adminAllowed=data.isAdmin===true||uidData.isAdmin===true;
+ isSuper=data.role==='super_admin'||data.isSuperAdmin===true||uidData.role==='super_admin'||uidData.isSuperAdmin===true;
+ let adminAllowed=isSuper||data.isAdmin===true||uidData.isAdmin===true||data.role==='admin'||uidData.role==='admin';
  if(!adminAllowed){
   const matches=await getDocs(query(collection(db,'users'),where('uid','==',u.uid)));
   adminAllowed=matches.docs.some(d=>d.data().isAdmin===true);
  }
  if(adminAllowed){
-  document.getElementById('who').textContent='Super Admin: +'+me;
+  document.getElementById('who').textContent=(isSuper?'Super Admin':'Administrator')+' · +'+me;
   start();
   return;
  }
@@ -85,6 +86,18 @@ window.adminNotice=id=>sendNotice(users.find(u=>u.id==id)||{id});
 window.adminDelete=id=>deleteAccount(users.find(u=>u.id==id)||{id});
 window.delReport=async id=>{if(confirm('Delete this report?'))await deleteDoc(doc(db,'reports',id))};
 window.banReported=id=>setStatus(users.find(x=>x.id==id)||{id},'banned');
+async function manageAdmin(){
+ if(!isSuper)return alert('Only the Super Admin can appoint or remove administrators.');
+ const queryText=prompt('Enter the exact VoxChat phone number or Firebase UID of the person:');if(!queryText||!queryText.trim())return;
+ try{
+  const found=await adminFindUser({query:queryText.trim()}),target=found.data;if(!target||!target.uid)return alert('Could not identify that account.');
+  const action=prompt('Account: '+(target.name||target.uid)+'\nUID: '+target.uid+'\nType ADMIN to appoint, or USER to remove administrator access.');if(!action)return;
+  const role=action.trim().toLowerCase()==='admin'?'admin':action.trim().toLowerCase()==='user'?'user':'';if(!role)return alert('Enter ADMIN or USER.');
+  const reason=prompt('Reason for this role change:');if(!reason||!reason.trim())return;
+  if(!confirm((role==='admin'?'Appoint':'Remove')+' administrator access for '+(target.name||target.uid)+'?'))return;
+  await adminSetRole({uid:target.uid,role,reason:reason.trim()});alert(role==='admin'?'Administrator appointed.':'Administrator access removed.');
+ }catch(e){alert(e.message||'Could not update administrator role.')}
+}
 function render(){
  const online=users.filter(isOnline).length;
  const suspended=users.filter(u=>u.status&&u.status!='active').length;
@@ -103,6 +116,9 @@ function render(){
   <button onclick="delReport('${r.id}')">Dismiss</button></div></div>`).join('')
   :'<p class="muted" style="padding:16px">No report yet ✅</p>';
  }
+ if(tab==='admins'){
+  body=isSuper ? '<div class="card"><h3>👑 Super Admin controls</h3><p class="muted">You have full control. Appoint administrators using an exact phone number or Firebase UID. You can remove administrator access. Super Admin privileges cannot be changed here.</p><div class="row"><button class="green" id="manageAdminBtn">＋ Appoint / remove administrator</button></div></div><div class="card"><h3>Current administrators</h3>'+ (users.filter(u=>u.role==='admin'||u.isAdmin===true).map(u=>'<p>'+esc(u.name||'VoxChat user')+' · +'+esc(u.id)+'</p>').join('')||'<p class="muted">No administrator profiles are visible.</p>')+'</div>' : '<div class="card"><h3>Administrator access</h3><p class="muted">Only the Super Admin can appoint or remove administrators.</p></div>';
+ }
  if(tab=='security'){
   const counts=reports.reduce((a,r)=>{a[r.reported]=(a[r.reported]||0)+1;return a},{});
   const list=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
@@ -119,8 +135,9 @@ function render(){
  <div class="stat"><b>${online}</b>Online now</div>
  <div class="stat"><b>${suspended}</b>Suspended / banned</div>
  <div class="stat"><b>${reports.length}</b>Reports</div></div>
- <div class="tabs">${[['users','👥 Users'],['activity','📡 Activity'],['suspension','⛔ Suspension'],['reports','🚩 Reports'],['security','🔐 Security']]
+ <div class="tabs">${[['users','👥 Users'],['activity','📡 Activity'],['suspension','⛔ Suspension'],['reports','🚩 Reports'],['security','🔐 Security'],['admins','👑 Admins']]
  .map(([k,label])=>`<button class="${tab==k?'on':''}" onclick="setTab('${k}')">${label}</button>`).join('')}</div>${body}`;
+ const manage=document.getElementById('manageAdminBtn');if(manage)manage.onclick=manageAdmin;
  const s=document.getElementById('search');
  if(s)s.oninput=()=>{search=s.value.toLowerCase();const pos=s.selectionStart;render();
   const n=document.getElementById('search');n.focus();n.setSelectionRange(pos,pos)};

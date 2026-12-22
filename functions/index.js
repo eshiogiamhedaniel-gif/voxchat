@@ -22,9 +22,9 @@ const signedIn = (request) => {
 };
 async function isAdmin(uid) {
   const direct = await db.doc('users/' + uid).get();
-  if (direct.exists && (direct.data().role === 'admin' || direct.data().isAdmin === true)) return true;
+  if (direct.exists && (direct.data().role === 'admin' || direct.data().role === 'super_admin' || direct.data().isAdmin === true || direct.data().isSuperAdmin === true)) return true;
   const matches = await db.collection('users').where('uid', '==', uid).limit(5).get();
-  return matches.docs.some(d => d.data().role === 'admin' || d.data().isAdmin === true);
+  return matches.docs.some(d => d.data().role === 'admin' || d.data().role === 'super_admin' || d.data().isAdmin === true || d.data().isSuperAdmin === true);
 }
 async function isSuperAdmin(uid) {
   const direct = await db.doc('users/' + uid).get();

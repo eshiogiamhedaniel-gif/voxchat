@@ -18,7 +18,7 @@ async function notify(title,body,url){
  if(!('Notification' in window)||Notification.permission!='granted')return;
  try{
   const reg=await navigator.serviceWorker.ready;
-  reg.showNotification(title,{body,icon:'',badge:'',data:{url},vibrate:[200,100,200]});
+  reg.showNotification(title,{body,data:{url},vibrate:[200,100,200]});
  }catch(e){new Notification(title,{body})}
 }
 

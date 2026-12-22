@@ -28,16 +28,20 @@ const norm=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.sl
 let me='',users=[],reports=[],tab='users',search='';
 async function checkAdmin(u){
  me=norm(localStorage.getItem('voxnumber')||localStorage.getItem('voxNumber')||u.phoneNumber||(u.email||'').split('@')[0]);
- if(!me)me=prompt('Enter your admin number e.g. 0803...')||'';
- me=norm(me);localStorage.setItem('voxnumber',me);
+ if(!me){
+  document.getElementById('who').textContent='Account identity unavailable';
+  main.innerHTML='<div class="card"><h3>⛔ Access denied</h3><p class="muted">Your VoxChat account number could not be verified. Sign in again.</p><p><a href="index.html" style="color:#00a884">Return to sign in</a></p></div>';
+  return;
+ }
+ localStorage.setItem('voxnumber',me);
  const ref=doc(db,'users',me),snap=await getDoc(ref),data=snap.data()||{};
- if(data.isAdmin){document.getElementById('who').textContent='Super Admin: +'+me;start();return}
- const code=prompt('🛡️ Admin only.\nEnter admin setup code:');
- if(code=='VOXADMIN2026'){
-  await setDoc(ref,{isAdmin:true,adminSince:serverTimestamp()},{merge:true});
-  alert('✅ You don become Super Admin');
-  document.getElementById('who').textContent='Super Admin: +'+me;start();
- }else main.innerHTML='<div class="card"><h3>⛔ Access denied</h3><p class="muted">Authorized administrators only.</p></div>';
+ if(data.isAdmin===true){
+  document.getElementById('who').textContent='Super Admin: +'+me;
+  start();
+  return;
+ }
+ document.getElementById('who').textContent='Administrator access required';
+ main.innerHTML='<div class="card"><h3>⛔ Access denied</h3><p class="muted">This account is not authorized to open the VoxChat Admin Control Centre.</p></div>';
 }
 function start(){
  onSnapshot(collection(db,'users'),s=>{users=[];

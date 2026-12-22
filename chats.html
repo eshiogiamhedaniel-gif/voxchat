@@ -113,7 +113,7 @@ ${c.isGroup?'<button id="xleave">Leave group</button>':''}
 <button id="xwall">🖼️ Wallpaper</button><button id="xclear">Clear chat</button>
 ${!c.isGroup?'<button class="danger" id="xblock">🚫 Block / Report</button>':''}</div>`);
 const lv=$('xleave');if(lv)lv.onclick=async()=>{if(confirm('Leave group?')){await updateDoc(doc(db,'chats',c.id),{participants:arrayRemove(me)});list()}};
-$('xinfo').onclick=()=>alert(c.isGroup?c.name+'\n'+(c.participants||[]).join(', '):'+'+c.other);
+$('xinfo').onclick=async()=>{if(c.isGroup)return alert(c.name+'\n'+(c.participants||[]).join(', '));try{const snap=await getDoc(doc(db,'users',c.other));if(!snap.exists())return alert('Contact profile is unavailable.');const p=snap.data()||{},privacy=p.privacy||{},name=p.name||('+'+c.other),about=privacy.about==='Nobody'?'About hidden by this contact':(p.about||'No About added'),photo=privacy.photo==='Nobody'?'Profile photo hidden by this contact':(p.photoURL||p.avatarUrl?'Profile photo available':'No profile photo');alert(name+'\n+'+c.other+'\n\nAbout: '+about+'\n'+photo);}catch(e){alert('Could not load contact profile: '+e.message)}};
 $('xread').onclick=list;
 $('xlock').onclick=()=>{locked=locked.includes(c.id)?locked.filter(x=>x!=c.id):[...locked,c.id];save('vox_locked',locked);list()};
 $('xfav').onclick=()=>{favs=favs.includes(c.id)?favs.filter(x=>x!=c.id):[...favs,c.id];save('vox_favs',favs);list()};
@@ -126,7 +126,9 @@ let chats=[];s.forEach(d=>{const c={id:d.id,...d.data()};c.other=(c.participants
 chats=chats.filter(c=>!archived.includes(c.id)).sort((a,b)=>(pinned.includes(b.id)-pinned.includes(a.id))||((b.updated?.seconds||0)-(a.updated?.seconds||0)));
 const box=$('recent');if(!box)return;box.innerHTML=chats.length?'':'<p class="muted">No chat yet. Tap +</p>';
 chats.forEach(c=>{const div=document.createElement('div');div.className='item';
-div.innerHTML=`<div class="av">${c.isGroup?'👥':esc(c.other.slice(-2))}</div><div><div class="name">${esc(c.isGroup?c.name:'+'+c.other)}${pinned.includes(c.id)?' 📌':''}${muted.includes(c.id)?' 🔕':''}${blocked.includes(c.other)?' 🚫':''}</div><div class="last">${esc(c.lastText||'Tap to open')}</div></div><div class="time">${tm(c.updated)}</div>`;
+const fallback=c.isGroup?'👥':'+'+c.other;
+div.innerHTML=`<div class="av">${c.isGroup?'👥':esc(c.other.slice(-2))}</div><div><div class="name">${esc(c.isGroup?c.name:fallback)}${pinned.includes(c.id)?' 📌':''}${muted.includes(c.id)?' 🔕':''}${blocked.includes(c.other)?' 🚫':''}</div><div class="last">${esc(c.lastText||'Tap to open')}</div></div><div class="time">${tm(c.updated)}</div>`;
+if(!c.isGroup)getDoc(doc(db,'users',c.other)).then(ps=>{if(!ps.exists())return;const p=ps.data()||{},privacy=p.privacy||{},name=p.name||fallback,nameEl=div.querySelector('.name'),av=div.querySelector('.av');if(nameEl)nameEl.textContent=name+(pinned.includes(c.id)?' 📌':'')+(muted.includes(c.id)?' 🔕':'')+(blocked.includes(c.other)?' 🚫':'');if(av&&privacy.photo!=='Nobody'&&(p.photoURL||p.avatarUrl))av.innerHTML='<img alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%" src="'+esc(p.photoURL||p.avatarUrl)+'">';}).catch(()=>{});
 let timer,long=false;
 div.onpointerdown=e=>{e.preventDefault();long=false;timer=setTimeout(()=>{long=true;selectMode(c,div)},450)};
 div.onpointerup=div.onpointerleave=()=>clearTimeout(timer);

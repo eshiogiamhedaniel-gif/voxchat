@@ -191,12 +191,13 @@ $('cinfo').onclick=()=>alert(isGroup?groupName+'\n'+participants.join(', '):'+'+
 $('cedit').onclick=()=>{$('menu').innerHTML='';editMessage(lastOwn)};
 $('cmute').onclick=()=>{if(!muted.includes(chatId))muted.push(chatId);save('vox_muted',muted);alert('Muted 🔕')};
 const cb=$('cblock');if(cb)cb.onclick=showBlock;
-const cr=$('creport');if(cr)cr.onclick=showReport};
+const cr=$('creport');if(cr)cr.onclick=showReport;
+const cs=document.createElement('button');cs.id='csearch';cs.textContent='🔎 Search messages';$('menu').querySelector('.sheet').insertBefore(cs,$('menu').querySelector('.sheet').lastElementChild);cs.onclick=()=>{const term=prompt('Search this chat:');if(!term)return;let found=0;document.querySelectorAll('#msgs .msg').forEach(el=>{const hit=el.textContent.toLowerCase().includes(term.toLowerCase());el.style.display=hit?'':'none';if(hit)found++});alert(found+' matching message(s). Tap Close search in the chat menu to show all.');const reset=document.createElement('button');reset.textContent='Show all messages';reset.onclick=()=>document.querySelectorAll('#msgs .msg').forEach(el=>el.style.display='');$('menu').querySelector('.sheet').appendChild(reset)}};
 if(openBlock&&!isGroup)showBlock();
 if(unsubP)unsubP();if(!isGroup)unsubP=onSnapshot(doc(db,'users',other),s=>{const u=s.data()||{};
 online=!!(u.online&&u.lastSeen?.toDate&&(Date.now()-u.lastSeen.toDate())<45000);
 const el=$('pres');if(el)el.textContent=blocked.includes(other)?'blocked':online?'online':u.lastSeen?'last seen '+tm(u.lastSeen):'offline'});
-const inp=$('text'),btn=$('send');inp.oninput=()=>btn.textContent=inp.value.trim()?'➤':'🎤';
+const inp=$('text'),btn=$('send');let typingTimer;inp.oninput=()=>{btn.textContent=inp.value.trim()?'➤':'🎤';setDoc(doc(db,'chats',chatId),{typingBy:me,typingAt:Date.now()},{merge:true}).catch(()=>{});clearTimeout(typingTimer);typingTimer=setTimeout(()=>setDoc(doc(db,'chats',chatId),{typingBy:'',typingAt:0},{merge:true}).catch(()=>{}),1800)};
 sendMsg=async(data)=>{if(!isGroup&&blocked.includes(other))throw new Error('Unblock this contact before sending a message.');
 if(data.type==='text'&&(!data.text||!data.text.trim()))return;
 if(data.type==='text'&&data.text.length>5000)throw new Error('Message is too long. Maximum is 5,000 characters.');
@@ -220,10 +221,12 @@ if(m.type=='image')body=`<img src="${m.media}">`;
 if(m.type=='video')body=`<video src="${m.media}" controls></video>`;
 if(m.type=='audio')body=`🎤 <audio src="${m.media}" controls></audio>`;
 if(m.type=='document')body=`📎 <a href="${m.media}" target="_blank" rel="noopener" style="color:#9de7d3">${esc(m.fileName||'Open document')}</a> <small>${m.fileSize?Math.ceil(m.fileSize/1024)+' KB':''}</small>`;
+if(m.deleted)body='This message was deleted';
 if(m.type=='location')body=`📍 <a style="color:#9de7d3" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${m.latitude},${m.longitude}">Open shared location in Maps</a>`;
 const tick=m.from==me?(m.status=='read'?'<span class="blue">✓✓</span>':online||isGroup?'✓✓':'✓'):'';
-div.innerHTML=(isGroup&&m.from!=me?`<div class="sender">+${esc(m.from)}</div>`:'')+body+
-`<div class="meta">${m.edited?'edited ':''}${tm(m.time)} ${tick}</div>`;
+const reactionSummary=Object.entries(m.reactions||{}).filter(([emoji,users])=>Array.isArray(users)&&users.length).map(([emoji,users])=>emoji+' '+users.length).join('  ');
+div.innerHTML=(isGroup&&m.from!=me?`<div class="sender">+${esc(m.from)}</div>`:'')+(m.replyTo?`<div style="border-left:3px solid #00a884;padding:4px 7px;margin-bottom:5px;background:#0002;font-size:12px;color:#b8c9c5">↪ ${esc(m.replyTo.from)}: ${esc(m.replyTo.text||'Message')}</div>`:'')+body+
+`<div class="meta">${m.edited?'edited ':''}${tm(m.time)} ${tick}</div>${reactionSummary?`<div style="font-size:12px;padding-top:3px">${esc(reactionSummary)}</div>`:''}`;
 if(m.from==me&&(!m.type||m.type=='text')){let timer;
 div.onpointerdown=()=>timer=setTimeout(()=>editMessage(m),550);
 div.onpointerup=div.onpointerleave=()=>clearTimeout(timer)}

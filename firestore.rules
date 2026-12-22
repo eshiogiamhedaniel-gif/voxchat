@@ -31,21 +31,69 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Chat documents are readable/writable only by authenticated participants.
+    // Chat documents are readable/writable only by authenticated phone-number participants.
     match /chats/{chatId} {
-      allow read, create: if signedIn() &&
+      allow get, list: if signedIn() && myNumber() in resource.data.participants;
+      allow create: if signedIn() &&
         request.resource.data.participants is list &&
         myNumber() in request.resource.data.participants;
-      allow get, list: if signedIn() && myNumber() in resource.data.participants;
-      allow update: if signedIn() && request.auth.uid in resource.data.participants &&
+      allow update: if signedIn() &&
+        myNumber() in resource.data.participants &&
         request.resource.data.participants == resource.data.participants;
-      allow delete: if signedIn() && request.auth.uid in resource.data.participants;
+      allow delete: if signedIn() && myNumber() in resource.data.participants;
       match /messages/{messageId} {
         function chatMember() {
           return signedIn() &&
             myNumber() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
         }
-        allow read, create, update, delete: if chatMember();
+        allow read: if chatMember();
+        allow create: if chatMember() && request.resource.data.sender == myNumber();
+        allow update: if chatMember() && resource.data.sender == myNumber() &&
+          request.resource.data.sender == myNumber();
+        allow delete: if chatMember() && resource.data.sender == myNumber();
+      }
+    }
+
+    // Calls and their WebRTC signaling/caption documents are limited to the two participants.
+    match /calls/{callId} {
+      function callMember() {
+        return signedIn() &&
+          (myNumber() == resource.data.caller || myNumber() == resource.data.callee);
+      }
+      allow get, list: if callMember();
+      allow create: if signedIn() &&
+        request.resource.data.caller == myNumber() &&
+        request.resource.data.callee is string;
+      allow update: if callMember() &&
+        request.resource.data.caller == resource.data.caller &&
+        request.resource.data.callee == resource.data.callee;
+      allow delete: if callMember();
+
+      match /{signalCollection}/{signalId} {
+        function signalMember() {
+          return signedIn() &&
+            (myNumber() == get(/databases/$(database)/documents/calls/$(callId)).data.caller ||
+             myNumber() == get(/databases/$(database)/documents/calls/$(callId)).data.callee);
+        }
+        allow read: if signalMember();
+        allow create, update: if signalMember() &&
+          (signalCollection == 'callerCandidates' || signalCollection == 'calleeCandidates' ||
+           (signalCollection == 'captions' && request.resource.data.from == myNumber()));
+        allow delete: if signalMember();
+      }
+    }
+
+    // Signed-in users can discover communities; only the owner can change the community itself.
+    match /communities/{communityId} {
+      allow get, list: if signedIn();
+      allow create: if signedIn() && request.resource.data.owner == myNumber();
+      allow update, delete: if signedIn() && resource.data.owner == myNumber();
+      match /messages/{messageId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.resource.data.sender == myNumber();
+        allow update: if signedIn() && resource.data.sender == myNumber() &&
+          request.resource.data.sender == myNumber();
+        allow delete: if signedIn() && resource.data.sender == myNumber();
       }
     }
 

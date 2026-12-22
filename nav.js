@@ -98,6 +98,10 @@ async function notify(title,body,url){
       if(!['ringing','calling'].includes(c.status)||clean(c.callee)!==phone)return;
       const created=c.createdAt?.toDate?c.createdAt.toDate().getTime():0;
       if(created&&Date.now()-created>120000)return;
+      // Silence callers without an existing one-to-one chat when the user enables this privacy option.
+      const ownProfile=await getDoc(doc(db,'users',phone));
+      const silenceUnknown=!!(ownProfile.exists()&&ownProfile.data().privacy?.silenceUnknownCallers);
+      if(silenceUnknown){const caller=clean(c.caller);const known=await getDocs(query(collection(db,'chats'),where('participants','array-contains',phone)));const hasChat=known.docs.some(d=>{const p=d.data().participants||[];return p.includes(caller)&&!d.data().isGroup});if(!hasChat){if(activeIncoming===id){activeIncoming=null;if(incomingBox)incomingBox.style.display='none'}return}}
       if(!onCallPage&&incomingBox){
        activeIncoming=id;
        document.getElementById('voxCaller').textContent='Incoming call from +'+clean(c.caller);

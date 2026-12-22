@@ -100,7 +100,7 @@ document.getElementById('testKey').addEventListener('click',async()=>{
  keyStatus.textContent='Checking your API key and Gemini access…';
  let last='';
  try{
-  for(const model of ['gemini-2.5-flash','gemini-2.5-flash-lite']){
+  for(const model of ['gemini-3.5-flash-lite','gemini-3.8-flash']){
    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
     method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
     body:JSON.stringify({contents:[{parts:[{text:'Reply with the single word OK.'}]}],generationConfig:{maxOutputTokens:8}})
@@ -286,7 +286,7 @@ async function ask(question,file,box){
  const wantsDepth=/\b(deep|deeply|detailed|in detail|step by step|comprehensive|full details|explain|teach me|analyse|analyze|compare|why|how does|how do)\b/i.test(question)||question.length>500;
  const outputLimit=wantsDepth?2048:768;
  parts.unshift({text:'You are VoxChat AI. Answer the latest question directly and quickly. Use the recent conversation below only when relevant, and keep the latest question as the main focus. For simple questions, answer briefly. For complex questions or when the user asks for depth, give a thorough, well-organized explanation with examples or steps. Do not omit important details when depth is requested. Do not repeat the whole history. Do not invent facts.\n'+(context?'Relevant recent conversation history:\n'+context+'\n':'')+(extra?extra+'\n':'')+'Latest question to answer now: '+question});
- const models=['gemini-2.5-flash','gemini-2.5-flash-lite'];let lastError='';
+ const models=['gemini-3.5-flash-lite','gemini-3.8-flash'];let lastError='';
  for(let m=0;m<models.length;m++){
   box.textContent='⚡ '+(m===0?'Connecting to Gemini':'Trying backup model')+'…';
   let requestTimer,idleTimer;

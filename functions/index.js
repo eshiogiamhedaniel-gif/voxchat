@@ -3,7 +3,7 @@ const {defineSecret} = require('firebase-functions/params');
 const crypto = require('crypto');
 const {onDocumentUpdated, onDocumentCreated} = require('firebase-functions/v2/firestore');
 const {initializeApp} = require('firebase-admin/app');
-const {getFirestore, FieldValue} = require('firebase-admin/firestore');
+const {getFirestore, FieldValue, Timestamp} = require('firebase-admin/firestore');
 
 initializeApp();
 const db = getFirestore();
@@ -85,22 +85,24 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
     throw new HttpsError('invalid-argument', 'The uploaded image URL must use HTTPS.');
   const ref = db.collection('promotions').doc();
   const adminFree = await isAdmin(uid);
-  const now = Date.now();
   await ref.set({
     ownerUid: uid, name, content, goal, campaignType, destinationUrl, country, targetCountries,
     age, ageMin, ageMax, interests, mediaUrl, totalBudget: budget, dailyBudget: budget,
     currency, durationDays: days, impressions: 0, clicks: 0, spentAmount: 0,
-    status: adminFree ? 'approved' : 'pending_review',
-    paymentStatus: adminFree ? 'paid' : 'not_started',
-    deliveryStatus: 'not_delivering',
-    ...(adminFree ? {paidAt: Timestamp.fromMillis(now), startsAt: Timestamp.fromMillis(now),
-      endsAt: Timestamp.fromMillis(now + days * 86400000), adminComped: true, approvedBy: uid,
-      reviewedAt: FieldValue.serverTimestamp()} : {}),
+    status: 'pending_review', paymentStatus: adminFree ? 'paid' : 'not_started',
+    adminComped: adminFree, deliveryStatus: 'not_delivering',
     createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
   });
-  return {ok: true, campaignId: ref.id, status: adminFree ? 'approved' : 'pending_review',
-    message: adminFree ? 'Admin campaign saved with payment waived. Ad delivery still requires the live delivery service.' :
-      'Campaign submitted for review. Pay ₦' + budget.toLocaleString('en-NG') + ' after approval to activate it.'};
+  const admins = await db.collection('users').where('role', '==', 'admin').get();
+  await Promise.all(admins.docs.map(admin => db.collection('userNotifications').add({
+    ownerUid: admin.id, type: 'promotion_review_required', campaignId: ref.id,
+    title: 'New boost/ad awaiting approval',
+    body: name + ' (' + campaignType + ') was submitted. Budget: ₦' + budget.toLocaleString('en-NG') + '. Review it in Page → Boost Ad.',
+    read: false, createdAt: FieldValue.serverTimestamp()
+  })));
+  return {ok: true, campaignId: ref.id, status: 'pending_review',
+    message: adminFree ? 'Admin campaign submitted for approval. Payment is waived, but it will not appear until an admin approves it.' :
+      'Campaign submitted for admin approval. It will not appear until approved; payment can be completed after approval.'};
 });
 
 
@@ -255,6 +257,24 @@ exports.reviewBusinessPage = onCall({region: REGION, enforceAppCheck: false}, as
   return {ok: true, status: decision};
 });
 
+exports.getPendingPromotions = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid = signedIn(request);
+  if (!(await isAdmin(uid))) throw new HttpsError('permission-denied', 'Only VoxChat administrators can view campaigns awaiting approval.');
+  const snap = await db.collection('promotions').where('status', '==', 'pending_review').limit(100).get();
+  const campaigns = snap.docs.map(docSnap => {
+    const d = docSnap.data();
+    return {id: docSnap.id, ownerUid: d.ownerUid, name: d.name, content: d.content,
+      goal: d.goal, campaignType: d.campaignType, country: d.country,
+      targetCountries: d.targetCountries || [d.country || 'Worldwide'],
+      ageMin: d.ageMin || 18, ageMax: d.ageMax || 65,
+      totalBudget: d.totalBudget || d.dailyBudget, currency: d.currency || 'NGN',
+      durationDays: d.durationDays, mediaUrl: d.mediaUrl || '',
+      paymentStatus: d.paymentStatus || 'not_started', adminComped: !!d.adminComped,
+      createdAt: d.createdAt && d.createdAt.toMillis ? d.createdAt.toMillis() : 0};
+  }).sort((a,b)=>b.createdAt-a.createdAt);
+  return {campaigns};
+});
+
 exports.reviewPromotion = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
   const uid = signedIn(request);
   if (!(await isAdmin(uid))) throw new HttpsError('permission-denied', 'Only VoxChat administrators can review promotions.');
@@ -266,9 +286,15 @@ exports.reviewPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   const ref = db.doc('promotions/' + id);
   const snap = await ref.get();
   if (!snap.exists) throw new HttpsError('not-found', 'Campaign not found.');
+  const current = snap.data();
+  const now = Date.now();
   await ref.update({status: decision, reviewReason: reason, reviewedBy: uid,
     reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
-    deliveryStatus: snap.data().paymentStatus === 'paid' ? 'queued' : 'not_delivering'});
+    ...(decision === 'approved' ? {
+      startsAt: Timestamp.fromMillis(now),
+      endsAt: Timestamp.fromMillis(now + Number(current.durationDays || 1) * 86400000),
+      deliveryStatus: current.paymentStatus === 'paid' ? 'queued' : 'awaiting_payment'
+    } : {deliveryStatus: 'not_delivering'})});
   await db.collection('promotionNotifications').add({
     ownerUid: snap.data().ownerUid, campaignId: id,
     type: decision === 'approved' ? 'campaign_approved' : 'campaign_rejected',

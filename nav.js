@@ -49,7 +49,7 @@ async function notify(title,body,url){
  try{
   const{initializeApp}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js');
   const{getAuth,onAuthStateChanged}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js');
-  const{getFirestore,collection,query,where,onSnapshot,getDoc,getDocs,doc,updateDoc}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
+  const{getFirestore,collection,query,where,onSnapshot,getDoc,getDocs,doc,updateDoc,setDoc,serverTimestamp}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
   const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'},'notify');
   const auth=getAuth(app),db=getFirestore(app);
   let firstChats=true,firstCalls=true;
@@ -66,6 +66,12 @@ async function notify(title,body,url){
      if(!matches.empty)phone=clean(matches.docs[0].data().number||matches.docs[0].data().phone||'');
     }
     if(!phone)return;
+
+    const updatePresence=()=>{if(!document.hidden)setDoc(doc(db,'users',phone),{online:true,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})};
+    updatePresence();
+    setInterval(updatePresence,20000);
+    document.addEventListener('visibilitychange',updatePresence);
+    window.addEventListener('pagehide',()=>setDoc(doc(db,'users',phone),{online:false,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{}));
 
     // Show the Admin tab only when this signed-in account has the admin flag.
     const phoneProfile=await getDoc(doc(db,'users',phone));

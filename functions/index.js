@@ -35,11 +35,13 @@ async function isSuperAdmin(uid) {
 function safeId(uid) { return uid.replace(/[^a-zA-Z0-9_-]/g, '_'); }
 
 // One-time initial owner bootstrap: only the exact configured Firebase UID can claim this role.
-const INITIAL_SUPER_ADMIN_UID = 'YM1u3kd2duUpvyRFUAsZR4uk1Mi2';
+const INITIAL_SUPER_ADMIN_EMAIL = 'eshiogiamhedaniel@gmail.com';
 exports.claimInitialSuperAdmin = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
   const uid = signedIn(request);
-  if (uid !== INITIAL_SUPER_ADMIN_UID) throw new HttpsError('permission-denied', 'This account is not the configured initial Super Admin.');
   const authUser = await getAuth().getUser(uid);
+  if (String(authUser.email || '').trim().toLowerCase() !== INITIAL_SUPER_ADMIN_EMAIL || authUser.emailVerified !== true) {
+    throw new HttpsError('permission-denied', 'Use the verified VoxChat owner email to activate Super Admin access.');
+  }
   const profile = db.doc('users/' + uid);
   await profile.set({
     uid,

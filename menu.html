@@ -17,13 +17,33 @@
 <a class="tile" href="events.html"><span class="ico">🗓️</span><b>Events</b><small>Create and manage events</small></a>
 <a class="tile" href="ai.html"><span class="ico">📡</span><b>Mobile centre · AI</b><small>Open VoxChat AI</small></a>
 <a class="tile" href="page-feed.html"><span class="ico">📰</span><b>Feeds</b><small>Community posts and updates</small></a>
+<a class="tile" href="https://www.instagram.com/" target="_blank" rel="noopener"><span class="ico">📸</span><b>Instagram Lite</b><small>Open Instagram</small></a>
 <a class="tile" href="orders.html"><span class="ico">🧾</span><b>Orders and payments</b><small>View your order and payment history</small></a>
 </div>
 <h2 class="section">Settings &amp; privacy</h2><div class="settings"><a href="settings.html"><span>⚙️</span><span><b>Settings</b><small class="muted" style="display:block">Privacy, security and notifications</small></span></a><a href="profile.html"><span>👤</span><span><b>Profile and account</b><small class="muted" style="display:block">Your personal details</small></span></a><a href="orders.html"><span>💳</span><span><b>Orders and payments</b><small class="muted" style="display:block">Your transactions</small></span></a></div>
+<div class="settings" style="margin-top:12px">
+<label style="display:flex;align-items:center;justify-content:space-between;padding:16px;border-top:1px solid #e9ebef"><span>🌙　Dark mode</span><input id="menuDark" type="checkbox" style="width:22px;height:22px;accent-color:#0866ff"></label>
+<label style="display:flex;align-items:center;justify-content:space-between;padding:16px;border-top:1px solid #e9ebef"><span>↕️　Data saver</span><input id="menuDataSaver" type="checkbox" style="width:22px;height:22px;accent-color:#0866ff"></label>
+<a href="settings.html#language"><span>🌐</span><span><b>Language</b><small class="muted" style="display:block">Choose your preferred language in Settings</small></span></a>
+<a href="settings.html"><span>🧹</span><span><b>Clear space</b><small class="muted" style="display:block">Clear temporary app cache</small></span></a>
+<a href="updates.html"><span>🧪</span><span><b>Early access</b><small class="muted" style="display:block">Preview VoxChat updates</small></span></a>
+<a href="help.html"><span>❔</span><span><b>Help &amp; support</b><small class="muted" style="display:block">Help with using VoxChat</small></span></a>
+<a href="#" id="addAccount"><span>👤➕</span><span><b>Add Account</b><small class="muted" style="display:block">Switch to another VoxChat account</small></span></a>
+</div>
+<button id="clearSpace" class="logout" style="background:#e8edf2;color:#18212a">Clear temporary space</button>
 <button id="logout" class="logout">Log out</button><p class="muted" style="text-align:center">VoxChat · Your voice. Your words. Your connection.</p></main>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';import{getAuth,onAuthStateChanged,signOut}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';import{getFirestore,doc,getDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'}),auth=getAuth(app),db=getFirestore(app),box=document.getElementById('account');
 onAuthStateChanged(auth,async user=>{if(!user||!user.emailVerified){location.replace('index.html');return}try{const s=await getDoc(doc(db,'users',user.uid)),p=s.exists()?s.data():{};if(p.suspended||p.deleted||['suspended','banned','deleted'].includes(p.status)){await signOut(auth);location.replace('index.html');return}const name=p.name||user.displayName||'VoxChat member',photo=p.photoURL||p.avatarUrl||'';box.innerHTML='<div class="avatar">'+(photo?'<img alt="" src="'+String(photo).replace(/"/g,'&quot;')+'">':name.slice(0,1).toUpperCase())+'</div><div><b>'+name.replace(/[&<>"]/g,'')+'</b><small>VoxChat account · Signed in</small></div>'}catch(e){box.innerHTML='<div class="lock">Could not verify your VoxChat account. <a href="index.html">Sign in again</a>.</div>'}});
+const dark=$('menuDark'), saver=$('menuDataSaver');
+function $(id){return document.getElementById(id)}
+dark.checked=localStorage.getItem('vox_theme')==='dark';
+saver.checked=localStorage.getItem('vox_data_saver')==='on';
+function applyMenuTheme(){const on=dark.checked;localStorage.setItem('vox_theme',on?'dark':'light');document.body.style.background=on?'#0b141a':'#f1f2f6';document.body.style.color=on?'#e9edef':'#15191f';document.querySelectorAll('.settings,.tile,.profile').forEach(el=>{el.style.background=on?'#202c33':'#fff';el.style.color=on?'#e9edef':'#15191f';el.style.borderColor=on?'#34434c':'#dfe2e7'});document.querySelectorAll('.settings a').forEach(el=>el.style.color=on?'#e9edef':'#15191f')}
+applyMenuTheme();dark.onchange=applyMenuTheme;
+saver.onchange=()=>localStorage.setItem('vox_data_saver',saver.checked?'on':'off');
+$('clearSpace').onclick=async()=>{if(!confirm('Clear temporary VoxChat cache? Your account and messages will not be deleted.'))return;try{if('caches' in window){const keys=await caches.keys();await Promise.all(keys.map(k=>caches.delete(k)))}alert('Temporary cache cleared. Your account and messages are safe.')}catch(e){alert('Could not clear temporary cache: '+e.message)}};
+$('addAccount').onclick=async e=>{e.preventDefault();if(confirm('To use another VoxChat account, sign out of this account and sign in with the other account. Continue?')){await signOut(auth);localStorage.removeItem('voxuid');localStorage.removeItem('voxnumber');location.replace('index.html')}};
 document.getElementById('logout').onclick=async()=>{if(confirm('Log out of VoxChat?')){await signOut(auth);localStorage.removeItem('voxuid');localStorage.removeItem('voxnumber');location.replace('index.html')}};
 </script><script src="nav.js"></script></body></html>

@@ -36,12 +36,21 @@ document.addEventListener('click',()=>{
  if('Notification' in window&&Notification.permission=='default')Notification.requestPermission();
 },{once:true});
 
-async function notify(title,body,url){
- if(!('Notification' in window)||Notification.permission!='granted')return;
+let voxToneContext=null;
+function voxTone(kind){
+ if(localStorage.getItem('vox_'+kind+'_sound')==='off')return;
  try{
-  const reg=await navigator.serviceWorker.ready;
-  reg.showNotification(title,{body,data:{url},vibrate:[200,100,200]});
- }catch(e){new Notification(title,{body})}
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  voxToneContext=voxToneContext||new AC();if(voxToneContext.state==='suspended')voxToneContext.resume();
+  const notes=kind==='call'?[660,784,0,660,784,0]:[880,0,660];
+  let i=0;const play=()=>{if(i>=notes.length)return;const hz=notes[i++];if(hz){const o=voxToneContext.createOscillator(),g=voxToneContext.createGain();o.type='sine';o.frequency.value=hz;g.gain.setValueAtTime(.0001,voxToneContext.currentTime);g.gain.exponentialRampToValueAtTime(.045,voxToneContext.currentTime+.025);g.gain.exponentialRampToValueAtTime(.0001,voxToneContext.currentTime+.19);o.connect(g).connect(voxToneContext.destination);o.start();o.stop(voxToneContext.currentTime+.2)}setTimeout(play,kind==='call'?360:240)};play();
+ }catch(e){}
+}
+async function notify(title,body,url,kind='message'){
+ if(kind==='call')voxTone('call');else voxTone('message');
+ if(!('Notification' in window)||Notification.permission!=='granted')return;
+ try{const reg=await navigator.serviceWorker.ready;await reg.showNotification(title,{body,tag:kind==='call'?'vox-call-'+Date.now():undefined,data:{url},vibrate:[200,100,200],renotify:true})}
+ catch(e){try{new Notification(title,{body})}catch(_){}}
 }
 
 // Listen for new messages/calls for background
@@ -87,9 +96,10 @@ async function notify(title,body,url){
     onSnapshot(query(collection(db,'chats'),where('participants','array-contains',phone)),s=>{
      if(firstChats){firstChats=false;return}
      s.docChanges().forEach(ch=>{
-      if(ch.type=='modified'&&document.hidden){
+      if(ch.type==='modified'){
        const c=ch.doc.data(),other=(c.participants||[]).find(p=>p!=phone)||'VoxChat';
-       notify('💬 +'+other,c.lastText||'New message','chats.html');
+       const activeChat=location.pathname.endsWith('chat.html')||location.pathname.endsWith('chats.html');
+       if(c.lastSender!==phone&&(!activeChat||document.hidden))notify('💬 +'+other,c.lastText||'New message','chats.html','message');
       }});
     });
     let activeIncoming=null;
@@ -119,7 +129,13 @@ async function notify(title,body,url){
         incomingBox.style.display='none';activeIncoming=null;
        };
       }
-      if(document.hidden)notify('📞 Incoming VoxChat Call','+'+clean(c.caller)+' is calling you','calls.html');
+      notify('📞 Incoming VoxChat Call','+'+clean(c.caller)+' is calling you','calls.html','call');
+     });
+    },()=>{});
+    onSnapshot(query(collection(db,'calls'),where('caller','==',phone)),s=>{
+     s.docChanges().forEach(ch=>{
+      if(ch.type!=='modified')return;const call=ch.doc.data();
+      if(call.status==='missed')notify('📵 Missed VoxChat call','You missed a call from +'+clean(call.callee),'calls.html','call');
      });
     },()=>{});
    }catch(e){}

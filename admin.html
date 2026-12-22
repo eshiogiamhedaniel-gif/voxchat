@@ -35,7 +35,13 @@ async function checkAdmin(u){
  }
  localStorage.setItem('voxnumber',me);
  const ref=doc(db,'users',me),snap=await getDoc(ref),data=snap.data()||{};
- if(data.isAdmin===true){
+ const uidSnap=await getDoc(doc(db,'users',u.uid)),uidData=uidSnap.data()||{};
+ let adminAllowed=data.isAdmin===true||uidData.isAdmin===true;
+ if(!adminAllowed){
+  const matches=await getDocs(query(collection(db,'users'),where('uid','==',u.uid)));
+  adminAllowed=matches.docs.some(d=>d.data().isAdmin===true);
+ }
+ if(adminAllowed){
   document.getElementById('who').textContent='Super Admin: +'+me;
   start();
   return;

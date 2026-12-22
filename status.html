@@ -49,7 +49,7 @@ $('post').onclick=async()=>{const t=$('text').value.trim();if(!t){$('msg').textC
  $('text').value='';$('msg').textContent='Posted ✅';}
  catch(e){$('msg').textContent='Error: '+e.message}};
 onSnapshot(query(collection(db,'statuses'),orderBy('createdAt','desc')),
-s=>{let html='';s.forEach(d=>{const m=d.data();
+s=>{let html='';s.forEach(d=>{const m=d.data();if(m.createdAt?.toDate&&Date.now()-m.createdAt.toDate().getTime()>86400000)return;
  html+=`<div class="status"><div class="avatar">${esc((m.name||'?')[0]).toUpperCase()}</div>
  <div><b>${esc(m.name)}</b><br><span class="muted">+${esc(m.phone)}</span>
  <div>${esc(m.text)}</div><div class="muted">${m.createdAt?.toDate?esc(m.createdAt.toDate().toLocaleString()):''}</div></div></div>`;});

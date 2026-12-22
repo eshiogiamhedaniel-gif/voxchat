@@ -216,11 +216,11 @@ async function start(user){
  room=[my,peer].sort().join('_');
  /* Show incoming call to receiver immediately */
  if(!incoming){
-  setDoc(doc(db,'calls',room),{
-   caller:my,callee:peer,callerName:myName,
-   status:'ringing',type:videoOn?'video':'voice',video:videoOn,
-   createdAt:serverTimestamp()
-  },{merge:true}).catch(()=>{});
+  let recipientOnline=false;
+  try{const recipient=await getDoc(doc(db,'users',peer));const rp=recipient.exists()?recipient.data():{};recipientOnline=rp.online===true&&rp.lastSeen?.toDate&&(Date.now()-rp.lastSeen.toDate().getTime())<45000;}catch(e){}
+  const callState=recipientOnline?'calling':'ringing';
+  $('status').textContent=recipientOnline?'Calling…':'Ringing…';
+  setDoc(doc(db,'calls',room),{caller:my,callee:peer,callerName:myName,status:callState,type:videoOn?'video':'voice',video:videoOn,createdAt:serverTimestamp()},{merge:true}).catch(()=>{});
  }
  // Ask the browser's audio processor to suppress echo and steady background noise.
  // Keep a plain-audio fallback for phones that do not support every constraint.

@@ -133,6 +133,18 @@ div.onclick=()=>{if(long||selected)return;
 if(locked.includes(c.id)&&prompt('🔒 Enter your number')!=me)return alert('Wrong');
 chatId=c.id;isGroup=!!c.isGroup;groupName=c.name||'';participants=c.participants||[];other=c.other;openChat()};
 box.appendChild(div)})},e=>{const b=$('recent');if(b)b.innerHTML='<p class="muted">Error: '+esc(e.message)+'</p>'})}
+function showMessageActions(m){
+ const menuEl=$('menu'); if(!menuEl)return;
+ menuEl.innerHTML='<div class="sheet"><h3>Message options</h3><button id="maReply">↩ Reply</button><button id="maForward">↪ Forward</button><button id="maReact">😊 React</button><button id="maStar">☆ Star / unstar</button><button id="maPin">📌 Pin / unpin</button>'+(m.from===me?'<button id="maEdit">✏️ Edit</button><button class="danger" id="maDelete">🗑 Delete for everyone</button>':'')+'<button id="maClose">Close</button></div>';
+ $('maClose').onclick=()=>menuEl.innerHTML='';
+ $('maReply').onclick=()=>{replyTo={id:m.id,from:m.from,text:m.text||m.fileName||'Attachment'};menuEl.innerHTML='';let old=$('replyPreview');if(old)old.remove();let p=document.createElement('div');p.id='replyPreview';p.style.cssText='position:fixed;bottom:122px;left:8px;right:8px;background:#263943;padding:10px;border-left:3px solid #00a884;border-radius:8px;z-index:8';p.textContent='Replying to +'+m.from+': '+(m.text||m.fileName||'Attachment');let x=document.createElement('button');x.textContent='×';x.style.cssText='float:right;background:none;border:0;color:white';x.onclick=()=>{replyTo=null;p.remove()};p.appendChild(x);document.body.appendChild(p);$('text').focus()};
+ $('maForward').onclick=async()=>{let raw=prompt('Forward to phone number:');if(!raw)return;let n=clean(raw);if(n.length<10)return alert('Invalid number');let id=[me,n].sort().join('_');try{await setDoc(doc(db,'chats',id),{participants:[me,n]},{merge:true});let data={from:me,status:'sent',time:serverTimestamp(),type:m.type||'text',text:m.text||'Forwarded message',forwarded:true};['media','fileName','fileSize','mimeType','latitude','longitude'].forEach(k=>{if(m[k]!==undefined)data[k]=m[k]});await addDoc(collection(db,'chats',id,'messages'),data);await setDoc(doc(db,'chats',id),{participants:[me,n],lastFrom:me,lastText:'↪ Forwarded message',updated:serverTimestamp()},{merge:true});menuEl.innerHTML='';alert('Message forwarded')}catch(e){alert('Forward failed: '+e.message)}};
+ $('maReact').onclick=async()=>{let emoji=prompt('Choose one emoji reaction:','❤️');if(!emoji)return;try{let users=m.reactions?.[emoji]||[];await updateDoc(doc(db,'chats',chatId,'messages',m.id),{['reactions.'+emoji]:users.includes(me)?arrayRemove(me):arrayUnion(me)});menuEl.innerHTML=''}catch(e){alert('Reaction failed: '+e.message)}};
+ $('maStar').onclick=async()=>{try{let users=m.starredBy||[];await updateDoc(doc(db,'chats',chatId,'messages',m.id),{starredBy:users.includes(me)?arrayRemove(me):arrayUnion(me)});menuEl.innerHTML=''}catch(e){alert('Star failed: '+e.message)}};
+ $('maPin').onclick=async()=>{try{await updateDoc(doc(db,'chats',chatId,'messages',m.id),{pinned:!m.pinned});await setDoc(doc(db,'chats',chatId),{pinnedMessage:m.pinned?null:{id:m.id,text:m.text||m.fileName||'Attachment',from:m.from}},{merge:true});menuEl.innerHTML=''}catch(e){alert('Pin failed: '+e.message)}};
+ const edit=$('maEdit');if(edit)edit.onclick=()=>{menuEl.innerHTML='';editMessage(m)};
+ const del=$('maDelete');if(del)del.onclick=async()=>{if(!confirm('Delete this message for everyone?'))return;try{await updateDoc(doc(db,'chats',chatId,'messages',m.id),{deleted:true,text:'This message was deleted',media:null,fileName:null});menuEl.innerHTML=''}catch(e){alert('Delete failed: '+e.message)}};
+}
 async function openChat(openBlock){lastOwn=null;
 if(!isGroup)await setDoc(doc(db,'chats',chatId),{participants:[me,other],updated:serverTimestamp()},{merge:true});
 main.innerHTML=`<div class="top"><span class="icon" id="back">←</span><div class="av s">${isGroup?'👥':esc(other.slice(-2))}</div>
@@ -215,7 +227,7 @@ div.innerHTML=(isGroup&&m.from!=me?`<div class="sender">+${esc(m.from)}</div>`:'
 if(m.from==me&&(!m.type||m.type=='text')){let timer;
 div.onpointerdown=()=>timer=setTimeout(()=>editMessage(m),550);
 div.onpointerup=div.onpointerleave=()=>clearTimeout(timer)}
-box.appendChild(div)});window.scrollTo(0,document.body.scrollHeight)})}
+div.addEventListener('contextmenu',e=>{e.preventDefault();showMessageActions(m)});let holdTimer;div.addEventListener('touchstart',()=>{holdTimer=setTimeout(()=>showMessageActions(m),600)},{passive:true});['touchend','touchmove','touchcancel'].forEach(ev=>div.addEventListener(ev,()=>clearTimeout(holdTimer),{passive:true}));div.innerHTML+='<button class="msgmore" aria-label="Message options" style="float:right;border:0;background:transparent;color:#b7c7c5">⋯</button>';div.querySelector('.msgmore').onclick=e=>{e.stopPropagation();showMessageActions(m)};box.appendChild(div)});window.scrollTo(0,document.body.scrollHeight)})}
 onAuthStateChanged(auth,async u=>{
  if(!u){main.innerHTML='<p class="muted">Login first <a href="index.html" style="color:#00a884">Go login</a></p>';return}
  try{

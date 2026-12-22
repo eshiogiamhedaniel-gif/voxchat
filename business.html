@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101b2b"><title>VoxChat Business</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px/1.55 Arial,sans-serif}.wrap{max-width:720px;margin:auto;padding:16px 14px 80px}.top{display:flex;align-items:center;gap:12px;margin:16px 0}.top a{color:#cde8e5;text-decoration:none;font-size:24px}.hero{height:190px;border-radius:18px;background:#1c343c center/cover no-repeat;position:relative;overflow:hidden}.avatar{width:94px;height:94px;border-radius:50%;object-fit:cover;border:4px solid #0b141a;background:#26343b;margin-top:-48px;position:relative}.card{background:#202c33;border-radius:16px;padding:16px;margin:14px 0}.muted{color:#a9b8bf}.btn{border:0;border-radius:10px;background:#00a884;color:white;padding:11px 15px;font-weight:bold;cursor:pointer}.offer{padding:12px 0;border-bottom:1px solid #ffffff18}.offer:last-child{border:0}.err{color:#ffc2b8}
+</style></head><body><main class="wrap"><div class="top"><a href="promote.html">‹</a><b>VoxChat business page</b></div><div id="page"><p class="muted">Loading business page…</p></div></main>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {getFirestore,doc,getDoc} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const config={apiKey:'AIzaSyDrXDoTsRUP6GYDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',storageBucket:'voxchat-813d2.firebasestorage.app',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'};
+const app=initializeApp(config),auth=getAuth(app),db=getFirestore(app),root=document.getElementById('page');
+const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=new URLSearchParams(location.search).get('uid');
+onAuthStateChanged(auth,async user=>{
+ if(!user){root.innerHTML='<p class="err">Sign in to VoxChat to view business pages.</p>';return}
+ if(!uid){root.innerHTML='<p class="err">Business page not found.</p>';return}
+ try{
+  const snap=await getDoc(doc(db,'businessPages',uid));
+  if(!snap.exists()||snap.data().status!=='published'){root.innerHTML='<p class="err">This business page is unavailable or has not been published.</p>';return}
+  const d=snap.data(),offers=Array.isArray(d.productsServices)?d.productsServices:[];
+  root.innerHTML='<div class="hero" style="'+(d.coverPhoto?'background-image:url(&quot;'+safe(d.coverPhoto)+'&quot;)':'')+'"></div>'+
+   (d.profilePhoto?'<img class="avatar" src="'+safe(d.profilePhoto)+'" alt="'+safe(d.name)+' profile photo">':'<div class="avatar"></div>')+
+   '<section class="card"><h1 style="margin:0 0 4px">'+safe(d.name)+'</h1><p class="muted">'+safe(d.category)+' · '+safe(d.country)+'</p><p>'+safe(d.about)+'</p>'+(d.publicContact?'<p><b>Contact:</b> '+safe(d.publicContact)+'</p>':'')+'<button class="btn" id="share">Share business page</button></section>'+
+   '<section class="card"><h2 style="margin-top:0">Products & services</h2>'+(offers.length?offers.map(x=>'<div class="offer">'+safe(x)+'</div>').join(''):'<p class="muted">No products or services listed yet.</p>')+'</section>';
+  document.getElementById('share').onclick=async()=>{const url=location.href;try{if(navigator.share)await navigator.share({title:d.name,text:'Visit '+d.name+' on VoxChat',url});else{await navigator.clipboard.writeText(url);alert('Business page link copied.')}}catch(e){if(e.name!=='AbortError')alert('Unable to share this link on this device.')}};
+ }catch(e){root.innerHTML='<p class="err">Could not load this page: '+safe(e.message)+'</p>'}
+});
+</script><script src="nav.js"></script></body></html>

@@ -72,6 +72,29 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
     message: 'Campaign submitted for review. It will not run or charge you until an approved payment flow is connected.'};
 });
 
+
+exports.reviewBusinessPage = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid = signedIn(request);
+  if (!(await isAdmin(uid))) throw new HttpsError('permission-denied', 'Only VoxChat administrators can review business pages.');
+  const ownerUid = required(request.data && request.data.ownerUid, 'Business owner UID', 128);
+  const decision = text(request.data && request.data.decision, 20);
+  const reason = text(request.data && request.data.reason, 500);
+  if (!['published','rejected'].includes(decision))
+    throw new HttpsError('invalid-argument', 'Decision must be published or rejected.');
+  const ref = db.doc('businessPages/' + safeId(ownerUid));
+  const snap = await ref.get();
+  if (!snap.exists) throw new HttpsError('not-found', 'Business page not found.');
+  await ref.update({status: decision, reviewReason: reason, reviewedBy: uid,
+    reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
+  await db.collection('promotionNotifications').add({
+    ownerUid, type: decision === 'published' ? 'business_published' : 'business_rejected',
+    title: decision === 'published' ? 'Business page published' : 'Business page needs changes',
+    body: reason || (decision === 'published' ? 'Your business page is now visible to VoxChat users.' : 'Please update your business page and resubmit.'),
+    read: false, createdAt: FieldValue.serverTimestamp()
+  });
+  return {ok: true, status: decision};
+});
+
 exports.reviewPromotion = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
   const uid = signedIn(request);
   if (!(await isAdmin(uid))) throw new HttpsError('permission-denied', 'Only VoxChat administrators can review promotions.');
@@ -96,20 +119,3 @@ exports.reviewPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   return {ok: true, status: decision};
 });
 
-exports.notifyPromotionStatusChange = onDocumentUpdated({document: 'promotions/{campaignId}', region: REGION}, async (event) => {
-  const before = event.data.before.data();
-  const after = event.data.after.data();
-  if (!before || !after || before.status === after.status) return;
-  if (!['approved','rejected'].includes(after.status)) return;
-  const exists = await db.collection('promotionNotifications')
-    .where('campaignId','==',event.params.campaignId)
-    .where('type','==','campaign_' + after.status).limit(1).get();
-  if (!exists.empty) return;
-  await db.collection('promotionNotifications').add({
-    ownerUid: after.ownerUid, campaignId: event.params.campaignId,
-    type: 'campaign_' + after.status,
-    title: after.status === 'approved' ? 'Campaign approved' : 'Campaign rejected',
-    body: text(after.reviewReason, 500) || 'Your campaign review has been updated.',
-    read: false, createdAt: FieldValue.serverTimestamp()
-  });
-});

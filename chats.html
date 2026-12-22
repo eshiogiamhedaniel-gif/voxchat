@@ -23,6 +23,20 @@ input{user-select:text}.top{position:sticky;top:0;background:#1f2c34;padding:14p
 .send{width:50px;height:50px;border-radius:50%;border:0;background:#00a884;color:#fff;flex:none}.muted{color:#8696a0;padding:16px}
 .blockbar{background:#2a1215;color:#ffb3b3;padding:14px;text-align:center}
 .blockbar button{background:#c0392b;color:#fff;border:0;border-radius:8px;padding:10px 18px;margin-top:8px;font-weight:700}
+.status-head{display:flex;align-items:center;justify-content:space-between;padding:13px 16px 7px;background:#0b141a}
+.status-head h2{font-size:19px;margin:0}
+.status-strip{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:8px 14px 14px;background:#0b141a}
+.status-strip::-webkit-scrollbar{display:none}
+.story-card{position:relative;display:block;flex:0 0 124px;width:124px;height:190px;overflow:hidden;border-radius:17px;background:#1b292f;color:#fff;text-decoration:none}
+.story-card:before{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,#000b);z-index:1;pointer-events:none}
+.story-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.story-preview{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:13px 9px 34px;text-align:center;white-space:normal;overflow:hidden;overflow-wrap:anywhere;font-size:13px;line-height:1.35;background:linear-gradient(145deg,#263c45,#101a20)}
+.story-avatar-ring{position:absolute;z-index:2;top:10px;left:10px;width:48px;height:48px;padding:3px;border:3px solid #00d26a;border-radius:50%;background:#0b141a}
+.story-avatar{width:100%;height:100%;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#33464e;font-size:18px;font-weight:700}
+.story-avatar img{width:100%;height:100%;object-fit:cover}
+.story-name{position:absolute;z-index:2;left:10px;right:7px;bottom:10px;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.story-add{position:absolute;z-index:3;left:57px;top:55px;width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:50%;background:#00d26a;color:#07140d;font-size:27px;line-height:1}
+.story-card.own{background:#23313a}
 </style></head><body oncontextmenu="return false"><main id="main"><div class="top"><h1>VoxChat</h1></div><div class="muted">Your chats are ready.</div></main><script>
 (function(){
  const main=document.getElementById('main');
@@ -75,10 +89,36 @@ await updateDoc(doc(db,'chats',chatId,'messages',m.id),{text:t.trim(),edited:tru
 await setDoc(doc(db,'chats',chatId),{lastText:t.trim(),updated:serverTimestamp()},{merge:true});alert('Edited ✅')}
 function list(){if(unsub)unsub();if(unsubP)unsubP();if(unsubChatMeta)unsubChatMeta();selected=null;sendMsg=null;presence(true);
 main.innerHTML=`<div class="top" id="topbar"><h1>VoxChat</h1><button id="newTop" type="button" style="border:0;border-radius:22px;padding:10px 13px;background:#00a884;color:#fff;font-weight:700;white-space:nowrap">＋ New chat</button><span class="icon" id="topcam">📷</span><span class="icon" id="dots">⋮</span></div>
-<div id="statusStrip" style="display:flex;gap:12px;overflow-x:auto;padding:12px 14px;background:#111d24;white-space:nowrap"><a href="status.html" style="flex:none;color:#e9edef;text-decoration:none;text-align:center"><div style="width:54px;height:54px;border:2px solid #00a884;border-radius:50%;display:grid;place-items:center;font-size:25px">＋</div><small>My status</small></a><div id="statusContacts" style="display:flex;gap:12px"></div></div>
+<div class="status-head"><h2>Status</h2><a href="status.html" aria-label="Status privacy" style="color:#d9e3e8;text-decoration:none;font-size:22px">♙</a></div><div id="statusStrip" class="status-strip"><a class="story-card own" href="status.html"><div class="story-preview">My status</div><div class="story-avatar-ring"><div class="story-avatar">＋</div></div><span class="story-add">＋</span><span class="story-name">My status</span></a><div id="statusContacts" style="display:flex;gap:10px"></div></div>
 <div class="search" onclick="location.href='ai.html'">🔍 Ask VoxChat AI or Search</div>
 <div id="recent"><p class="muted">Your conversations will appear here. Syncing updates in the background…</p></div><div id="menu"></div><button class="fab" id="new">＋</button>`;
-const statusUnsub=onSnapshot(query(collection(db,'statuses'),orderBy('createdAt','desc')),snap=>{const wrap=$('statusContacts');if(!wrap)return;wrap.replaceChildren();const seen=new Set();snap.forEach(d=>{const st=d.data()||{};if(st.createdAt?.toDate&&Date.now()-st.createdAt.toDate().getTime()>86400000)return;const phone=clean(st.phone||'');if(!phone||phone===me||seen.has(phone))return;seen.add(phone);const item=document.createElement('a');item.href='status.html';item.style.cssText='flex:none;width:62px;text-align:center;color:#e9edef;text-decoration:none';const avatar=document.createElement('div');avatar.textContent=(st.name||phone).slice(0,1).toUpperCase();avatar.style.cssText='width:54px;height:54px;border:2px solid #00a884;border-radius:50%;display:grid;place-items:center;margin:auto;font-weight:bold';const label=document.createElement('small');label.textContent=st.name||('+'+phone);label.style.cssText='display:block;overflow:hidden;text-overflow:ellipsis;max-width:62px';item.append(avatar,label);wrap.appendChild(item)})},e=>console.warn('Status list unavailable:',e.message));
+const statusUnsub=onSnapshot(query(collection(db,'statuses'),orderBy('createdAt','desc')),snap=>{
+ const wrap=$('statusContacts');if(!wrap)return;wrap.replaceChildren();
+ const latest=new Map(),cutoff=Date.now()-86400000;
+ snap.forEach(d=>{
+  const st={id:d.id,...(d.data()||{})},created=st.createdAt?.toDate?st.createdAt.toDate().getTime():Date.now();
+  if(created<cutoff)return;
+  const phone=clean(st.owner||st.phone||'');if(!phone||phone===me||latest.has(phone))return;
+  latest.set(phone,st);
+ });
+ latest.forEach((st,phone)=>{
+  const item=document.createElement('a');item.href='status.html';item.className='story-card';
+  const media=st.image||st.media||'';
+  if(media&&(!st.mediaType||st.mediaType==='image')){
+   const cover=document.createElement('img');cover.className='story-cover';cover.src=media;cover.alt='';cover.loading='lazy';item.appendChild(cover);
+  }else{
+   const preview=document.createElement('div');preview.className='story-preview';preview.textContent=st.text|| (st.mediaType==='video'?'▶ Video status':st.mediaType==='audio'?'🎵 Audio status':'New status');item.appendChild(preview);
+  }
+  const ring=document.createElement('div');ring.className='story-avatar-ring';
+  const avatar=document.createElement('div');avatar.className='story-avatar';
+  const avatarUrl=st.avatarUrl||st.photoURL||st.photoUrl||st.profilePhoto||st.avatar||media;
+  if(avatarUrl){const img=document.createElement('img');img.src=avatarUrl;img.alt='';avatar.appendChild(img)}
+  else avatar.textContent=(st.name||phone).trim().slice(0,1).toUpperCase();
+  ring.appendChild(avatar);item.appendChild(ring);
+  const name=document.createElement('span');name.className='story-name';name.textContent=st.name||('+'+phone);item.appendChild(name);
+  wrap.appendChild(item);
+ });
+},e=>console.warn('Status list unavailable:',e.message));
 const menu=h=>$('menu').innerHTML=h,close=`<button onclick="document.getElementById('menu').innerHTML=''">Close</button>`;
 function showMenu(){menu(`<div class="sheet"><button id="mchat">💬 Add new chat</button><button id="mgroup">👥 Create group</button>${close}</div>`);
 $('mchat').onclick=()=>showNew(false);$('mgroup').onclick=showGroup}

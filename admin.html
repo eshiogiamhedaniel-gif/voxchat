@@ -28,30 +28,33 @@ const when=t=>t?.toDate?t.toDate().toLocaleString():'—';
 const norm=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 let me='',users=[],reports=[],campaigns=[],activity=[],tab='users',search='',isSuper=false,activityTimer=null,activityBusy=false;
 async function checkAdmin(u){
+ const who=document.getElementById('who');
+ who.textContent='Verifying your administrator account…';
+ // Bootstrap the one configured owner before reading protected profile documents.
+ if(u.uid==='YM1u3kd2duUpvyRFUAsZR4uk1Mi2'){
+  await httpsCallable(functions,'claimInitialSuperAdmin')({});
+ }
+ const uidSnap=await getDoc(doc(db,'users',u.uid));
+ const uidData=uidSnap.exists()?uidSnap.data():{};
+ let phoneProfile={},phoneSnap=null;
  me=norm(localStorage.getItem('voxnumber')||localStorage.getItem('voxNumber')||u.phoneNumber||(u.email||'').split('@')[0]);
- if(!me){
-  document.getElementById('who').textContent='Account identity unavailable';
-  main.innerHTML='<div class="card"><h3>⛔ Access denied</h3><p class="muted">Your VoxChat account number could not be verified. Sign in again.</p><p><a href="index.html" style="color:#00a884">Return to sign in</a></p></div>';
-  return;
+ if(me){
+  localStorage.setItem('voxnumber',me);
+  try{phoneSnap=await getDoc(doc(db,'users',me));if(phoneSnap.exists())phoneProfile=phoneSnap.data()||{};}catch(e){console.warn('Optional phone profile lookup:',e.message)}
  }
- localStorage.setItem('voxnumber',me);
- const ref=doc(db,'users',me),snap=await getDoc(ref),data=snap.data()||{};
- const uidSnap=await getDoc(doc(db,'users',u.uid)),uidData=uidSnap.data()||{};
- isSuper=data.role==='super_admin'||data.isSuperAdmin===true||uidData.role==='super_admin'||uidData.isSuperAdmin===true;
- let adminAllowed=isSuper||data.isAdmin===true||uidData.isAdmin===true||data.role==='admin'||uidData.role==='admin';
+ const profiles=[uidData,phoneProfile];
+ isSuper=profiles.some(d=>d.role==='super_admin'||d.isSuperAdmin===true);
+ const adminAllowed=isSuper||profiles.some(d=>d.isAdmin===true||d.role==='admin');
  if(!adminAllowed){
-  const matches=await getDocs(query(collection(db,'users'),where('uid','==',u.uid)));
-  adminAllowed=matches.docs.some(d=>d.data().isAdmin===true);
- }
- if(adminAllowed){
-  document.getElementById('who').textContent=(isSuper?'Super Admin':'Administrator')+' · +'+me;
-  start();
-  loadActivity();
-  if(activityTimer)clearInterval(activityTimer);activityTimer=setInterval(()=>{if(document.visibilityState==='visible')loadActivity()},20000);
+  who.textContent='Administrator access required';
+  main.innerHTML='<div class="card"><h3>⛔ Access denied</h3><p class="muted">This signed-in account is not authorised to open the VoxChat Admin Control Centre.</p><p><a href="index.html" style="color:#00a884">Return to VoxChat</a></p></div>';
   return;
  }
- document.getElementById('who').textContent='Administrator access required';
- main.innerHTML='<div class="card"><h3>⛔ Access denied</h3><p class="muted">This account is not authorized to open the VoxChat Admin Control Centre.</p></div>';
+ who.textContent=(isSuper?'Super Admin':'Administrator')+(me?' · +'+me:'');
+ start();
+ await loadActivity();
+ if(activityTimer)clearInterval(activityTimer);
+ activityTimer=setInterval(()=>{if(document.visibilityState==='visible')loadActivity()},20000);
 }
 function start(){
  onSnapshot(collection(db,'users'),s=>{users=[];
@@ -174,8 +177,23 @@ function render(){
   const n=document.getElementById('search');n.focus();n.setSelectionRange(pos,pos)};
 }
 window.setTab=t=>{tab=t;render();if(t==='ads')loadCampaigns();if(t==='activity')loadActivity()};
+let authCheckFinished=false;
+const authTimeout=setTimeout(()=>{
+ if(!authCheckFinished){
+  document.getElementById('who').textContent='Sign-in check is taking too long';
+  main.innerHTML='<div class="card"><h3>Unable to verify sign-in</h3><p class="muted">VoxChat did not receive an authentication response. Check your connection and sign in again.</p><div class="row"><button class="green" onclick="location.reload()">Retry</button><a href="index.html" style="color:#00a884;padding:10px">Sign in</a></div></div>';
+ }
+},12000);
 onAuthStateChanged(auth,u=>{
- if(!u){main.innerHTML='<div class="card"><h3>Login first</h3><p class="muted"><a href="index.html" style="color:#00a884">Go login</a></p></div>';return}
- checkAdmin(u).catch(e=>main.innerHTML='<div class="card">Error: '+esc(e.message)+'</div>');
+ authCheckFinished=true;clearTimeout(authTimeout);
+ if(!u){document.getElementById('who').textContent='Sign-in required';main.innerHTML='<div class="card"><h3>Login first</h3><p class="muted"><a href="index.html" style="color:#00a884">Go login</a></p></div>';return}
+ checkAdmin(u).catch(e=>{
+  document.getElementById('who').textContent='Admin verification failed';
+  main.innerHTML='<div class="card"><h3>Could not verify administrator access</h3><p class="muted">'+esc(e.message||'Please try again.')+'</p><div class="row"><button class="green" onclick="location.reload()">Retry</button></div></div>';
+ });
+},e=>{
+ authCheckFinished=true;clearTimeout(authTimeout);
+ document.getElementById('who').textContent='Sign-in error';
+ main.innerHTML='<div class="card"><h3>Sign-in error</h3><p class="muted">'+esc(e.message)+'</p></div>';
 });
 </script></body></html>

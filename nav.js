@@ -99,7 +99,7 @@ async function notify(title,body,url,kind='message'){
       if(ch.type==='modified'){
        const c=ch.doc.data(),other=(c.participants||[]).find(p=>p!=phone)||'VoxChat';
        const activeChat=location.pathname.endsWith('chat.html')||location.pathname.endsWith('chats.html');
-       if(c.lastSender!==phone&&(!activeChat||document.hidden))notify('💬 +'+other,c.lastText||'New message','chats.html','message');
+       if(c.lastFrom!==phone&&(!activeChat||document.hidden))notify('💬 +'+other,c.lastText||'New message','chats.html','message');
       }});
     });
     let activeIncoming=null;

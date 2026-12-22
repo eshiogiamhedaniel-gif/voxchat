@@ -179,7 +179,8 @@ async function uidForPhone(phone) {
   if (!phone) return '';
   const direct = await db.doc('users/' + phone).get();
   if (direct.exists && direct.data().uid) return text(direct.data().uid, 128);
-  const matches = await db.collection('users').where('number', '==', phone).limit(1).get();
+  let matches = await db.collection('users').where('number', '==', phone).limit(1).get();
+  if (matches.empty) matches = await db.collection('users').where('phone', '==', phone).limit(1).get();
   if (!matches.empty) return text(matches.docs[0].data().uid, 128);
   return '';
 }

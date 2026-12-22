@@ -138,8 +138,10 @@ async function sendFinal(text){
  }catch(e){toast('Transcription send error: '+e.message)}
 }
 function scheduleTranscription(delay){
- clearTimeout(recognitionRetry);
  if(!ccOn||muted||ended)return;
+ // Keep the first scheduled retry. Both onerror and onend may fire for
+ // the same failure; replacing the timer here can defeat the backoff.
+ if(recognitionRetry)return;
  recognitionRetry=setTimeout(()=>{recognitionRetry=null;startTranscription()},delay);
 }
 function startTranscription(){
@@ -165,15 +167,16 @@ function startTranscription(){
   if(e.error=='not-allowed'||e.error=='service-not-allowed'){
    ccStatus='❌ Allow microphone access for this site in Chrome';
    ccOn=false;$('ccBtn').textContent='💬 Live transcription: OFF';
-   clearTimeout(recognitionRetry);drawLines();
+   clearTimeout(recognitionRetry);recognitionRetry=null;drawLines();
   }else if(e.error=='audio-capture'){
    ccStatus='⚠️ Microphone interrupted. Trying again…';recognitionRetryDelay=3000;drawLines();scheduleTranscription(3000);
   }else if(e.error=='network'){
-   // SpeechRecognition uses the browser's online speech service; back off rather
-   // than repeatedly reopening the microphone on a weak or noisy connection.
+   // This is the browser's online speech service, not the call's WebRTC audio.
+   // Back off progressively and let onend preserve the same pending retry.
    ccStatus='⚠️ Transcription service is reconnecting. Your call audio will continue.';drawLines();
-   scheduleTranscription(Math.max(recognitionRetryDelay,8000));
+   const delay=Math.max(recognitionRetryDelay,8000);
    recognitionRetryDelay=Math.min(Math.max(recognitionRetryDelay*2,8000),30000);
+   scheduleTranscription(delay);
   }else if(e.error=='no-speech'){
    ccStatus='🎙️ Listening — speak clearly when ready.';recognitionRetryDelay=Math.max(recognitionRetryDelay,2500);drawLines();
   }else{
@@ -183,11 +186,17 @@ function startTranscription(){
  };
  recognition.onend=()=>{
   recRunning=false;
-  if(ccOn&&!muted&&!ended)scheduleTranscription(recognitionRetryDelay);
+  if(ccOn&&!muted&&!ended&&!recognitionRetry)scheduleTranscription(recognitionRetryDelay);
  };
- try{recognition.start()}catch(e){
-  recRunning=false;scheduleTranscription(recognitionRetryDelay);
+ try{
+  // Lock before start() so rapid taps cannot create overlapping recognizers.
+  recRunning=true;
+  recognition.start();
+ }catch(e){
+  recRunning=false;
+  const delay=recognitionRetryDelay;
   recognitionRetryDelay=Math.min(Math.max(recognitionRetryDelay*2,1200),20000);
+  scheduleTranscription(delay);
  }
 }
 document.body.addEventListener('click',()=>{

@@ -401,15 +401,19 @@ exports.paystackWebhook = onRequest({region: REGION, secrets: [PAYSTACK_SECRET_K
 // Page social feed: authenticated publishing, discovery, following, reactions and comments.
 exports.createPagePost = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
   const uid = signedIn(request), d = request.data || {};
-  const content = required(d.content, 'Post text', 3000);
+  const content = text(d.content, 3000);
   const mediaUrl = text(d.mediaUrl, 1500);
+  const mediaType = text(d.mediaType, 10);
+  if (!content && !mediaUrl) throw new HttpsError('invalid-argument', 'Write text or attach a photo/video.');
   if (mediaUrl && !/^https:\/\//i.test(mediaUrl)) throw new HttpsError('invalid-argument', 'Post media must use HTTPS.');
+  if (mediaUrl && !['image','video'].includes(mediaType)) throw new HttpsError('invalid-argument', 'Choose a valid image or video attachment.');
+  if (!mediaUrl && mediaType) throw new HttpsError('invalid-argument', 'Media type requires an uploaded file.');
   const profile = await db.doc('users/' + uid).get();
   const u = profile.exists ? profile.data() : {};
   const ref = await db.collection('pagePosts').add({
     ownerUid: uid, authorName: text(u.name || u.displayName || u.fullName || 'VoxChat user', 80),
     authorPhoto: text(u.photoURL || u.photoUrl || u.profilePhoto || '', 1000),
-    content, mediaUrl, reactionCount: 0, commentCount: 0, shareCount: 0,
+    content, mediaUrl, mediaType, reactionCount: 0, commentCount: 0, shareCount: 0,
     createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
   });
   return {ok:true, postId:ref.id};
@@ -422,7 +426,7 @@ exports.getPageFeed = onCall({region: REGION, enforceAppCheck: false}, async (re
   for (const docSnap of snap.docs) {
     const d = docSnap.data();
     posts.push({id:docSnap.id, ownerUid:d.ownerUid, authorName:d.authorName || 'VoxChat user',
-      authorPhoto:d.authorPhoto || '', content:d.content || '', mediaUrl:d.mediaUrl || '',
+      authorPhoto:d.authorPhoto || '', content:d.content || '', mediaUrl:d.mediaUrl || '', mediaType:d.mediaType || '',
       reactionCount:Number(d.reactionCount||0), commentCount:Number(d.commentCount||0),
       shareCount:Number(d.shareCount||0), createdAt:d.createdAt?.toMillis?.() || 0});
   }

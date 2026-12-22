@@ -424,7 +424,7 @@ $('share').onclick=async()=>{
   else toast('Sharing is not supported on this browser')
  }catch(error){if(error.name!=='AbortError')toast('Could not share call link')}
 };
-$('chatBtn').onclick=()=>location.href='chat.html?to='+peer+'&name='+encodeURIComponent(peerName);
+$('chatBtn').onclick=()=>location.href='chats.html';
 $('switchBtn').onclick=async()=>{
  facing=facing=='user'?'environment':'user';
  const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}});

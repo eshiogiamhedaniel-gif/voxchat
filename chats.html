@@ -5,7 +5,7 @@ input{user-select:text}.top{position:sticky;top:0;background:#1f2c34;padding:14p
 .search{margin:10px 14px;background:#1f2c34;border-radius:24px;padding:12px;color:#8696a0}
 .item{display:flex;gap:13px;padding:13px 16px}.item.selected{background:#005c4b}
 .av{width:50px;height:50px;border-radius:50%;background:#00a884;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
-.av.s{width:40px;height:40px}.name{font-size:17px}.last{color:#8696a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58vw}
+.av.s{width:40px;height:40px;overflow:hidden}.av img{width:100%;height:100%;object-fit:cover;border-radius:50%}.name{font-size:17px}.last{color:#8696a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58vw}
 .time{margin-left:auto;color:#8696a0;font-size:12px}.fab{position:fixed;right:18px;bottom:92px;width:58px;height:58px;border-radius:17px;border:0;background:#00a884;color:#fff;font-size:30px}
 .sheet{position:fixed;left:12px;right:12px;bottom:140px;background:#1f2c34;border-radius:16px;padding:10px;z-index:9;max-height:75vh;overflow:auto}
 .sheet.topmenu{bottom:auto;top:62px;left:auto;width:280px}.sheet button{width:100%;text-align:left;background:none;border:0;color:#fff;padding:15px;font-size:16px}
@@ -38,7 +38,7 @@ document.addEventListener('contextmenu',e=>{if(e.target.tagName!='INPUT')e.preve
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 const tm=t=>t?.toDate?t.toDate().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
-let me='',other='',chatId='',unsub=null,unsubP=null,sendMsg=null,rec=null,chunks=[],isGroup=false,groupName='',participants=[],online=false,selected=null,lastOwn=null,replyTo=null;
+let me='',other='',chatId='',unsub=null,unsubP=null,sendMsg=null,rec=null,chunks=[],isGroup=false,groupName='',participants=[],online=false,selected=null,lastOwn=null,replyTo=null,contactProfile={};
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}},save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 let pinned=load('vox_pinned'),muted=load('vox_muted'),archived=load('vox_archived'),favs=load('vox_favs'),locked=load('vox_locked'),blocked=load('vox_blocked');
 function presence(on){if(me)setDoc(doc(db,'users',me),{online:on,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})}
@@ -148,8 +148,8 @@ function showMessageActions(m){
 }
 async function openChat(openBlock){lastOwn=null;
 if(!isGroup)await setDoc(doc(db,'chats',chatId),{participants:[me,other],updated:serverTimestamp()},{merge:true});
-main.innerHTML=`<div class="top"><span class="icon" id="back">←</span><div class="av s">${isGroup?'👥':esc(other.slice(-2))}</div>
-<div style="flex:1;min-width:0"><div class="name">${esc(isGroup?groupName:'+'+other)}</div><div id="pres" style="color:#8696a0;font-size:12px">${isGroup?participants.length+' members':'...'}</div></div>
+main.innerHTML=`<div class="top"><span class="icon" id="back">←</span><div class="av s" id="contactAvatar">${isGroup?'👥':esc(other.slice(-2))}</div>
+<div style="flex:1;min-width:0"><div class="name" id="contactName">${esc(isGroup?groupName:'+'+other)}</div><div id="pres" style="color:#8696a0;font-size:12px">${isGroup?participants.length+' members':'...'}</div></div>
 <span class="icon" id="editbtn">✏️</span><span class="icon" onclick="location.href='call.html?to=${encodeURIComponent(other)}&type=video'">📹</span>
 <span class="icon" onclick="location.href='call.html?to=${encodeURIComponent(other)}&type=voice'">📞</span><span class="icon" id="cdots">⋮</span></div>
 <div id="menu"></div><div id="blockbar"></div><div id="msgs">Loading...</div>
@@ -188,7 +188,7 @@ $('cdots').onclick=()=>{$('menu').innerHTML=`<div class="sheet topmenu">
 ${!isGroup?`<button class="danger" id="cblock">${blocked.includes(other)?'Unblock':'🚫 Block'}</button>
 <button class="danger" id="creport">🚩 Report</button>`:''}
 <button onclick="document.getElementById('menu').innerHTML=''">Close</button></div>`;
-$('cinfo').onclick=()=>alert(isGroup?groupName+'\n'+participants.join(', '):'+'+other);
+$('cinfo').onclick=()=>{if(isGroup)return alert(groupName+'\n'+participants.join(', '));const privacy=contactProfile.privacy||{},aboutAllowed=(privacy.about||'Everyone')!=='Nobody',about=aboutAllowed?(contactProfile.about||'No About available'):'About hidden by this contact';alert((contactProfile.name||contactProfile.displayName||'+'+other)+'\n+'+other+'\n\n'+about)};
 $('cedit').onclick=()=>{$('menu').innerHTML='';editMessage(lastOwn)};
 $('cmute').onclick=()=>{if(!muted.includes(chatId))muted.push(chatId);save('vox_muted',muted);alert('Muted 🔕')};
 $('cdisappear').onclick=async()=>{const current=(await getDoc(doc(db,'chats',chatId))).data()||{};const choices=['Off','24 hours','7 days','90 days'];const choice=prompt('Disappearing messages for this chat:\n1. Off\n2. 24 hours\n3. 7 days\n4. 90 days',String(({0:1,86400:2,604800:3,7776000:4}[current.disappearingSeconds]||1)));if(choice===null)return;const seconds=({'1':0,'2':86400,'3':604800,'4':7776000})[choice.trim()];if(seconds===undefined)return alert('Choose 1, 2, 3 or 4.');await updateDoc(doc(db,'chats',chatId),{disappearingSeconds:seconds});alert(seconds?'Disappearing messages enabled. New messages will expire after '+choices[Number(choice)-1]+'.':'Disappearing messages turned off.');$('menu').innerHTML=''};
@@ -198,8 +198,10 @@ const stickerBtn=document.createElement('button');stickerBtn.textContent='🎭 S
 const pollBtn=document.createElement('button');pollBtn.textContent='📊 Create a poll';$('menu').querySelector('.sheet').insertBefore(pollBtn,$('menu').querySelector('.sheet').lastElementChild);pollBtn.onclick=async()=>{const question=prompt('Poll question:');if(!question||!question.trim())return;const raw=prompt('Enter 2–8 options, separated by commas:');if(!raw)return;const options=raw.split(',').map(x=>x.trim()).filter(Boolean).slice(0,8);if(options.length<2)return alert('A poll needs at least two options.');try{await sendMsg({type:'poll',text:question.trim(),pollOptions:options,pollVotes:{}});$('menu').innerHTML=''}catch(e){alert('Poll failed: '+e.message)}};
 const cs=document.createElement('button');cs.id='csearch';cs.textContent='🔎 Search messages';$('menu').querySelector('.sheet').insertBefore(cs,$('menu').querySelector('.sheet').lastElementChild);cs.onclick=()=>{const term=prompt('Search this chat:');if(!term)return;let found=0;document.querySelectorAll('#msgs .msg').forEach(el=>{const hit=el.textContent.toLowerCase().includes(term.toLowerCase());el.style.display=hit?'':'none';if(hit)found++});alert(found+' matching message(s). Tap Close search in the chat menu to show all.');const reset=document.createElement('button');reset.textContent='Show all messages';reset.onclick=()=>document.querySelectorAll('#msgs .msg').forEach(el=>el.style.display='');$('menu').querySelector('.sheet').appendChild(reset)}};
 if(openBlock&&!isGroup)showBlock();
-if(unsubP)unsubP();if(!isGroup)unsubP=onSnapshot(doc(db,'users',other),s=>{const u=s.data()||{},privacy=u.privacy||{},visibility=privacy.lastSeen||'Everyone';
+if(unsubP)unsubP();contactProfile={};if(!isGroup)unsubP=onSnapshot(doc(db,'users',other),s=>{const u=s.data()||{},privacy=u.privacy||{},visibility=privacy.lastSeen||'Everyone';contactProfile=u;
 online=visibility!=='Nobody'&&!!(u.online&&u.lastSeen?.toDate&&(Date.now()-u.lastSeen.toDate())<45000);
+const nameEl=$('contactName');if(nameEl)nameEl.textContent=u.name||u.displayName||'+'+other;
+const avatar=$('contactAvatar');if(avatar){avatar.innerHTML='';const photoAllowed=(privacy.photo||'Everyone')!=='Nobody',photo=u.photoURL||u.avatarUrl||'';if(photoAllowed&&photo){const img=document.createElement('img');img.alt='Contact profile photo';img.src=photo;avatar.appendChild(img)}else avatar.textContent=other.slice(-2)}
 const el=$('pres');if(el)el.textContent=blocked.includes(other)?'blocked':online?'online':visibility==='Nobody'?'':u.lastSeen?'last seen '+tm(u.lastSeen):'offline'});
 const inp=$('text'),btn=$('send');let typingTimer;inp.oninput=()=>{btn.textContent=inp.value.trim()?'➤':'🎤';setDoc(doc(db,'chats',chatId),{typingBy:me,typingAt:Date.now()},{merge:true}).catch(()=>{});clearTimeout(typingTimer);typingTimer=setTimeout(()=>setDoc(doc(db,'chats',chatId),{typingBy:'',typingAt:0},{merge:true}).catch(()=>{}),1800)};
 sendMsg=async(data)=>{if(!isGroup&&blocked.includes(other))throw new Error('Unblock this contact before sending a message.');

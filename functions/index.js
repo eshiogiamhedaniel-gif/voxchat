@@ -55,7 +55,13 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   const d = request.data || {};
   const name = required(d.name, 'Campaign name', 90);
   const content = required(d.content, 'Promotion description', 1200);
-  const goal = required(d.goal, 'Campaign goal', 100);\n  const campaignType = text(d.campaignType || 'business', 20);\n  if (!['profile','post','business','website'].includes(campaignType))\n    throw new HttpsError('invalid-argument', 'Unsupported promotion type.');\n  const destinationUrl = text(d.destinationUrl, 1000);\n  if (destinationUrl && !/^https:\\/\\//i.test(destinationUrl))\n    throw new HttpsError('invalid-argument', 'Promotion link must use HTTPS.');
+  const goal = required(d.goal, 'Campaign goal', 100);
+  const campaignType = text(d.campaignType || 'business', 20);
+  if (!['profile','post','business','website'].includes(campaignType))
+    throw new HttpsError('invalid-argument', 'Unsupported promotion type.');
+  const destinationUrl = text(d.destinationUrl, 1000);
+  if (destinationUrl && !/^https:\/\//i.test(destinationUrl))
+    throw new HttpsError('invalid-argument', 'Promotion link must use HTTPS.');
   const country = text(d.country || 'Worldwide', 100);
   const age = text(d.age || '18+', 20);
   const interests = text(d.interests, 250);

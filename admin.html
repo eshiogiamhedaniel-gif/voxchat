@@ -32,7 +32,12 @@ async function checkAdmin(u){
  who.textContent='Verifying your administrator account…';
  // Bootstrap the one configured owner before reading protected profile documents.
  if(u.uid==='YM1u3kd2duUpvyRFUAsZR4uk1Mi2'){
-  await httpsCallable(functions,'claimInitialSuperAdmin')({});
+  try{
+   await httpsCallable(functions,'claimInitialSuperAdmin')({});
+  }catch(bootstrapError){
+   // A failed one-time bootstrap must not block an account that already has an admin role.
+   console.warn('Super Admin bootstrap check:',bootstrapError.code||'',bootstrapError.message||bootstrapError);
+  }
  }
  const uidSnap=await getDoc(doc(db,'users',u.uid));
  const uidData=uidSnap.exists()?uidSnap.data():{};
@@ -189,7 +194,9 @@ onAuthStateChanged(auth,u=>{
  if(!u){document.getElementById('who').textContent='Sign-in required';main.innerHTML='<div class="card"><h3>Login first</h3><p class="muted"><a href="index.html" style="color:#00a884">Go login</a></p></div>';return}
  checkAdmin(u).catch(e=>{
   document.getElementById('who').textContent='Admin verification failed';
-  main.innerHTML='<div class="card"><h3>Could not verify administrator access</h3><p class="muted">'+esc(e.message||'Please try again.')+'</p><div class="row"><button class="green" onclick="location.reload()">Retry</button></div></div>';
+  console.error('VoxChat admin verification failed:',e);
+  const detail=[e.code,e.message].filter(Boolean).join(' · ')||'Please try again.';
+  main.innerHTML='<div class="card"><h3>Could not verify administrator access</h3><p class="muted">'+esc(detail)+'</p><div class="row"><button class="green" onclick="location.reload()">Retry</button><a href="index.html" style="color:#00a884;padding:10px">Return to VoxChat</a></div></div>';
  });
 },e=>{
  authCheckFinished=true;clearTimeout(authTimeout);

@@ -118,8 +118,9 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   const currency = text(d.currency || 'NGN', 3).toUpperCase();
   const days = Number(d.days);
   const mediaUrl = text(d.mediaUrl, 1500);
-  if (!Number.isSafeInteger(budget) || budget < 1800 || budget > 100000000000)
+  if (!Number.isSafeInteger(budget) || budget < 1800 || budget > 100000)
     throw new HttpsError('invalid-argument', 'The minimum campaign amount is ₦1,800.');
+  if (d.termsAccepted !== true) throw new HttpsError('failed-precondition', 'Please review and accept the campaign payment terms before checkout.');
   if (currency !== 'NGN')
     throw new HttpsError('invalid-argument', 'Campaign budgets are currently in Nigerian naira (NGN).');
   if (!Number.isInteger(ageMin) || !Number.isInteger(ageMax) || ageMin < 18 || ageMax > 65 || ageMax < ageMin)
@@ -148,8 +149,8 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
     read: false, createdAt: FieldValue.serverTimestamp()
   })));
   return {ok: true, campaignId: ref.id, status: 'pending_review',
-    message: adminFree ? 'Admin campaign submitted for approval. Payment is waived, but it will not appear until an admin approves it.' :
-      'Campaign submitted for admin approval. It will not appear until approved; payment can be completed after approval.'};
+    message: adminFree ? 'Campaign submitted for admin approval. Payment is waived, but it will not appear until approved.' :
+      'Campaign created. Complete payment to send it to the admin approval queue.'};
 });
 
 
@@ -319,7 +320,7 @@ exports.getPendingPromotions = onCall({region: REGION, enforceAppCheck: false}, 
       paymentStatus: d.paymentStatus || 'not_started', adminComped: !!d.adminComped,
       createdAt: d.createdAt && d.createdAt.toMillis ? d.createdAt.toMillis() : 0};
   }).sort((a,b)=>b.createdAt-a.createdAt);
-  return {campaigns};
+  return {campaigns: campaigns.filter(c => c.paymentStatus === 'paid' || c.adminComped)};
 });
 
 exports.reviewPromotion = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
@@ -334,19 +335,23 @@ exports.reviewPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   const snap = await ref.get();
   if (!snap.exists) throw new HttpsError('not-found', 'Campaign not found.');
   const current = snap.data();
+  if (current.paymentStatus !== 'paid' && !current.adminComped)
+    throw new HttpsError('failed-precondition', 'Campaign payment must be verified before admin review.');
+  if (current.status !== 'pending_review')
+    throw new HttpsError('failed-precondition', 'This campaign has already been reviewed.');
   const now = Date.now();
   await ref.update({status: decision, reviewReason: reason, reviewedBy: uid,
     reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
     ...(decision === 'approved' ? {
       startsAt: Timestamp.fromMillis(now),
       endsAt: Timestamp.fromMillis(now + Number(current.durationDays || 1) * 86400000),
-      deliveryStatus: current.paymentStatus === 'paid' ? 'queued' : 'awaiting_payment'
-    } : {deliveryStatus: 'not_delivering'})});
+      deliveryStatus: 'queued'
+    } : {deliveryStatus: 'not_delivering', paymentDisposition: current.paymentStatus === 'paid' ? 'paid_rejected_no_automatic_refund' : 'not_paid'})});
   await db.collection('promotionNotifications').add({
     ownerUid: snap.data().ownerUid, campaignId: id,
     type: decision === 'approved' ? 'campaign_approved' : 'campaign_rejected',
     title: decision === 'approved' ? 'Campaign approved' : 'Campaign needs changes',
-    body: reason || (decision === 'approved' ? 'Your campaign passed review. It is not live until payment and delivery are enabled.' : 'Please review your campaign and make the requested changes.'),
+    body: reason || (decision === 'approved' ? 'Your campaign passed review. It can now proceed to delivery when the ad service is available.' : 'Your campaign was not approved. The campaign payment is not automatically refunded under the displayed terms; applicable legal rights and payment-provider protections still apply.'),
     read: false, createdAt: FieldValue.serverTimestamp()
   });
   return {ok: true, status: decision};
@@ -362,8 +367,8 @@ exports.initializeCampaignPayment = onCall({region: REGION, secrets: [PAYSTACK_S
   if (!snap.exists || snap.data().ownerUid !== uid)
     throw new HttpsError('not-found', 'Campaign not found.');
   const campaign = snap.data();
-  if (campaign.status !== 'approved')
-    throw new HttpsError('failed-precondition', 'Your campaign must be approved before payment.');
+  if (campaign.status !== 'pending_review')
+    throw new HttpsError('failed-precondition', 'This campaign is not awaiting payment and review.');
   if (campaign.paymentStatus === 'paid')
     throw new HttpsError('already-exists', 'This campaign has already been paid for.');
   const supported = ['NGN','GHS','KES','USD'];
@@ -393,6 +398,7 @@ exports.initializeCampaignPayment = onCall({region: REGION, secrets: [PAYSTACK_S
     throw new HttpsError('unavailable', 'Paystack could not start checkout. Check your account and try again.');
   }
   await paymentRef.update({status: 'pending', accessCode: result.data.access_code});
+  await ref.update({paymentStatus: 'pending', paymentReference: reference, updatedAt: FieldValue.serverTimestamp()});
   return {authorizationUrl: result.data.authorization_url, reference};
 });
 

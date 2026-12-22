@@ -24,7 +24,7 @@
 <div class="settings" style="margin-top:12px">
 <label style="display:flex;align-items:center;justify-content:space-between;padding:16px;border-top:1px solid #e9ebef"><span>🌙　Dark mode</span><input id="menuDark" type="checkbox" style="width:22px;height:22px;accent-color:#0866ff"></label>
 <label style="display:flex;align-items:center;justify-content:space-between;padding:16px;border-top:1px solid #e9ebef"><span>↕️　Data saver</span><input id="menuDataSaver" type="checkbox" style="width:22px;height:22px;accent-color:#0866ff"></label>
-<a href="settings.html#language"><span>🌐</span><span><b>Language</b><small class="muted" style="display:block">Choose your preferred language in Settings</small></span></a>
+<label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px;border-top:1px solid #e9ebef"><span>🌐　Language</span><select id="menuLanguage" style="max-width:48%;padding:9px;border:1px solid #dfe2e7;border-radius:9px;background:transparent;color:inherit"><option value="en">English</option><option value="ha">Hausa</option><option value="yo">Yoruba</option><option value="ig">Igbo</option><option value="fr">French</option><option value="es">Spanish</option><option value="zh">Chinese</option></select></label>
 <a href="settings.html"><span>🧹</span><span><b>Clear space</b><small class="muted" style="display:block">Clear temporary app cache</small></span></a>
 <a href="updates.html"><span>🧪</span><span><b>Early access</b><small class="muted" style="display:block">Preview VoxChat updates</small></span></a>
 <a href="help.html"><span>❔</span><span><b>Help &amp; support</b><small class="muted" style="display:block">Help with using VoxChat</small></span></a>
@@ -40,6 +40,7 @@ const dark=$('menuDark'), saver=$('menuDataSaver');
 function $(id){return document.getElementById(id)}
 dark.checked=localStorage.getItem('vox_theme')==='dark';
 saver.checked=localStorage.getItem('vox_data_saver')==='on';
+const language=$('menuLanguage');language.value=localStorage.getItem('vox_language')||'en';language.onchange=()=>localStorage.setItem('vox_language',language.value);
 function applyMenuTheme(){const on=dark.checked;localStorage.setItem('vox_theme',on?'dark':'light');document.body.style.background=on?'#0b141a':'#f1f2f6';document.body.style.color=on?'#e9edef':'#15191f';document.querySelectorAll('.settings,.tile,.profile').forEach(el=>{el.style.background=on?'#202c33':'#fff';el.style.color=on?'#e9edef':'#15191f';el.style.borderColor=on?'#34434c':'#dfe2e7'});document.querySelectorAll('.settings a').forEach(el=>el.style.color=on?'#e9edef':'#15191f')}
 applyMenuTheme();dark.onchange=applyMenuTheme;
 saver.onchange=()=>localStorage.setItem('vox_data_saver',saver.checked?'on':'off');

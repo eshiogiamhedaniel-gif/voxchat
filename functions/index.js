@@ -87,6 +87,18 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
 });
 
 
+// Let a signed-in user see the state of their own profile promotion.
+exports.getMyProfilePromotion = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid = signedIn(request);
+  const snap = await db.collection('promotions').where('ownerUid', '==', uid).limit(100).get();
+  const rows = snap.docs.map(d => ({id: d.id, ...d.data()}))
+    .filter(c => (c.campaignType || 'business') === 'profile')
+    .sort((a,b) => ((b.updatedAt && b.updatedAt.toMillis ? b.updatedAt.toMillis() : 0) - (a.updatedAt && a.updatedAt.toMillis ? a.updatedAt.toMillis() : 0)));
+  if (!rows.length) return {campaign: null};
+  const c = rows[0];
+  return {campaign: {id:c.id, status:c.status || 'pending_review', paymentStatus:c.paymentStatus || 'not_started', deliveryStatus:c.deliveryStatus || 'not_delivering', impressions:Number(c.impressions || 0), clicks:Number(c.clicks || 0)}};
+});
+
 // Return approved, paid campaigns to authenticated VoxChat placements.
 // The app must call this from its feed/profile/business surfaces to display ads.
 exports.getSponsoredCampaigns = onCall({region: REGION, enforceAppCheck: false}, async (request) => {

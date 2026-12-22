@@ -234,7 +234,7 @@ s.forEach(d=>{const m={id:d.id,...d.data()};if(m.expiresAt?.toDate&&m.expiresAt.
 div.className='msg'+(m.from==me?' me':'');
 if(m.from==me&&(!m.type||m.type=='text'))lastOwn=m;
 if(m.from===me&&m.status==='sent'&&!isGroup&&online)updateDoc(doc(db,'chats',chatId,'messages',d.id),{status:'delivered'}).catch(()=>{});
-if(m.from!=me&&m.status!='read')updateDoc(doc(db,'chats',chatId,'messages',d.id),{status:'read'}).catch(()=>{});
+if(m.from!=me&&m.status!='read'&&document.visibilityState==='visible')updateDoc(doc(db,'chats',chatId,'messages',d.id),{status:'read'}).catch(()=>{});
 let body=esc(m.text);
 if(m.type=='image')body=m.viewOnce&&m.from!==me?(m.viewedBy?.includes(me)?'👁️ View-once photo opened':`<button class="viewonce" style="background:#00a884;color:#fff;border:0;border-radius:9px;padding:12px">👁️ View photo once</button>`):`<img src="${m.media}">`;
 if(m.type=='video')body=m.viewOnce&&m.from!==me?(m.viewedBy?.includes(me)?'👁️ View-once video opened':`<button class="viewonce" style="background:#00a884;color:#fff;border:0;border-radius:9px;padding:12px">👁️ View video once</button>`):`<video src="${m.media}" controls></video>`;

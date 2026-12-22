@@ -31,7 +31,7 @@ async function checkAdmin(u){
  const who=document.getElementById('who');
  who.textContent='Verifying your administrator account…';
  // Bootstrap the one configured owner before reading protected profile documents.
- if(u.uid==='YM1u3kd2duUpvyRFUAsZR4uk1Mi2'){
+ if(String(u.email||'').trim().toLowerCase()==='eshiogiamhedaniel@gmail.com'&&u.emailVerified){
   try{
    await httpsCallable(functions,'claimInitialSuperAdmin')({});
   }catch(bootstrapError){

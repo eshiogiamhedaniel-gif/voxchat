@@ -223,8 +223,13 @@ rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=()=>{stream.getTracks().fo
 const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});if(blob.size>20*1024*1024)return alert('Voice note is too large');uploadMedia(new File([blob],'voice-note.webm',{type:blob.type}),'audio')};
 rec.start();btn.textContent='⏹'}catch(e){alert('Allow microphone')}};
 inp.onkeydown=e=>{if(e.key=='Enter')btn.click()};if(unsub)unsub();
+let firstMessageSnapshot=true;
 unsub=onSnapshot(query(collection(db,'chats',chatId,'messages'),orderBy('time')),s=>{
-const box=$('msgs');if(!box)return;box.innerHTML='';applyWall(box);lastOwn=null;
+const box=$('msgs');if(!box)return;
+if(firstMessageSnapshot){firstMessageSnapshot=false;}else if(document.hidden&&'Notification' in window&&Notification.permission==='granted'&&localStorage.getItem('vox_message_notifications')!=='off'){
+ s.docChanges().filter(change=>change.type==='added').forEach(change=>{const incoming=change.doc.data()||{};if(incoming.from&&incoming.from!==me){const title=isGroup?(groupName||'VoxChat group'):(contactProfile.name||'New message');const body=String(incoming.text||'Sent an attachment');try{const notice=new Notification(title,{body:body.slice(0,120),tag:'voxchat-message-'+chatId,data:{url:'chats.html'}});notice.onclick=()=>{window.focus();notice.close()};}catch(error){console.warn('Message notification unavailable:',error)}}});
+}
+box.innerHTML='';applyWall(box);lastOwn=null;
 s.forEach(d=>{const m={id:d.id,...d.data()};if(m.expiresAt?.toDate&&m.expiresAt.toDate().getTime()<=Date.now())return;const div=document.createElement('div');
 div.className='msg'+(m.from==me?' me':'');
 if(m.from==me&&(!m.type||m.type=='text'))lastOwn=m;

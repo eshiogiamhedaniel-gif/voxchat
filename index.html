@@ -96,6 +96,7 @@
           <div class="forgot-row" id="forgotRow"><a href="#" id="forgot">Forgot password?</a></div>
           <button class="primary" id="submitButton" type="submit">Sign in</button>
           <p class="message" id="message" role="status" aria-live="polite"></p>
+          <div id="mfaLoginRecaptcha"></div>
         </form>
         <section id="phoneRecovery" class="hidden" style="margin-top:18px;padding:16px;border:1px solid #8065ff66;border-radius:14px;background:#121a2d">
           <strong>Complete your VoxChat account</strong>
@@ -111,7 +112,7 @@
 
   <script type="module">
     import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-    import {getAuth,setPersistence,browserLocalPersistence,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+    import {getAuth,setPersistence,browserLocalPersistence,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut,getMultiFactorResolver,PhoneAuthProvider,PhoneMultiFactorGenerator,RecaptchaVerifier} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
     import {getFirestore,doc,setDoc,getDoc,getDocs,query,collection,where} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
     const firebaseConfig = {
@@ -260,6 +261,26 @@
           if(ready)location.replace('chats.html');
         }
       }catch(error){
+        if(error.code==='auth/multi-factor-auth-required'){
+          try{
+            const resolver=getMultiFactorResolver(auth,error);
+            const hint=resolver.hints.find(h=>h.factorId==='phone');
+            if(!hint)throw new Error('No phone verification method is registered for this account.');
+            const verifier=new RecaptchaVerifier(auth,'mfaLoginRecaptcha',{size:'invisible'});
+            await verifier.render();
+            const provider=new PhoneAuthProvider(auth);
+            const verificationId=await provider.verifyPhoneNumber({multiFactorHint:hint,session:resolver.session},verifier);
+            const code=prompt('Enter the SMS verification code sent to your registered phone:');
+            if(!code)throw new Error('Two-step verification was cancelled.');
+            const credential=PhoneAuthProvider.credential(verificationId,code.trim());
+            const assertion=PhoneMultiFactorGenerator.assertion(credential);
+            const result=await resolver.resolveSignIn(assertion);
+            verifier.clear();
+            const ready=await checkAccount(result.user);
+            if(ready)location.replace('chats.html');
+            return;
+          }catch(mfaError){setMessage('Two-step verification failed: '+mfaError.message,'error');return;}
+        }
         const messages={
           'auth/invalid-credential':'Email or password is incorrect. Check your details or reset your password.',
           'auth/email-already-in-use':'An account already uses this email. Sign in instead.',

@@ -54,7 +54,7 @@ const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i);
 const q=new URLSearchParams(location.search);
 // Set this to the deployed Cloudflare Worker URL to enable TURN relay.
 const TURN_CREDENTIALS_URL='';
-const SCRIBE_TOKEN_URL='';
+const SCRIBE_TOKEN_URL='https://voxchat-scribe.eshiogiamhedaniel.workers.dev';
 const clean=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 const peer=clean(q.get('to')||q.get('from')||q.get('phone')||'');
 const incoming=q.get('incoming')=='1'||!!q.get('from');

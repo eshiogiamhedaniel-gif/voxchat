@@ -59,8 +59,10 @@ await updateDoc(doc(db,'chats',chatId,'messages',m.id),{text:t.trim(),edited:tru
 await setDoc(doc(db,'chats',chatId),{lastText:t.trim(),updated:serverTimestamp()},{merge:true});alert('Edited ✅')}
 function list(){if(unsub)unsub();if(unsubP)unsubP();selected=null;sendMsg=null;presence(true);
 main.innerHTML=`<div class="top" id="topbar"><h1>VoxChat</h1><span class="icon" id="topcam">📷</span><span class="icon" id="dots">⋮</span></div>
+<div id="statusStrip" style="display:flex;gap:12px;overflow-x:auto;padding:12px 14px;background:#111d24;white-space:nowrap"><a href="status.html" style="flex:none;color:#e9edef;text-decoration:none;text-align:center"><div style="width:54px;height:54px;border:2px solid #00a884;border-radius:50%;display:grid;place-items:center;font-size:25px">＋</div><small>My status</small></a><div id="statusContacts" style="display:flex;gap:12px"></div></div>
 <div class="search" onclick="location.href='ai.html'">🔍 Ask VoxChat AI or Search</div>
 <div id="recent"><p class="muted">Loading chats...</p></div><div id="menu"></div><button class="fab" id="new">＋</button>`;
+const statusUnsub=onSnapshot(query(collection(db,'statuses'),orderBy('createdAt','desc')),snap=>{const wrap=$('statusContacts');if(!wrap)return;wrap.replaceChildren();const seen=new Set();snap.forEach(d=>{const st=d.data()||{},phone=clean(st.phone||'');if(!phone||phone===me||seen.has(phone))return;seen.add(phone);const item=document.createElement('a');item.href='status.html';item.style.cssText='flex:none;width:62px;text-align:center;color:#e9edef;text-decoration:none';const avatar=document.createElement('div');avatar.textContent=(st.name||phone).slice(0,1).toUpperCase();avatar.style.cssText='width:54px;height:54px;border:2px solid #00a884;border-radius:50%;display:grid;place-items:center;margin:auto;font-weight:bold';const label=document.createElement('small');label.textContent=st.name||('+'+phone);label.style.cssText='display:block;overflow:hidden;text-overflow:ellipsis;max-width:62px';item.append(avatar,label);wrap.appendChild(item)})},e=>console.warn('Status list unavailable:',e.message));
 const menu=h=>$('menu').innerHTML=h,close=`<button onclick="document.getElementById('menu').innerHTML=''">Close</button>`;
 function showMenu(){menu(`<div class="sheet"><button id="mchat">💬 Add new chat</button><button id="mgroup">👥 Create group</button>${close}</div>`);
 $('mchat').onclick=()=>showNew(false);$('mgroup').onclick=showGroup}
@@ -223,6 +225,7 @@ const box=$('msgs');if(!box)return;box.innerHTML='';applyWall(box);lastOwn=null;
 s.forEach(d=>{const m={id:d.id,...d.data()};if(m.expiresAt?.toDate&&m.expiresAt.toDate().getTime()<=Date.now())return;const div=document.createElement('div');
 div.className='msg'+(m.from==me?' me':'');
 if(m.from==me&&(!m.type||m.type=='text'))lastOwn=m;
+if(m.from===me&&m.status==='sent'&&!isGroup&&online)updateDoc(doc(db,'chats',chatId,'messages',d.id),{status:'delivered'}).catch(()=>{});
 if(m.from!=me&&m.status!='read')updateDoc(doc(db,'chats',chatId,'messages',d.id),{status:'read'}).catch(()=>{});
 let body=esc(m.text);
 if(m.type=='image')body=m.viewOnce&&m.from!==me?(m.viewedBy?.includes(me)?'👁️ View-once photo opened':`<button class="viewonce" style="background:#00a884;color:#fff;border:0;border-radius:9px;padding:12px">👁️ View photo once</button>`):`<img src="${m.media}">`;
@@ -233,7 +236,7 @@ if(m.deleted)body='This message was deleted';
 if(m.type=='location')body=`📍 <a style="color:#9de7d3" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${m.latitude},${m.longitude}">Open shared location in Maps</a>`;
 if(m.type==='sticker')body='<div style="font-size:58px;padding:8px">'+esc(m.text||'✨')+'</div>';
 if(m.type==='poll'){const votes=m.pollVotes||{};const total=Object.values(votes).reduce((n,a)=>n+(Array.isArray(a)?a.length:0),0);body='<div style="min-width:210px"><b>📊 '+esc(m.text||'Poll')+'</b>'+ (m.pollOptions||[]).map((opt,j)=>{const voters=votes[String(j)]||[];return '<button class="pollvote" data-option="'+j+'" style="display:block;width:100%;text-align:left;background:#34434c;color:#fff;border:0;border-radius:8px;padding:9px;margin-top:6px">'+esc(opt)+' · '+voters.length+'</button>'}).join('')+'<small>'+total+' vote(s)</small></div>'}
-const tick=m.from==me?(m.status=='read'?'<span class="blue">✓✓</span>':online||isGroup?'✓✓':'✓'):'';
+const tick=m.from==me?(m.status==='read'?'<span class="blue">✓✓</span>':m.status==='delivered'?'<span>✓✓</span>':'<span>✓</span>'):'';
 const reactionSummary=Object.entries(m.reactions||{}).filter(([emoji,users])=>Array.isArray(users)&&users.length).map(([emoji,users])=>emoji+' '+users.length).join('  ');
 div.innerHTML=(isGroup&&m.from!=me?`<div class="sender">+${esc(m.from)}</div>`:'')+(m.replyTo?`<div style="border-left:3px solid #00a884;padding:4px 7px;margin-bottom:5px;background:#0002;font-size:12px;color:#b8c9c5">↪ ${esc(m.replyTo.from)}: ${esc(m.replyTo.text||'Message')}</div>`:'')+body+
 `<div class="meta">${m.edited?'edited ':''}${tm(m.time)} ${tick}</div>${reactionSummary?`<div style="font-size:12px;padding-top:3px">${esc(reactionSummary)}</div>`:''}`;

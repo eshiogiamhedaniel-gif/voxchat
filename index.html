@@ -55,6 +55,7 @@
     .message.success{color:#77e4bd}
     .secure-note{display:flex;align-items:center;justify-content:center;gap:7px;color:#75849e;font-size:11px;margin-top:22px}
     .hidden{display:none!important}
+    body.auth-checking{overflow:hidden}body.auth-checking .shell{visibility:hidden}#sessionBoot{display:none}body.auth-checking #sessionBoot{display:grid;position:fixed;inset:0;z-index:9999;place-items:center;background:#0b1020;color:#f5f7ff;font:600 15px system-ui}#sessionBoot span{display:block;text-align:center}#sessionBoot i{display:block;width:30px;height:30px;margin:0 auto 14px;border:3px solid #ffffff30;border-top-color:#32d6c5;border-radius:50%;animation:voxspin .8s linear infinite}@keyframes voxspin{to{transform:rotate(360deg)}}
     @media(max-width:760px){
       body{padding:0;display:block;background:var(--bg)}
       .shell{width:100%;min-height:100vh;min-height:100dvh;display:block;border:0;border-radius:0;background:transparent;box-shadow:none}
@@ -68,7 +69,7 @@
     @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
   </style>
 </head>
-<body>
+<body class="auth-checking"><div id="sessionBoot"><span><i></i>Opening your VoxChat account…</span></div>
   <main class="shell">
     <section class="intro" aria-label="About VoxChat">
       <div class="brand"><div class="mark" aria-hidden="true">V</div><div><div class="brand-name">VoxChat</div><div class="brand-tag">Your voice. Your words. Your connection.</div></div></div>
@@ -300,18 +301,19 @@
       const email=$('email').value.trim();
       if(!email){setMessage('Enter your email address first, then tap Forgot password.');$('email').focus();return;}
       try{await sendPasswordResetEmail(auth,email);setMessage('Password reset link sent. Check your inbox and spam folder.','success');}
-      catch(error){setMessage(error.message,'error');}
+      catch(error){document.body.classList.remove('auth-checking');setMessage(error.message,'error');}
     });
     updateNetwork();
     await setPersistence(auth,browserLocalPersistence);
     onAuthStateChanged(auth,async user=>{
-      if(!user)return;
-      if(!user.emailVerified){setMessage('Your email is not verified yet. Sign in to request a new verification link.');return;}
+      if(!user){document.body.classList.remove('auth-checking');return;}
+      if(!user.emailVerified){document.body.classList.remove('auth-checking');setMessage('Your email is not verified yet. Sign in to request a new verification link.');return;}
       // Returning users with an existing local session go straight into VoxChat.
       if(!navigator.onLine){
         if(localStorage.getItem('voxuid')===user.uid&&localStorage.getItem('voxnumber')){
           location.replace('chats.html');
         }else{
+          document.body.classList.remove('auth-checking');
           setMessage('Connect to the internet once to finish opening this account. Messages and calls always require internet.','error');
         }
         return;

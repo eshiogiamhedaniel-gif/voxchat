@@ -167,7 +167,8 @@ function render(){
  <div class="tabs">${[['users','👥 Users'],['activity','📡 Activity'],['suspension','⛔ Suspension'],['reports','🚩 Reports'],['security','🔐 Security'],['ads','📢 Ads & Boosts'],['admins','👑 Admins']]
  .map(([k,label])=>`<button class="${tab==k?'on':''}" onclick="setTab('${k}')">${label}</button>`).join('')}</div>${body}`;
  const refresh=document.getElementById('refreshCampaigns');if(refresh)refresh.onclick=loadCampaigns;
- const activityRefresh=document.getElementById('refreshActivity');if(activityRefresh)activityRefresh.onclick=loadActivity;\n const manage=document.getElementById('manageAdminBtn');if(manage)manage.onclick=manageAdmin;
+ const activityRefresh=document.getElementById('refreshActivity');if(activityRefresh)activityRefresh.onclick=loadActivity;
+ const manage=document.getElementById('manageAdminBtn');if(manage)manage.onclick=manageAdmin;
  const s=document.getElementById('search');
  if(s)s.oninput=()=>{search=s.value.toLowerCase();const pos=s.selectionStart;render();
   const n=document.getElementById('search');n.focus();n.setSelectionRange(pos,pos)};

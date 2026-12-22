@@ -76,9 +76,13 @@ service cloud.firestore {
              myNumber() == get(/databases/$(database)/documents/calls/$(callId)).data.callee);
         }
         allow read: if signalMember();
-        allow create, update: if signalMember() &&
-          (signalCollection == 'callerCandidates' || signalCollection == 'calleeCandidates' ||
-           (signalCollection == 'captions' && request.resource.data.from == myNumber()));
+        allow create, update: if signalMember() && (
+          (signalCollection == 'callerCandidates' &&
+           myNumber() == get(/databases/$(database)/documents/calls/$(callId)).data.caller) ||
+          (signalCollection == 'calleeCandidates' &&
+           myNumber() == get(/databases/$(database)/documents/calls/$(callId)).data.callee) ||
+          (signalCollection == 'captions' && request.resource.data.from == myNumber())
+        );
         allow delete: if signalMember();
       }
     }

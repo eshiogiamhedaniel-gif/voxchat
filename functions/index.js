@@ -501,6 +501,35 @@ exports.followPageUser = onCall({region: REGION, enforceAppCheck: false}, async 
   return {following:true};
 });
 
+exports.getPageFollowStats = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid=signedIn(request), target=text(request.data?.targetUid || uid,128);
+  const [followers,following]=await Promise.all([
+    db.collection('pageFollows').where('followingUid','==',target).count().get(),
+    db.collection('pageFollows').where('followerUid','==',target).count().get()
+  ]);
+  return {uid:target,followers:followers.data().count,following:following.data().count};
+});
+
+exports.getPageFollowList = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  signedIn(request);
+  const target=text(request.data?.targetUid || request.auth.uid,128);
+  const kind=text(request.data?.kind || 'followers',20);
+  if(!['followers','following'].includes(kind)) throw new HttpsError('invalid-argument','Choose followers or following.');
+  const field=kind==='followers'?'followingUid':'followerUid';
+  const resultField=kind==='followers'?'followerUid':'followingUid';
+  const snap=await db.collection('pageFollows').where(field,'==',target).limit(100).get();
+  const people=await Promise.all(snap.docs.map(async followDoc=>{
+    const personUid=text(followDoc.data()[resultField],128);
+    const profile=await db.doc('users/'+personUid).get();
+    if(!profile.exists)return null;
+    const u=profile.data();
+    return {uid:personUid,name:text(u.name||u.displayName||u.fullName||'VoxChat user',80),
+      photo:text(u.photoURL||u.photoUrl||u.profilePhoto||'',1000)};
+  }));
+  return {kind,users:people.filter(Boolean)};
+});
+
+
 exports.discoverPageUsers = onCall({region: REGION, enforceAppCheck: false}, async (request)=>{
   const uid=signedIn(request), term=text(request.data?.search,80).toLowerCase();
   const snap=await db.collection('users').limit(100).get();

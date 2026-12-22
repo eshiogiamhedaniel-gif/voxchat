@@ -1,4 +1,6 @@
-const {onCall, HttpsError} = require('firebase-functions/v2/https');
+const {onCall, onRequest, HttpsError} = require('firebase-functions/v2/https');
+const {defineSecret} = require('firebase-functions/params');
+const crypto = require('crypto');
 const {onDocumentUpdated} = require('firebase-functions/v2/firestore');
 const {initializeApp} = require('firebase-admin/app');
 const {getFirestore, FieldValue} = require('firebase-admin/firestore');
@@ -6,6 +8,7 @@ const {getFirestore, FieldValue} = require('firebase-admin/firestore');
 initializeApp();
 const db = getFirestore();
 const REGION = 'europe-west1';
+const PAYSTACK_SECRET_KEY = defineSecret('PAYSTACK_SECRET_KEY');
 const text = (v, max=500) => String(v || '').trim().slice(0, max);
 const required = (v, label, max=500) => {
   const out = text(v, max);
@@ -108,7 +111,7 @@ exports.reviewPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   if (!snap.exists) throw new HttpsError('not-found', 'Campaign not found.');
   await ref.update({status: decision, reviewReason: reason, reviewedBy: uid,
     reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
-    deliveryStatus: 'not_delivering'});
+    deliveryStatus: snap.data().paymentStatus === 'paid' ? 'queued' : 'not_delivering'});
   await db.collection('promotionNotifications').add({
     ownerUid: snap.data().ownerUid, campaignId: id,
     type: decision === 'approved' ? 'campaign_approved' : 'campaign_rejected',
@@ -119,3 +122,90 @@ exports.reviewPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   return {ok: true, status: decision};
 });
 
+
+
+exports.initializeCampaignPayment = onCall({region: REGION, secrets: [PAYSTACK_SECRET_KEY]}, async (request) => {
+  const uid = signedIn(request);
+  const campaignId = required(request.data && request.data.campaignId, 'Campaign ID', 140);
+  const ref = db.doc('promotions/' + campaignId);
+  const snap = await ref.get();
+  if (!snap.exists || snap.data().ownerUid !== uid)
+    throw new HttpsError('not-found', 'Campaign not found.');
+  const campaign = snap.data();
+  if (campaign.status !== 'approved')
+    throw new HttpsError('failed-precondition', 'Your campaign must be approved before payment.');
+  if (campaign.paymentStatus === 'paid')
+    throw new HttpsError('already-exists', 'This campaign has already been paid for.');
+  const supported = ['NGN','GHS','KES','USD'];
+  if (!supported.includes(campaign.currency))
+    throw new HttpsError('failed-precondition', 'Paystack checkout currently supports NGN, GHS, KES and USD campaigns.');
+  const amountMajor = Number(campaign.dailyBudget) * Number(campaign.durationDays);
+  if (!Number.isSafeInteger(amountMajor) || amountMajor <= 0 || amountMajor > 100000000)
+    throw new HttpsError('invalid-argument', 'Campaign total must be a whole-number amount within the supported limit.');
+  const reference = 'VXC_' + campaignId.slice(0, 18) + '_' + crypto.randomBytes(8).toString('hex');
+  const amountMinor = amountMajor * 100;
+  const paymentRef = db.doc('campaignPayments/' + reference);
+  await paymentRef.set({reference, campaignId, ownerUid: uid, amount: amountMinor,
+    currency: campaign.currency, status: 'initializing', createdAt: FieldValue.serverTimestamp()});
+  const response = await fetch('https://api.paystack.co/transaction/initialize', {
+    method: 'POST',
+    headers: {'Authorization': 'Bearer ' + PAYSTACK_SECRET_KEY.value(), 'Content-Type': 'application/json'},
+    body: JSON.stringify({email: request.auth.token.email, amount: amountMinor,
+      currency: campaign.currency, reference, metadata: {campaignId, ownerUid: uid, purpose: 'voxchat_campaign'}})
+  });
+  const result = await response.json();
+  if (!response.ok || !result.status || !result.data?.authorization_url) {
+    await paymentRef.update({status: 'failed', failureMessage: text(result.message, 300)});
+    throw new HttpsError('unavailable', 'Paystack could not start checkout. Check your account and try again.');
+  }
+  await paymentRef.update({status: 'pending', accessCode: result.data.access_code});
+  return {authorizationUrl: result.data.authorization_url, reference};
+});
+
+exports.paystackWebhook = onRequest({region: REGION, secrets: [PAYSTACK_SECRET_KEY]}, async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).send('Method not allowed');
+  const signature = req.headers['x-paystack-signature'];
+  const expected = crypto.createHmac('sha512', PAYSTACK_SECRET_KEY.value()).update(req.rawBody).digest('hex');
+  if (typeof signature !== 'string' || signature.length !== expected.length ||
+      !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) {
+    return res.status(401).send('Invalid signature');
+  }
+  const event = req.body || {};
+  if (event.event !== 'charge.success' || !event.data?.reference) return res.status(200).send('Ignored');
+  const reference = String(event.data.reference);
+  const paymentRef = db.doc('campaignPayments/' + reference);
+  try {
+    await db.runTransaction(async tx => {
+      const paymentSnap = await tx.get(paymentRef);
+      if (!paymentSnap.exists) return;
+      const payment = paymentSnap.data();
+      if (payment.status === 'paid') return;
+      if (event.data.status !== 'success' ||
+          Number(event.data.amount) !== Number(payment.amount) ||
+          String(event.data.currency).toUpperCase() !== payment.currency) {
+        tx.update(paymentRef, {status: 'verification_failed', updatedAt: FieldValue.serverTimestamp()});
+        return;
+      }
+      const campaignRef = db.doc('promotions/' + payment.campaignId);
+      const campaignSnap = await tx.get(campaignRef);
+      if (!campaignSnap.exists || campaignSnap.data().ownerUid !== payment.ownerUid) {
+        tx.update(paymentRef, {status: 'verification_failed', updatedAt: FieldValue.serverTimestamp()});
+        return;
+      }
+      const campaign = campaignSnap.data();
+      tx.update(paymentRef, {status: 'paid', paidAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
+      tx.update(campaignRef, {paymentStatus: 'paid',
+        deliveryStatus: campaign.status === 'approved' ? 'queued' : 'waiting_for_review',
+        paidAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
+      const notificationRef = db.collection('promotionNotifications').doc();
+      tx.set(notificationRef, {ownerUid: payment.ownerUid, campaignId: payment.campaignId,
+        type: 'payment_received', title: 'Campaign payment received',
+        body: 'Your payment was verified. Campaign delivery will begin only when approval and ad delivery are available.',
+        read: false, createdAt: FieldValue.serverTimestamp()});
+    });
+    return res.status(200).send('OK');
+  } catch (error) {
+    console.error('Paystack webhook processing failed', error);
+    return res.status(500).send('Webhook processing failed');
+  }
+});

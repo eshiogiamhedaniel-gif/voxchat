@@ -51,7 +51,7 @@ service cloud.firestore {
         // Authors may edit/delete their own messages; other members may update only reactions, stars and read status.
         allow update: if chatMember() && request.resource.data.from == resource.data.from && (
           resource.data.from == myNumber() ||
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reactions','starredBy'])
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reactions','starredBy','pollVotes','viewedBy'])
         );
         allow delete: if chatMember() && resource.data.from == myNumber();
       }

@@ -422,18 +422,41 @@ exports.createPagePost = onCall({region: REGION, enforceAppCheck: false}, async 
 });
 
 exports.getPageFeed = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
-  signedIn(request);
+  const uid=signedIn(request);
   const snap = await db.collection('pagePosts').orderBy('createdAt','desc').limit(50).get();
   const posts = [];
   for (const docSnap of snap.docs) {
     const d = docSnap.data();
+    const reaction = await docSnap.ref.collection('reactions').doc(uid).get();
     posts.push({id:docSnap.id, ownerUid:d.ownerUid, authorName:d.authorName || 'VoxChat user',
       authorPhoto:d.authorPhoto || '', content:d.content || '', mediaUrl:d.mediaUrl || '', mediaType:d.mediaType || '', mediaItems:Array.isArray(d.mediaItems)?d.mediaItems:[],
+      myReaction:reaction.exists ? reaction.data().reaction : '',
       reactionCount:Number(d.reactionCount||0), commentCount:Number(d.commentCount||0),
       shareCount:Number(d.shareCount||0), createdAt:d.createdAt?.toMillis?.() || 0});
   }
   return {posts};
 });
+
+exports.editPagePost = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid=signedIn(request), id=required(request.data?.postId,'Post ID',140);
+  const content=text(request.data?.content,3000);
+  if(!content) throw new HttpsError('invalid-argument','Post text cannot be empty.');
+  const ref=db.doc('pagePosts/'+id), snap=await ref.get();
+  if(!snap.exists) throw new HttpsError('not-found','Post not found.');
+  if(snap.data().ownerUid!==uid) throw new HttpsError('permission-denied','You can only edit your own posts.');
+  await ref.update({content,edited:true,updatedAt:FieldValue.serverTimestamp()});
+  return {ok:true};
+});
+
+exports.deletePagePost = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid=signedIn(request), id=required(request.data?.postId,'Post ID',140);
+  const ref=db.doc('pagePosts/'+id), snap=await ref.get();
+  if(!snap.exists) throw new HttpsError('not-found','Post not found.');
+  if(snap.data().ownerUid!==uid) throw new HttpsError('permission-denied','You can only delete your own posts.');
+  await db.recursiveDelete(ref);
+  return {ok:true};
+});
+
 
 exports.reactToPagePost = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
   const uid=signedIn(request), id=required(request.data?.postId,'Post ID',140);

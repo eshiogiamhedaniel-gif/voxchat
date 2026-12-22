@@ -4,7 +4,7 @@
 body{margin:0;background:#0d102d;color:#fff;font:15px Arial}
 .app{max-width:600px;margin:auto;padding:16px 16px 90px}
 .card{background:#171b42;border:1px solid #30365f;border-radius:16px;padding:16px;margin:12px 0}
-input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
+input,textarea{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0;font:inherit}textarea{min-height:100px;resize:vertical}
 .btn{border:0;border-radius:12px;padding:12px 15px;background:#7047ff;color:#fff;font-weight:700}
 .muted{color:#aeb4d7;font-size:13px}
 .status{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #2b3160}
@@ -39,22 +39,25 @@ async function home(){
  }catch(e){main.innerHTML='<div class="card">Could not load your account: '+esc(e.message)+'<p><a href="index.html">Return to sign in</a></p></div>';return;}
 main.innerHTML=`
 <div class="card"><h3>My status</h3>
-<input id="text" maxlength="280" placeholder="Write status... (max 280 characters)">
-<input id="media" type="file" accept="image/*,video/*">
-<div class="muted">Photo or video status · maximum 30 MB</div>
+<textarea id="text" maxlength="280" placeholder="What is on your mind? Write a status..."></textarea>
+<input id="media" type="file" accept="image/*,video/*,audio/*" hidden>
+<button class="btn" type="button" id="attach">＋ Add photo, video or music</button>
+<div class="muted" id="selected">Text status is ready. You can also attach a photo, video or audio/music file (up to 30 MB).</div>
 <div class="muted" id="count">0/280</div>
 <button class="btn" id="post">Post status</button>
 <p id="msg" class="muted"></p></div>
 <div class="card"><h3>Recent updates</h3><div id="list">Loading...</div></div>`;
 $('text').oninput=()=>{$('count').textContent=$('text').value.length+'/280'};
-$('post').onclick=async()=>{const t=$('text').value.trim(),file=$('media').files[0];if(!t&&!file){$('msg').textContent='Write a status or choose a photo/video.';return;}if(t.length>280){$('msg').textContent='Status must be 280 characters or fewer.';return;}if(file&&!(/^(image|video)\//.test(file.type))){$('msg').textContent='Choose an image or video.';return;}if(file&&file.size>30*1024*1024){$('msg').textContent='Media must be 30 MB or smaller.';return;}try{$('post').disabled=true;$('msg').textContent=file?'Uploading media…':'Posting…';let media='',mediaType='';if(file){mediaType=file.type.startsWith('video/')?'video':'image';const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const path='statusMedia/'+myPhone+'/'+Date.now()+'_'+safe;const task=uploadBytesResumable(storageRef(storage,path),file,{contentType:file.type});await new Promise((resolve,reject)=>task.on('state_changed',snap=>{$('msg').textContent='Uploading media… '+Math.round(snap.bytesTransferred/snap.totalBytes*100)+'%';},reject,resolve));media=await getDownloadURL(task.snapshot.ref);}await addDoc(collection(db,'statuses'),{phone:myPhone,name:user.displayName||myPhone,text:t,media:media,mediaType:mediaType,createdAt:serverTimestamp(),viewedBy:[]});$('text').value='';$('media').value='';$('msg').textContent='Posted ✅';}catch(e){console.error('VoxChat status upload failed',e);const code=e.code||'';$('msg').textContent='Could not post status ('+(code||'error')+'): '+(e.message||'Check your connection and Firebase Storage permissions.');}finally{$('post').disabled=false;}};
+$('attach').onclick=()=>$('media').click();
+$('media').onchange=()=>{$('selected').textContent=$('media').files[0]?'Selected: '+$('media').files[0].name:'No media selected.'};
+$('post').onclick=async()=>{const t=$('text').value.trim(),file=$('media').files[0];if(!t&&!file){$('msg').textContent='Write a status or choose a photo/video.';return;}if(t.length>280){$('msg').textContent='Status must be 280 characters or fewer.';return;}if(file&&!(/^(image|video)\//.test(file.type))){$('msg').textContent='Choose an image or video.';return;}if(file&&file.size>30*1024*1024){$('msg').textContent='Media must be 30 MB or smaller.';return;}try{$('post').disabled=true;$('msg').textContent=file?'Uploading media…':'Posting…';let media='',mediaType='';if(file){mediaType=file.type.startsWith('video/')?'video':file.type.startsWith('audio/')?'audio':'image';const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const path='statusMedia/'+myPhone+'/'+Date.now()+'_'+safe;const task=uploadBytesResumable(storageRef(storage,path),file,{contentType:file.type});await new Promise((resolve,reject)=>task.on('state_changed',snap=>{$('msg').textContent='Uploading media… '+Math.round(snap.bytesTransferred/snap.totalBytes*100)+'%';},reject,resolve));media=await getDownloadURL(task.snapshot.ref);}await addDoc(collection(db,'statuses'),{phone:myPhone,name:user.displayName||myPhone,text:t,media:media,mediaType:mediaType,createdAt:serverTimestamp(),viewedBy:[]});$('text').value='';$('media').value='';$('selected').textContent='Text status is ready. You can also attach a photo, video or audio/music file (up to 30 MB).';$('count').textContent='0/280';$('msg').textContent='Posted ✅';}catch(e){console.error('VoxChat status upload failed',e);const code=e.code||'';$('msg').textContent='Could not post status ('+(code||'error')+'): '+(e.message||'Check your connection and Firebase Storage permissions.');}finally{$('post').disabled=false;}};
 onSnapshot(query(collection(db,'statuses'),orderBy('createdAt','desc')),
 s=>{let html='';s.forEach(d=>{const m=d.data();if(m.createdAt?.toDate&&Date.now()-m.createdAt.toDate().getTime()>86400000)return;
  if(new URLSearchParams(location.search).get('status')&&new URLSearchParams(location.search).get('status')!==d.id)return;
  const reactions=m.reactions||{},counts=Object.entries(reactions).filter(([,v])=>Array.isArray(v)&&v.length).map(([emoji,v])=>emoji+' '+v.length).join(' · ');
  html+=`<div class="status" id="status_${d.id}" style="align-items:flex-start"><div class="avatar">${esc((m.name||'?')[0]).toUpperCase()}</div>
  <div style="min-width:0;flex:1"><b>${esc(m.name)}</b><br><span class="muted">+${esc(m.phone)}</span>
- <div>${esc(m.text)}</div>${m.media?(m.mediaType==='video'?'<video src="'+esc(m.media)+'" controls playsinline style="max-width:100%;max-height:360px;border-radius:12px;margin-top:8px"></video>':'<img src="'+esc(m.media)+'" alt="Status photo" style="max-width:100%;max-height:360px;object-fit:contain;border-radius:12px;margin-top:8px">'):''}<div class="muted">${m.createdAt?.toDate?esc(m.createdAt.toDate().toLocaleString()):''}</div>
+ <div>${esc(m.text)}</div>${m.media?(m.mediaType==='video'?'<video src="'+esc(m.media)+'" controls playsinline style="max-width:100%;max-height:360px;border-radius:12px;margin-top:8px"></video>':m.mediaType==='audio'?'<audio src="'+esc(m.media)+'" controls style="width:100%;margin-top:8px"></audio>':'<img src="'+esc(m.media)+'" alt="Status photo" style="max-width:100%;max-height:360px;object-fit:contain;border-radius:12px;margin-top:8px">'):''}<div class="muted">${m.createdAt?.toDate?esc(m.createdAt.toDate().toLocaleString()):''}</div>
  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="react" data-id="${d.id}" data-e="🍏">🍏</button><button class="react" data-id="${d.id}" data-e="🌸">🌸</button><button class="react" data-id="${d.id}" data-e="🌹">🌹</button><button class="react" data-id="${d.id}" data-e="❤️">❤️</button><button class="react" data-id="${d.id}" data-e="😍">😍</button><button class="share" data-id="${d.id}">↗ Share</button><button class="save" data-id="${d.id}">⭐ Save</button></div>
  <div class="muted" id="reactions_${d.id}">${esc(counts)}</div>
  <div style="display:flex;gap:5px;margin-top:8px"><input id="reply_${d.id}" placeholder="Message this status" style="flex:1"><button class="reply" data-id="${d.id}">Send</button></div>

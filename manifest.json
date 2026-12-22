@@ -1,0 +1,15 @@
+{
+  "name": "VoxChat",
+  "short_name": "VoxChat",
+  "description": "Chat, make voice and video calls, and stay connected with VoxChat.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b141a",
+  "theme_color": "#0b141a",
+  "categories": [
+    "communication",
+    "social"
+  ]
+}

@@ -18,7 +18,7 @@ onAuthStateChanged(auth,async user=>{
   const result=await getPublicProfile({uid}),d=result.data||{};
   root.innerHTML=(d.photoURL?'<img class="avatar" src="'+safe(d.photoURL)+'" alt="Profile photo">':'<div class="avatar"></div>')+'<h1>'+safe(d.name||'VoxChat user')+'</h1>'+(d.country?'<p class="muted">'+safe(d.country)+'</p>':'')+'<p>'+safe(d.about||'')+'</p><button class="btn" id="share">Share profile</button>';
   document.getElementById('share').onclick=async()=>{try{if(navigator.share)await navigator.share({title:d.name+' on VoxChat',url:location.href});else{await navigator.clipboard.writeText(location.href);alert('Profile link copied.')}}catch(e){if(e.name!=='AbortError')alert('Unable to share this profile.')}};
-  const ads=await getSponsoredCampaigns({country:d.country||''});
+  const ads=await getSponsoredCampaigns({country:d.country||'',campaignType:'profile',ownerUid:uid});
   const ad=(ads.data?.campaigns||[]).find(c=>c.ownerUid===uid&&c.campaignType==='profile');
   if(ad){promo.innerHTML='<section class="card"><div class="tag">PROMOTED PROFILE</div><h2>'+safe(ad.name||d.name)+'</h2><p>'+safe(ad.content||'Discover this VoxChat profile.')+'</p>'+(ad.destinationUrl?'<a href="'+safe(ad.destinationUrl)+'" target="_blank" rel="noopener" style="color:#7bd9c5">Learn more</a>':'')+'</section>';recordPromotionEvent({campaignId:ad.id,eventType:'impression'}).catch(()=>{});promo.querySelector('a')?.addEventListener('click',()=>recordPromotionEvent({campaignId:ad.id,eventType:'click'}).catch(()=>{}));}
  }catch(e){root.textContent=e.message||'Could not load this profile.'}

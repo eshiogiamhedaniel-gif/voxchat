@@ -140,16 +140,35 @@ async function showDots(){let isAdmin=false;try{
  isAdmin=(adminSnap.exists()&&adminSnap.data().isAdmin===true)||(uidSnap.exists()&&uidSnap.data().isAdmin===true);
  if(!isAdmin){const matches=await getDocs(query(collection(db,'users'),where('uid','==',auth.currentUser.uid)));isAdmin=matches.docs.some(d=>d.data().isAdmin===true)}
  }catch(e){console.error('Admin permission check failed:',e)}
- menu(`<div class="sheet topmenu"><button id="dgroup">New group</button>
-<button onclick="location.href='community.html'">New community</button><button onclick="location.href='profile.html'">👤 My Profile</button><button id="dwall">🖼️ Wallpaper</button>
+ menu(`<div class="sheet topmenu"><button id="dgroup">👥 New group</button>
+<button id="dbroadcast">📣 New broadcast</button><button id="dlinked">🔗 Linked devices</button>
+<button id="dstarred">⭐ Starred messages</button><button id="dreadall">✓✓ Read all</button><button id="devents">📅 Events</button>
+<button onclick="location.href='community.html'">👥 New community</button><button onclick="location.href='profile.html'">👤 My Profile</button><button id="dwall">🖼️ Wallpaper</button>
 <button id="darch">Archived (${archived.length})</button><button id="dblock">🚫 Blocked (${blocked.length})</button>
-<button id="dset">Settings</button>${isAdmin?'<button onclick="location.href=\'admin.html\'">🛡️ Admin Dashboard</button>':''}<button id="dout">Log out</button></div>`);
-$('dgroup').onclick=showGroup;$('dwall').onclick=showWall;
-$('darch').onclick=()=>{archived=[];save('vox_archived',archived);list()};
+<button id="dset">⚙️ Settings</button>${isAdmin?'<button onclick="location.href=\\'admin.html\\'">🛡️ Admin Dashboard</button>':''}<button id="dout">Log out</button></div>`);
+ $('dgroup').onclick=showGroup;$('dwall').onclick=showWall;
+ $('dbroadcast').onclick=()=>{menu(`<div class="sheet"><h3>📣 New broadcast</h3><p>Send the same message privately to multiple VoxChat numbers.</p><input id="bnums" placeholder="Numbers separated by commas"><input id="btext" placeholder="Write your broadcast message"><button class="go" id="bsend">Send broadcast</button>${close}</div>`);$('bsend').onclick=async()=>{const nums=[...new Set(($('bnums').value||'').split(',').map(clean).filter(n=>n.length>=10&&n!==me))],msg=$('btext').value.trim();if(!nums.length)return alert('Enter at least one valid phone number.');if(!msg)return alert('Write a message first.');const btn=$('bsend');btn.disabled=true;btn.textContent='Sending…';let sent=0,failed=[];for(const n of nums){try{const id=[me,n].sort().join('_');await setDoc(doc(db,'chats',id),{participants:[me,n],lastFrom:me,lastText:msg,updated:serverTimestamp()},{merge:true});await addDoc(collection(db,'chats',id,'messages'),{from:me,text:msg,type:'text',status:'sent',time:serverTimestamp(),broadcast:true});sent++}catch(e){failed.push(n)}}menu('');alert('Broadcast sent to '+sent+' contact(s).'+(failed.length?' Failed: '+failed.join(', '):''));}};
+ $('dlinked').onclick=()=>location.href='settings.html#linked-devices';
+ $('dstarred').onclick=showStarred;
+ $('dreadall').onclick=async()=>{if(!confirm('Mark all messages in your chats as read?'))return;let count=0;try{const cs=await getDocs(query(collection(db,'chats'),where('participants','array-contains',me)));for(const c of cs.docs){const ms=await getDocs(collection(db,'chats',c.id,'messages'));for(const m of ms.docs){const v=m.data();if(v.from!==me&&v.status!=='read'&&!(v.hiddenFor||[]).includes(me)){await updateDoc(m.ref,{status:'read'});count++}}}menu('');alert('All chats marked as read. '+count+' message(s) updated.')}catch(e){alert('Could not mark all messages as read: '+e.message)}};
+ $('devents').onclick=()=>location.href='events.html';
+ $('darch').onclick=()=>{archived=[];save('vox_archived',archived);list()};
 $('dblock').onclick=()=>{if(!blocked.length)return alert('No blocked contact');
 if(confirm('Blocked:\n'+blocked.map(n=>'+'+n).join('\n')+'\nUnblock all?')){blocked=[];save('vox_blocked',blocked);list()}};
 $('dset').onclick=()=>location.href='settings.html';
 $('dout').onclick=async()=>{if(confirm('Log out?')){localStorage.removeItem('voxuid');localStorage.removeItem('voxnumber');localStorage.removeItem('voxname');await signOut(auth);location.href='index.html'}}}
+async function showStarred(){
+ menu('<div class="sheet"><h3>⭐ Starred messages</h3><p>Loading…</p><button id="starClose">Close</button></div>');
+ $('starClose').onclick=()=>menu('');
+ try{
+  const cs=await getDocs(query(collection(db,'chats'),where('participants','array-contains',me))),rows=[];
+  for(const c of cs.docs){const ms=await getDocs(collection(db,'chats',c.id,'messages'));ms.forEach(m=>{const v=m.data();if((v.starredBy||[]).includes(me)&&!(v.hiddenFor||[]).includes(me))rows.push({chat:c.id,id:m.id,...v})})}
+  rows.sort((a,b)=>(b.time?.seconds||0)-(a.time?.seconds||0));
+  const box=$('menu');box.innerHTML='<div class="sheet"><h3>⭐ Starred messages</h3>'+(rows.length?rows.map((m,i)=>'<button data-star="'+i+'" style="white-space:normal;border-bottom:1px solid #ffffff18"><b>+'+esc(m.from||'')+'</b><br>'+esc(m.text||m.fileName||'Attachment')+'</button>').join(''):'<p>No starred messages yet. Long-press a message and choose Star.</p>')+'<button id="starClose">Close</button></div>';
+  rows.forEach((m,i)=>{const b=box.querySelector('[data-star="'+i+'"]');if(b)b.onclick=()=>{chatId=m.chat;isGroup=m.chat.startsWith('group_');other=isGroup?'':m.chat.split('_').find(x=>x!==me)||'';participants=[me,...(other?[other]:[])];menu('');openChat();}});
+  $('starClose').onclick=()=>menu('');
+ }catch(e){menu('<div class="sheet"><h3>Starred messages</h3><p>Could not load: '+esc(e.message)+'</p><button id="starClose">Close</button></div>');$('starClose').onclick=()=>menu('')}
+}
 function showWall(){const g=['linear-gradient(160deg,#0b141a,#005c4b)','linear-gradient(160deg,#1a0533,#7047ff)','linear-gradient(160deg,#330505,#e53935)','linear-gradient(160deg,#001f3f,#0074d9)','linear-gradient(160deg,#3a2a00,#ff851b)','linear-gradient(160deg,#052e16,#00a884)','linear-gradient(160deg,#2b0a2e,#e91e63)','linear-gradient(160deg,#111,#444)'];
 menu(`<div class="sheet"><h3>🖼️ Wallpaper</h3><div class="walls">${g.map((x,i)=>`<div class="wall" data-i="${i}" style="background:${x}"></div>`).join('')}</div>
 <input id="aip" placeholder="AI wallpaper e.g. Lagos beach"><button class="go" id="aiw">🤖 Create AI wallpaper</button>

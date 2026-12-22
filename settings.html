@@ -8,6 +8,14 @@
 <div class="row"><label for="aboutPrivacy">Who can see my About</label><select id="aboutPrivacy"><option>Everyone</option><option>My contacts</option><option>Nobody</option></select></div>
 <div class="row"><label for="unknownCalls">Silence unknown callers<small>Save this preference for the call-screening feature.</small></label><input id="unknownCalls" type="checkbox"></div>
 <button id="savePrivacy" class="full">Save privacy settings</button></section>
+<section class="card"><h2>Notifications and ringtone</h2>
+<div class="row"><label for="msgNotify">Message notifications<small>Show alerts while VoxChat is open or in the background.</small></label><input id="msgNotify" type="checkbox" checked></div>
+<div class="row"><label for="callNotify">Call and missed-call notifications</label><input id="callNotify" type="checkbox" checked></div>
+<div class="row"><label for="msgSound">Message alert sound</label><input id="msgSound" type="checkbox" checked></div>
+<div class="row"><label for="callSound">Incoming call ringtone</label><input id="callSound" type="checkbox" checked></div>
+<button id="enableNotifications" class="full secondary">Allow notifications on this device</button>
+<p id="notificationStatus" class="muted">Notification permission has not been checked.</p>
+</section>
 <section class="card"><h2>Account security</h2><p class="muted">SMS two-step verification adds a Firebase-enforced code challenge at sign-in. The device PIN is a separate local lock for this browser.</p>
 <div class="row"><label>Device PIN</label><button id="setPin" class="secondary">Set / change PIN</button></div><div class="row"><label>Remove device PIN</label><button id="removePin" class="danger">Remove</button></div>
 <div class="row"><label>Two-step verification<small>Require an SMS code when signing in on a new session.</small></label><button id="mfaButton" class="secondary">Loading…</button></div><div id="mfaRecaptcha"></div><div class="row"><label>Linked devices<small>Secure remote session management still needs a trusted server function.</small></label><span class="muted">Not available</span></div></section>
@@ -26,6 +34,20 @@ const say=t=>$('message').textContent=t;
 const clean=p=>String(p||'').replace(/\D/g,'');
 async function hashPin(pin){const bytes=new TextEncoder().encode(pin);const hash=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 onAuthStateChanged(auth,async u=>{user=u;if(!u){location.href='index.html';return}try{const s=await getDoc(doc(db,'users',u.uid));profile=s.exists()?s.data():{};phone=clean(profile.number||profile.phone||u.phoneNumber||localStorage.getItem('voxnumber'));const savedPin=localStorage.getItem('vox_device_pin_hash');if(savedPin){let allowed=false;for(let tries=0;tries<3&&!allowed;tries++){const entered=prompt('Enter your VoxChat device PIN to open Settings:');if(entered===null)break;allowed=(await hashPin(entered))===savedPin;if(!allowed)alert('Incorrect PIN.');}if(!allowed){location.replace('chats.html');return}}const p=profile.privacy||{};$('lastSeen').value=p.lastSeen||'Everyone';$('photoPrivacy').value=p.photo||'Everyone';$('aboutPrivacy').value=p.about||'Everyone';$('unknownCalls').checked=!!p.silenceUnknownCallers;$('theme').value=localStorage.getItem('vox_theme')||'dark';refreshMfaButton();drawQr()}catch(e){say('Could not load settings: '+e.message)}});
+function loadNotificationSettings(){
+ $('msgNotify').checked=localStorage.getItem('vox_message_notifications')!=='off';
+ $('callNotify').checked=localStorage.getItem('vox_call_notifications')!=='off';
+ $('msgSound').checked=localStorage.getItem('vox_message_sound')!=='off';
+ $('callSound').checked=localStorage.getItem('vox_call_sound')!=='off';
+ const p=window.Notification?Notification.permission:'unsupported';
+ $('notificationStatus').textContent='Device notification permission: '+p+'. Keep browser notifications enabled in Android settings too.';
+}
+$('msgNotify').onchange=e=>localStorage.setItem('vox_message_notifications',e.target.checked?'on':'off');
+$('callNotify').onchange=e=>localStorage.setItem('vox_call_notifications',e.target.checked?'on':'off');
+$('msgSound').onchange=e=>localStorage.setItem('vox_message_sound',e.target.checked?'on':'off');
+$('callSound').onchange=e=>localStorage.setItem('vox_call_sound',e.target.checked?'on':'off');
+$('enableNotifications').onclick=async()=>{if(!('Notification' in window)){ $('notificationStatus').textContent='This browser does not support notifications.';return;}try{const p=await Notification.requestPermission();$('notificationStatus').textContent='Device notification permission: '+p+'.';}catch(e){$('notificationStatus').textContent='Could not request permission: '+e.message;}};
+loadNotificationSettings();
 $('savePrivacy').onclick=async()=>{if(!user)return;const privacy={lastSeen:$('lastSeen').value,photo:$('photoPrivacy').value,about:$('aboutPrivacy').value,silenceUnknownCallers:$('unknownCalls').checked};try{await setDoc(doc(db,'users',user.uid),{privacy},{merge:true});if(phone)await setDoc(doc(db,'users',phone),{privacy},{merge:true});profile.privacy=privacy;say('Privacy preferences saved. Some visibility and caller-screening rules still need enforcement in chat/call services.')}catch(e){say('Save failed: '+e.message)}};
 $('setPin').onclick=async()=>{if(!user)return;const pin=prompt('Create a 6-digit device PIN:');if(!pin)return;if(!/^\d{6}$/.test(pin))return alert('PIN must contain exactly six digits.');try{const pinHash=await hashPin(pin);localStorage.setItem('vox_device_pin_hash',pinHash);say('Device PIN saved on this browser.')}catch(e){say('Could not save PIN: '+e.message)}};
 $('removePin').onclick=()=>{if(confirm('Remove this browser device PIN?')){localStorage.removeItem('vox_device_pin_hash');say('Device PIN removed from this browser.')}};

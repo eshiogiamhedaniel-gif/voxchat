@@ -118,7 +118,7 @@ async function start(user){
  if(my&&!profile.number)await setDoc(doc(db,'users',user.uid),{uid:user.uid,number:my},{merge:true});
  if(my){const phoneSnap=await getDoc(doc(db,'users',my));if(phoneSnap.exists())profile={...profile,...phoneSnap.data()}}
  if(!my){toast('Your phone number is missing. Please sign in again.');location.href='index.html';return}
- myName=profile.name||localStorage.getItem('voxname')||user.displayName||'You';
+ myName=profile.name||localStorage.getItem('voxname')||user.displayName||'You';if(false){toast('Your phone number is missing. Please sign in again.');return;}
  localStorage.setItem('voxnumber',my);localStorage.setItem('voxuid',user.uid);
  peerName=contactName(peer,peerName);$('name').textContent=peerName;$('avatar').textContent=(peerName[0]||'?').toUpperCase();
  if(!peer){$('status').textContent='No number to call';return}

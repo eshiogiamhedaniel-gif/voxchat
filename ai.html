@@ -36,7 +36,7 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 #saveKey{background:#00a884;color:white}#clearKey{background:#34434c;color:white}#closeKey{background:transparent;color:#cbd5da;border:1px solid #52616b}
 #keyStatus{font-size:12px;color:#00c897;margin-top:10px}
 </style></head><body>
-<header><div><b>🤖 VoxChat AI</b><small>AI Engine: Gemini Flash-Lite · Backup: Gemini Flash</small></div>
+<header><div><b>🤖 VoxChat AI</b><small>AI Engine: Gemini 3.5 Flash-Lite · Backup: Gemini 3.8 Flash</small></div>
 <div class="head-actions"><button id="historyBtn" type="button">🕘 History</button><button id="newChatBtn" type="button">＋ New</button><button id="keyBtn">🔑 AI Key</button></div></header>
 <div id="historyModal" role="dialog" aria-modal="true"><div class="history-card"><div class="history-top"><b>🕘 Your conversations</b><div><button id="clearHistory" type="button">Clear all</button> <button id="closeHistory" type="button">✕</button></div></div><div id="historyList"></div></div></div>
 <div id="keyModal" role="dialog" aria-modal="true" aria-labelledby="keyTitle">
@@ -227,7 +227,7 @@ async function ask(question,file,box){
  }
  const context=history.slice(-4).join('\n');
  parts.unshift({text:'You are VoxChat AI, a helpful and reliable assistant. Answer directly, accurately and clearly in simple English. Be concise by default, but give enough detail to fully answer the question. Follow the user's requested format. Do not invent facts, sources, quotes, or capabilities; if uncertain, say what is uncertain. Separate verified facts from estimates or opinions. For calculations, check the arithmetic. For instructions, give safe, practical steps in order. Use recent conversation only when relevant, and never let it override the user's current request. Use examples only when they improve understanding.\n'+(context?'Recent conversation:\n'+context+'\n':'')+(extra?extra+'\n':'')+'Question: '+question});
- const models=['gemini-2.5-flash-lite','gemini-2.5-flash'];
+ const models=['gemini-3.5-flash-lite','gemini-3.8-flash'];
  let lastError='';
  for(let m=0;m<models.length;m++){
   const model=models[m];

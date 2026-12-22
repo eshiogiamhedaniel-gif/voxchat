@@ -26,7 +26,36 @@ async function isAdmin(uid) {
   const matches = await db.collection('users').where('uid', '==', uid).limit(5).get();
   return matches.docs.some(d => d.data().role === 'admin' || d.data().isAdmin === true);
 }
+async function isSuperAdmin(uid) {
+  const direct = await db.doc('users/' + uid).get();
+  if (direct.exists && (direct.data().role === 'super_admin' || direct.data().isSuperAdmin === true)) return true;
+  const matches = await db.collection('users').where('uid', '==', uid).limit(5).get();
+  return matches.docs.some(d => d.data().role === 'super_admin' || d.data().isSuperAdmin === true);
+}
 function safeId(uid) { return uid.replace(/[^a-zA-Z0-9_-]/g, '_'); }
+
+exports.adminSetRole = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const actorUid = signedIn(request);
+  if (!(await isSuperAdmin(actorUid))) throw new HttpsError('permission-denied', 'Only the Super Admin can appoint or remove administrators.');
+  const targetUid = required(request.data && request.data.uid, 'Target UID', 128);
+  const role = text(request.data && request.data.role, 20);
+  const reason = required(request.data && request.data.reason, 'Reason', 500);
+  if (!['admin','user'].includes(role)) throw new HttpsError('invalid-argument', 'Choose admin or user.');
+  if (targetUid === actorUid) throw new HttpsError('failed-precondition', 'You cannot change your own role.');
+  let target;
+  try { target = await getAuth().getUser(targetUid); }
+  catch (e) { throw new HttpsError('not-found', 'The target authentication account was not found.'); }
+  const profile = db.doc('users/' + targetUid);
+  const snap = await profile.get();
+  if (!snap.exists) throw new HttpsError('not-found', 'The target UID profile was not found.');
+  if (snap.data().role === 'super_admin' || snap.data().isSuperAdmin === true)
+    throw new HttpsError('failed-precondition', 'A Super Admin role cannot be changed here.');
+  await profile.set({role, isAdmin: role === 'admin', roleChangedBy: actorUid,
+    roleChangeReason: reason, roleChangedAt: FieldValue.serverTimestamp()}, {merge:true});
+  await db.collection('adminNotifications').add({type:role === 'admin' ? 'admin_appointed' : 'admin_removed',
+    targetUid, actorUid, reason, createdAt:FieldValue.serverTimestamp()});
+  return {ok:true, uid:targetUid, role, name:target.displayName || target.phoneNumber || target.email || targetUid};
+});
 
 exports.adminFindUser = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
   const adminUid = signedIn(request);

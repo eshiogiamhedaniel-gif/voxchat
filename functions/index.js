@@ -148,7 +148,7 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
     body: name + ' (' + campaignType + ') was submitted. Budget: ₦' + budget.toLocaleString('en-NG') + '. Review it in Page → Boost Ad.',
     read: false, createdAt: FieldValue.serverTimestamp()
   })));
-  return {ok: true, campaignId: ref.id, status: 'pending_review',
+  return {ok: true, campaignId: ref.id, status: 'pending_review', paymentRequired: !adminFree,
     message: adminFree ? 'Campaign submitted for admin approval. Payment is waived, but it will not appear until approved.' :
       'Campaign created. Complete payment to send it to the admin approval queue.'};
 });

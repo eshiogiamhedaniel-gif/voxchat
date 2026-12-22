@@ -68,6 +68,7 @@ const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 const tm=t=>t?.toDate?t.toDate().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
 let me='',other='',chatId='',unsub=null,unsubP=null,unsubChatMeta=null,sendMsg=null,rec=null,chunks=[],isGroup=false,groupName='',participants=[],online=false,selected=null,lastOwn=null,replyTo=null,contactProfile={};
+let deviceSessionUnsub=null;
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}},save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 let pinned=load('vox_pinned'),muted=load('vox_muted'),archived=load('vox_archived'),favs=load('vox_favs'),locked=load('vox_locked'),blocked=load('vox_blocked');
 function presence(on){if(me)setDoc(doc(db,'users',me),{online:on,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})}
@@ -373,6 +374,18 @@ onAuthStateChanged(auth,async u=>{
   const changed=me!==resolved;me=resolved;
   await setDoc(doc(db,'users',u.uid),{uid:u.uid,number:me},{merge:true});
   localStorage.setItem('voxnumber',me);localStorage.setItem('voxuid',u.uid);
+  // Register this browser session and listen for a remote sign-out request.
+  let deviceId=localStorage.getItem('vox_device_id');if(!deviceId){deviceId=crypto.randomUUID?crypto.randomUUID():'vox-'+Date.now()+'-'+Math.random().toString(36).slice(2);localStorage.setItem('vox_device_id',deviceId)}
+  const deviceRef=doc(db,'users',me,'devices',deviceId);
+  const deviceName=(navigator.userAgent.match(/Android|iPhone|iPad|Windows|Macintosh|Linux/i)||['This device'])[0]+' · '+(navigator.language||'');
+  try{
+   const existingDevice=await getDoc(deviceRef);
+   if(existingDevice.exists()&&existingDevice.data().revoked===true){await signOut(auth);location.replace('index.html');return;}
+   await setDoc(deviceRef,{deviceId,name:deviceName,active:true,revoked:false,lastSeen:serverTimestamp(),updatedAt:serverTimestamp(),uid:u.uid},{merge:true});
+   if(deviceSessionUnsub)deviceSessionUnsub();
+   deviceSessionUnsub=onSnapshot(deviceRef,async snap=>{if(snap.exists()&&snap.data().revoked===true){if(deviceSessionUnsub)deviceSessionUnsub();await signOut(auth);localStorage.removeItem('voxuid');localStorage.removeItem('voxnumber');location.replace('index.html')}});
+  }catch(e){console.warn('Linked-device session registration unavailable:',e.message)}
+
   if(profile.name)localStorage.setItem('voxname',profile.name);
   if(changed||!cached){presence(true);list();}
  }catch(e){

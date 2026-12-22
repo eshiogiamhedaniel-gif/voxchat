@@ -46,8 +46,6 @@ function unlockAudio(){
   if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();
   if(audioCtx.state=='suspended')audioCtx.resume();
  }catch(e){}
- if('Notification' in window&&Notification.permission=='default')
-  Notification.requestPermission().catch(()=>{});
 }
 window.testRing=()=>{unlockAudio();startRing();alert('Ringtone ready 🔊');setTimeout(stopRing,2500)};
 function startRing(){
@@ -118,9 +116,9 @@ function showIncoming(found){
  const box=$('incoming');
  if(currentCall==found.id&&box.style.display=='block')return;
  currentCall=found.id;
- if(document.hidden&&lastNotifiedCall!==found.id&&'Notification' in window&&Notification.permission==='granted'){
+ if(document.hidden&&lastNotifiedCall!==found.id&&'Notification' in window&&Notification.permission==='granted'&&localStorage.getItem('vox_call_notifications')!=='off'){
   lastNotifiedCall=found.id;
-  try{const notice=new Notification('Incoming VoxChat call',{body:nameOf(found.caller)+' is calling you',tag:'voxchat-call'});notice.onclick=()=>{window.focus();notice.close()}}catch(e){}
+  try{const notice=new Notification('Incoming VoxChat call',{body:nameOf(found.caller)+' is calling you',tag:'voxchat-call',data:{url:'calls.html'}});notice.onclick=()=>{window.focus();notice.close()}}catch(e){}
  }
  box.style.display='block';
  box.innerHTML=`<div class="avatar">${esc(nameOf(found.caller)[0]).toUpperCase()}</div>

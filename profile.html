@@ -1,38 +1,58 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b141a"><title>VoxChat Profile</title><style>
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b141a"><title>VoxChat Profile</title>
+<style>
 *{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial}.app{max-width:600px;margin:auto;padding:22px 16px 110px}
 h1{font-size:24px;margin:8px 0 20px}.card{background:#202c33;border-radius:18px;padding:20px;margin:14px 0}
-.avatar{width:82px;height:82px;border-radius:50%;background:linear-gradient(135deg,#7047ff,#00a884);display:grid;place-items:center;font-size:34px;font-weight:700;margin:0 auto 12px}
+.avatar{width:104px;height:104px;border-radius:50%;background:linear-gradient(135deg,#7047ff,#00a884);display:grid;place-items:center;font-size:38px;font-weight:700;margin:0 auto 12px;object-fit:cover}
 .center{text-align:center}.muted{color:#8696a0}.field{padding:13px 0;border-bottom:1px solid #ffffff12;overflow-wrap:anywhere}.field:last-child{border:0}
-label{display:block;color:#8696a0;font-size:12px;margin-bottom:5px}.value{font-size:16px}
-input{width:100%;background:#0b141a;color:#fff;border:1px solid #ffffff20;border-radius:10px;padding:13px;font-size:15px}
+label{display:block;color:#8696a0;font-size:12px;margin-bottom:7px}.value{font-size:16px}
+input,textarea{width:100%;background:#0b141a;color:#fff;border:1px solid #ffffff20;border-radius:10px;padding:13px;font-size:15px}textarea{min-height:92px;resize:vertical}
 .btn{width:100%;border:0;border-radius:12px;padding:14px;margin-top:10px;background:#00a884;color:white;font-weight:700}.secondary{background:#293943}.danger{background:#b83245}
-</style></head><body><main class="app"><h1>My Profile</h1><div class="card center"><div class="avatar" id="avatar">V</div><h2 id="name">Loading profile…</h2><p class="muted" id="status">Connecting to VoxChat</p></div>
+#photoInput{display:none}.photoBtn{display:inline-block;background:#293943;color:#fff;border-radius:20px;padding:10px 15px;margin:4px 0 12px;font-size:13px;cursor:pointer}
+#message{min-height:18px;font-size:13px;margin-top:10px;color:#9ee6cb}
+</style></head><body><main class="app"><h1>My Profile</h1>
+<div class="card center"><img class="avatar" id="avatar" alt="Profile photo" src=""><h2 id="name">Loading profile…</h2><p class="muted" id="status">Connecting to VoxChat</p>
+<label class="photoBtn" for="photoInput">Change profile photo</label><input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp"></div>
 <div class="card"><div class="field"><label>PHONE NUMBER</label><div class="value" id="phone">—</div></div><div class="field"><label>EMAIL ADDRESS</label><div class="value" id="email">—</div></div><div class="field"><label>ACCOUNT STATUS</label><div class="value" id="accountStatus">—</div></div></div>
-<div class="card"><label for="newName">DISPLAY NAME</label><input id="newName" maxlength="50" placeholder="Your name"><button class="btn" id="save">Save name</button><button class="btn secondary" id="reset">Change password by email</button><button class="btn danger" id="logout">Log out</button></div>
+<div class="card"><label for="newName">DISPLAY NAME</label><input id="newName" maxlength="50" placeholder="Your name">
+<label for="about" style="margin-top:16px">ABOUT</label><textarea id="about" maxlength="139" placeholder="Tell people a little about yourself"></textarea>
+<button class="btn" id="save">Save profile</button><p id="message" role="status" aria-live="polite"></p>
+<button class="btn secondary" id="reset">Change password by email</button><button class="btn danger" id="logout">Log out</button></div>
 <p class="muted center">VoxChat · Your voice. Your words. Your connection.</p></main>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged,signOut,sendPasswordResetEmail}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import{getFirestore,doc,getDoc,getDocs,query,collection,where,setDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),db=getFirestore(app),$=id=>document.getElementById(id);let current=null,profile={},phone='';
+import{getStorage,ref,uploadBytes,getDownloadURL}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
+const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',storageBucket:'voxchat-813d2.firebasestorage.app',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
+const auth=getAuth(app),db=getFirestore(app),storage=getStorage(app),$=id=>document.getElementById(id);let current=null,profile={},phone='',avatarUrl='';
 const clean=p=>{const digits=String(p||'').replace(/\D/g,'');return digits.startsWith('0')?'234'+digits.slice(1):digits};
+function showPhoto(url,name){if(url){$('avatar').src=url;$('avatar').style.background='transparent'}else{$('avatar').removeAttribute('src');$('avatar').style.background='linear-gradient(135deg,#7047ff,#00a884)';$('avatar').alt=(name||'V').charAt(0).toUpperCase()}}
 onAuthStateChanged(auth,async user=>{
  current=user;if(!user){$('name').textContent='Not signed in';$('status').innerHTML='<a href="index.html" style="color:#00a884">Sign in to VoxChat</a>';return;}
  try{const s=await getDoc(doc(db,'users',user.uid));profile=s.exists()?s.data():{};
  if(!profile.number&&!profile.phone&&!profile.phoneNumber){const q=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));if(!q.empty)profile={...profile,...q.docs[0].data()};}
  phone=clean(profile.number||profile.phone||profile.phoneNumber||user.phoneNumber||(localStorage.getItem('voxuid')===user.uid?localStorage.getItem('voxnumber'):''));
- if(phone){const p=await getDoc(doc(db,'users',phone));if(p.exists())profile={...profile,...p.data()};
-  if(!profile.number)await setDoc(doc(db,'users',user.uid),{uid:user.uid,number:phone},{merge:true});
-  localStorage.setItem('voxnumber',phone);
- }
- const name=profile.name||user.displayName||'VoxChat user';$('name').textContent=name;$('avatar').textContent=name.charAt(0).toUpperCase();
- $('status').textContent='Your VoxChat account';$('phone').textContent=phone?'+'+phone:'Not set';$('email').textContent=user.email||'Not available';
- $('accountStatus').textContent=profile.status||'active';$('newName').value=name;localStorage.setItem('voxnumber',phone);localStorage.setItem('voxuid',user.uid);localStorage.setItem('voxname',name);
+ if(phone){const p=await getDoc(doc(db,'users',phone));if(p.exists())profile={...profile,...p.data()};}
+ const name=profile.name||user.displayName||'VoxChat user';avatarUrl=profile.photoURL||profile.avatarUrl||'';
+ $('name').textContent=name;showPhoto(avatarUrl,name);$('status').textContent='Your VoxChat account';$('phone').textContent=phone?'+'+phone:'Not set';$('email').textContent=user.email||'Not available';$('accountStatus').textContent=profile.status||'active';
+ $('newName').value=name;$('about').value=profile.about||'';localStorage.setItem('voxuid',user.uid);if(phone)localStorage.setItem('voxnumber',phone);localStorage.setItem('voxname',name);
  }catch(e){$('status').textContent='Could not load profile: '+e.message;}
 });
-$('save').onclick=async()=>{if(!current||!phone)return alert('Sign in again to update your profile');const name=$('newName').value.trim();if(!name)return alert('Enter your display name');
- try{await setDoc(doc(db,'users',current.uid),{name},{merge:true});await setDoc(doc(db,'users',phone),{name},{merge:true});localStorage.setItem('voxname',name);$('name').textContent=name;$('avatar').textContent=name[0].toUpperCase();alert('Profile updated');}catch(e){alert('Could not save: '+e.message)}};
+$('photoInput').onchange=async e=>{
+ const file=e.target.files?.[0];if(!file)return;if(!current)return alert('Sign in first.');
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type))return alert('Choose a JPG, PNG or WebP image.');
+ if(file.size>5*1024*1024)return alert('Profile photo must be 5MB or smaller.');
+ try{$('message').textContent='Uploading profile photo…';const path=ref(storage,'profilePhotos/'+current.uid+'/avatar');await uploadBytes(path,file,{contentType:file.type});avatarUrl=await getDownloadURL(path);showPhoto(avatarUrl,$('newName').value);await setDoc(doc(db,'users',current.uid),{photoURL:avatarUrl,avatarUrl},{merge:true});if(phone)await setDoc(doc(db,'users',phone),{photoURL:avatarUrl,avatarUrl},{merge:true});$('message').textContent='Profile photo updated.';}
+ catch(err){$('message').textContent='Photo upload failed: '+err.message;}
+};
+$('save').onclick=async()=>{
+ if(!current)return alert('Sign in again to update your profile');const name=$('newName').value.trim(),about=$('about').value.trim();if(!name)return alert('Enter your display name');
+ try{ $('save').disabled=true;$('message').textContent='Saving profile…';const data={uid:current.uid,name,about,photoURL:avatarUrl,avatarUrl,updatedAt:Date.now()};
+ await setDoc(doc(db,'users',current.uid),data,{merge:true});if(phone)await setDoc(doc(db,'users',phone),data,{merge:true});
+ localStorage.setItem('voxname',name);$('name').textContent=name;showPhoto(avatarUrl,name);$('message').textContent='Profile saved successfully.';
+ }catch(e){$('message').textContent='Could not save profile: '+e.message;}finally{$('save').disabled=false;}
+};
 $('reset').onclick=async()=>{if(!current?.email)return alert('Sign in first');try{await sendPasswordResetEmail(auth,current.email);alert('Password reset link sent to your email.');}catch(e){alert(e.message)}};
 $('logout').onclick=async()=>{if(confirm('Log out of VoxChat?')){await signOut(auth);localStorage.removeItem('voxnumber');localStorage.removeItem('voxname');location.href='index.html';}};
 </script><script src="nav.js"></script></body></html>

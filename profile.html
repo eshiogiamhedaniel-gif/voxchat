@@ -16,7 +16,7 @@ import{getAuth,onAuthStateChanged,signOut,sendPasswordResetEmail}from'https://ww
 import{getFirestore,doc,getDoc,getDocs,query,collection,where,setDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=id=>document.getElementById(id);let current=null,profile={},phone='';
-const clean=p=>String(p||'').replace(/\D/g,'');
+const clean=p=>{const digits=String(p||'').replace(/\D/g,'');return digits.startsWith('0')?'234'+digits.slice(1):digits};
 onAuthStateChanged(auth,async user=>{
  current=user;if(!user){$('name').textContent='Not signed in';$('status').innerHTML='<a href="index.html" style="color:#00a884">Sign in to VoxChat</a>';return;}
  try{const s=await getDoc(doc(db,'users',user.uid));profile=s.exists()?s.data():{};

@@ -69,11 +69,11 @@ function contactName(phone,fallback){
   const c=cs.find(x=>clean(x.phone)==clean(phone));if(c)return c.name;}catch(e){}
  return fallback||('+'+phone);
 }
-$('remote').srcObject=remoteStream;$('remote').muted=true;$('remoteAudio').srcObject=remoteStream;
+$('remote').srcObject=remoteStream;$('remote').muted=true;$('remote').playsInline=true;$('remoteAudio').srcObject=remoteStream;$('remoteAudio').volume=.55;
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';
  setTimeout(()=>$('toast').style.display='none',2600)}
 let audioCtx,ringOsc,ringGain,ringTimer;
-async function playRemoteAudio(){try{$('remoteAudio').muted=false;$('remoteAudio').volume=speakerOn?1:.35;await $('remoteAudio').play();$('enableAudio').style.display='none'}catch(e){$('enableAudio').style.display='block'}}
+async function playRemoteAudio(){try{$('remoteAudio').muted=false;$('remoteAudio').volume=speakerOn?.55:.25;await $('remoteAudio').play();$('enableAudio').style.display='none'}catch(e){$('enableAudio').style.display='block'}}
 $('enableAudio').onclick=async()=>{try{if(audioCtx&&audioCtx.state==='suspended')await audioCtx.resume();await playRemoteAudio();toast('Call sound enabled')}catch(e){toast('Tap again to allow sound')}};
 function startRing(inc){stopRing();try{
  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
@@ -284,7 +284,7 @@ async function start(user){
  pc=new RTCPeerConnection({iceServers});
  // Negotiate a video transceiver on every call. This lets either person
  // enable their camera later without an unsafe mid-call offer collision.
- videoSender=pc.addTransceiver('video',{direction:'sendrecv'}).sender;
+ const videoTransceiver=pc.addTransceiver('video',{direction:'sendrecv'});\n videoSender=videoTransceiver.sender;
  localStream.getAudioTracks().forEach(t=>pc.addTrack(t,localStream));
  if(vt)await videoSender.replaceTrack(vt);
   // Keep voice traffic lightweight on weaker mobile networks.
@@ -410,7 +410,7 @@ $('video').onclick=async()=>{
  }catch(error){toast('Could not change camera: '+(error.message||'Check camera permission'))}
 };
 $('speaker').onclick=()=>{speakerOn=!speakerOn;
- $('remoteAudio').volume=speakerOn?1:.35;$('remote').volume=speakerOn?1:.35;
+ $('remoteAudio').volume=speakerOn?.55:.25;$('remote').volume=0;
  $('speaker').classList.toggle('on',speakerOn);
  $('speaker').querySelector('.circle').textContent=speakerOn?'🔊':'🔈'};
 $('speaker').classList.add('on');

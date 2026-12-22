@@ -10,6 +10,16 @@ service firebase.storage {
         && request.resource.size <= 5 * 1024 * 1024
         && request.resource.contentType.matches('image/(jpeg|png|webp)');
     }
+    // Business profile and cover photos: authenticated owners can upload their own images.
+    match /businessMedia/{kind}/{userId}/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.auth.uid == userId
+        && kind.matches('(profile|cover)')
+        && request.resource != null
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
     // Status media: authenticated users can view; only the owner can upload.
     match /statusMedia/{phone}/{fileName} {
       allow read: if request.auth != null;

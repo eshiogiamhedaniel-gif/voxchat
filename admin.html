@@ -22,11 +22,11 @@ import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.
 import{getFirestore,collection,doc,getDoc,getDocs,query,where,setDoc,deleteDoc,onSnapshot,serverTimestamp,addDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import{getFunctions,httpsCallable}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),db=getFirestore(app),functions=getFunctions(app,'europe-west1'),adminFindUser=httpsCallable(functions,'adminFindUser'),adminSetUserStatus=httpsCallable(functions,'adminSetUserStatus'),adminDeleteUser=httpsCallable(functions,'adminDeleteUser'),adminSetRole=httpsCallable(functions,'adminSetRole'),getPendingPromotions=httpsCallable(functions,'getPendingPromotions'),reviewPromotion=httpsCallable(functions,'reviewPromotion'),main=document.getElementById('main');
+const auth=getAuth(app),db=getFirestore(app),functions=getFunctions(app,'europe-west1'),adminFindUser=httpsCallable(functions,'adminFindUser'),adminSetUserStatus=httpsCallable(functions,'adminSetUserStatus'),adminDeleteUser=httpsCallable(functions,'adminDeleteUser'),adminSetRole=httpsCallable(functions,'adminSetRole'),getPendingPromotions=httpsCallable(functions,'getPendingPromotions'),reviewPromotion=httpsCallable(functions,'reviewPromotion'),adminGetActivity=httpsCallable(functions,'adminGetActivity'),main=document.getElementById('main');
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const when=t=>t?.toDate?t.toDate().toLocaleString():'—';
 const norm=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
-let me='',users=[],reports=[],campaigns=[],tab='users',search='',isSuper=false;
+let me='',users=[],reports=[],campaigns=[],activity=[],tab='users',search='',isSuper=false,activityTimer=null,activityBusy=false;
 async function checkAdmin(u){
  me=norm(localStorage.getItem('voxnumber')||localStorage.getItem('voxNumber')||u.phoneNumber||(u.email||'').split('@')[0]);
  if(!me){
@@ -46,6 +46,8 @@ async function checkAdmin(u){
  if(adminAllowed){
   document.getElementById('who').textContent=(isSuper?'Super Admin':'Administrator')+' · +'+me;
   start();
+  loadActivity();
+  if(activityTimer)clearInterval(activityTimer);activityTimer=setInterval(()=>{if(document.visibilityState==='visible')loadActivity()},20000);
   return;
  }
  document.getElementById('who').textContent='Administrator access required';
@@ -59,6 +61,13 @@ function start(){
  onSnapshot(collection(db,'reports'),s=>{reports=[];
   s.forEach(d=>reports.push({id:d.id,...d.data()}));render()},e=>console.log(e.message));
 }
+async function loadActivity(){
+ if(activityBusy)return;activityBusy=true;
+ try{const result=await adminGetActivity({});activity=result.data.events||[];if(tab==='activity')render()}
+ catch(e){if(tab==='activity')main.innerHTML='<div class="card"><h3>Activity feed unavailable</h3><p class="muted">'+esc(e.message)+'</p></div>'}
+ finally{activityBusy=false}
+}
+function activityTime(ms){return ms?new Date(ms).toLocaleString():'Time unavailable'}
 function isOnline(u){return u.online&&u.lastSeen?.toDate&&(Date.now()-u.lastSeen.toDate())<45000}
 async function findTargetAccount(u){const lookup=await adminFindUser({query:u.uid||u.id});return lookup.data}
 async function setStatus(u,status){if(!u)return;const reason=prompt('Enter policy violation/reason for '+status+' on +'+u.id+':');if(reason===null)return;if(!reason.trim())return alert('A policy reason is required.');try{const target=await findTargetAccount(u);const result=await adminSetUserStatus({uid:target.uid,status:status==='active'?'active':'suspended',reason:reason.trim()});await setDoc(doc(db,'users',u.id),{status:status==='banned'?'banned':result.data.status,suspensionMessage:reason,statusBy:me,statusAt:serverTimestamp()},{merge:true});alert('Account updated: '+status)}catch(e){alert(e.message||'Unable to update account.')}}
@@ -115,12 +124,15 @@ function render(){
  const online=users.filter(isOnline).length;
  const suspended=users.filter(u=>u.status&&u.status!='active').length;
  let body='';
- if(tab=='users'||tab=='activity'||tab=='suspension'){
+ if(tab=='users'||tab=='suspension'){
   let list=users.filter(u=>(u.id+' '+(u.name||'')).toLowerCase().includes(search));
-  if(tab=='activity')list=[...list].sort((a,b)=>isOnline(b)-isOnline(a));
-  if(tab=='suspension')list=list.filter(u=>u.status&&u.status!='active');
+  if(tab=='suspension')list=list.filter(u=>(u.status&&u.status!='active')||(u.accountStatus&&u.accountStatus!='active'));
   body=`<input class="search" id="search" placeholder="🔍 Search name or number" value="${esc(search)}">
   ${list.length?list.map(userCard).join(''):'<p class="muted" style="padding:16px">No user found.</p>'}`;
+ }
+ if(tab==='activity'){
+  body='<div class="card"><h3>📡 App-wide activity</h3><p class="muted">Recent activity across user accounts, statuses, calls, chats, reports, Page posts, promotions and admin actions. Refreshes automatically.</p><div class="row"><button class="green" id="refreshActivity">↻ Refresh activity</button></div></div>'+
+   (activity.length?activity.map(e=>'<div class="card"><h3>'+esc(e.title)+'</h3><div class="muted">'+esc(e.type.toUpperCase())+' · '+esc(activityTime(e.at))+(e.actor?' · By: '+esc(e.actor):'')+'</div><p>'+esc(e.detail)+'</p></div>').join(''):'<p class="muted" style="padding:16px">No activity records found yet.</p>');
  }
  if(tab=='reports'){
   body=reports.length?reports.map(r=>`<div class="card"><h3>🚩 ${esc(r.reason||'Report')}</h3>
@@ -154,12 +166,13 @@ function render(){
  <div class="stat"><b>${reports.length}</b>Reports</div></div>
  <div class="tabs">${[['users','👥 Users'],['activity','📡 Activity'],['suspension','⛔ Suspension'],['reports','🚩 Reports'],['security','🔐 Security'],['ads','📢 Ads & Boosts'],['admins','👑 Admins']]
  .map(([k,label])=>`<button class="${tab==k?'on':''}" onclick="setTab('${k}')">${label}</button>`).join('')}</div>${body}`;
- const refresh=document.getElementById('refreshCampaigns');if(refresh)refresh.onclick=loadCampaigns;\n const manage=document.getElementById('manageAdminBtn');if(manage)manage.onclick=manageAdmin;
+ const refresh=document.getElementById('refreshCampaigns');if(refresh)refresh.onclick=loadCampaigns;
+ const activityRefresh=document.getElementById('refreshActivity');if(activityRefresh)activityRefresh.onclick=loadActivity;\n const manage=document.getElementById('manageAdminBtn');if(manage)manage.onclick=manageAdmin;
  const s=document.getElementById('search');
  if(s)s.oninput=()=>{search=s.value.toLowerCase();const pos=s.selectionStart;render();
   const n=document.getElementById('search');n.focus();n.setSelectionRange(pos,pos)};
 }
-window.setTab=t=>{tab=t;render();if(t==='ads')loadCampaigns()};
+window.setTab=t=>{tab=t;render();if(t==='ads')loadCampaigns();if(t==='activity')loadActivity()};
 onAuthStateChanged(auth,u=>{
  if(!u){main.innerHTML='<div class="card"><h3>Login first</h3><p class="muted"><a href="index.html" style="color:#00a884">Go login</a></p></div>';return}
  checkAdmin(u).catch(e=>main.innerHTML='<div class="card">Error: '+esc(e.message)+'</div>');

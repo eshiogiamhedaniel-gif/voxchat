@@ -141,6 +141,12 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Ad events are written only by trusted callable functions; owners/admins can read their campaign metrics.
+    match /promotionEvents/{eventId} {
+      allow read: if signedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
     match /promotionNotifications/{notificationId} {
       allow get, list: if signedIn() &&
         (resource.data.ownerUid == request.auth.uid || isAdmin());

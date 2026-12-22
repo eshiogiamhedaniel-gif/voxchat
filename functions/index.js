@@ -1,7 +1,7 @@
 const {onCall, onRequest, HttpsError} = require('firebase-functions/v2/https');
 const {defineSecret} = require('firebase-functions/params');
 const crypto = require('crypto');
-const {onDocumentUpdated} = require('firebase-functions/v2/firestore');
+const {onDocumentUpdated, onDocumentCreated} = require('firebase-functions/v2/firestore');
 const {initializeApp} = require('firebase-admin/app');
 const {getFirestore, FieldValue} = require('firebase-admin/firestore');
 
@@ -174,6 +174,45 @@ exports.recordPromotionEvent = onCall({region: REGION, enforceAppCheck: false}, 
   return {ok: true};
 });
 
+
+async function uidForPhone(phone) {
+  if (!phone) return '';
+  const direct = await db.doc('users/' + phone).get();
+  if (direct.exists && direct.data().uid) return text(direct.data().uid, 128);
+  const matches = await db.collection('users').where('number', '==', phone).limit(1).get();
+  if (!matches.empty) return text(matches.docs[0].data().uid, 128);
+  return '';
+}
+async function createStatusNotification(statusId, actorPhone, title, body, type) {
+  const statusSnap = await db.doc('statuses/' + statusId).get();
+  if (!statusSnap.exists) return;
+  const status = statusSnap.data();
+  const ownerPhone = text(status.phone || status.owner, 50);
+  if (!ownerPhone || ownerPhone === actorPhone) return;
+  const ownerUid = await uidForPhone(ownerPhone);
+  if (!ownerUid) return;
+  const actorUid = await uidForPhone(actorPhone);
+  await db.collection('userNotifications').add({
+    ownerUid, actorUid: actorUid || '', actorPhone,
+    statusId, type, title, body, read: false,
+    createdAt: FieldValue.serverTimestamp()
+  });
+}
+exports.notifyStatusReaction = onDocumentCreated({region: REGION, document: 'statuses/{statusId}/reactions/{reactionId}'}, async (event) => {
+  const d = event.data && event.data.data();
+  if (!d) return;
+  const actorPhone = text(d.from || event.params.reactionId, 50);
+  await createStatusNotification(event.params.statusId, actorPhone,
+    'New status reaction', text(d.emoji, 12) + ' reacted to your status.', 'status_reaction');
+});
+exports.notifyStatusReply = onDocumentCreated({region: REGION, document: 'statuses/{statusId}/replies/{replyId}'}, async (event) => {
+  const d = event.data && event.data.data();
+  if (!d) return;
+  const actorPhone = text(d.from, 50);
+  const actorName = text(d.name || 'Someone', 60);
+  await createStatusNotification(event.params.statusId, actorPhone,
+    'New status reply', actorName + ': ' + text(d.text, 140), 'status_reply');
+});
 
 exports.reviewBusinessPage = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
   const uid = signedIn(request);

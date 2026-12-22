@@ -20,6 +20,7 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if signedIn() &&
         request.resource.data.uid == request.auth.uid &&
+        !('role' in request.resource.data) &&
         (userId == request.auth.uid || request.resource.data.number == userId ||
          request.resource.data.phone == userId);
       allow update: if isAdmin() || (

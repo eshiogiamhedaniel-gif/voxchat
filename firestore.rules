@@ -116,6 +116,16 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.phone == myNumber();
       allow update, delete: if signedIn() && resource.data.phone == myNumber();
+      match /reactions/{reactionId} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && reactionId == myNumber() && request.resource.data.from == myNumber();
+        allow delete: if signedIn() && reactionId == myNumber() && resource.data.from == myNumber();
+      }
+      match /replies/{replyId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.resource.data.from == myNumber();
+        allow update, delete: if signedIn() && resource.data.from == myNumber();
+      }
     }
 
     // VoxChat professional pages: published pages are visible to signed-in users;

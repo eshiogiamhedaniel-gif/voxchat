@@ -33,10 +33,15 @@ exports.saveBusinessPage = onCall({region: REGION, enforceAppCheck: false}, asyn
   const country = required(d.country, 'Country', 80);
   const about = text(d.about, 700);
   const contact = text(d.contact, 160);
+  const imageUrl = (value, label) => { const url = text(value, 1000); if (url && (!/^https:\\/\\//i.test(url) || !/^https:\\/\\//i.test(url))) throw new HttpsError('invalid-argument', label + ' must be a public HTTPS image URL.'); return url; };
+  const profilePhoto = imageUrl(d.profilePhoto, 'Profile photo');
+  const coverPhoto = imageUrl(d.coverPhoto, 'Cover photo');
+  const productsServices = Array.isArray(d.productsServices) ? d.productsServices.slice(0,20).map(x => text(x,180)).filter(Boolean) : [];
   const ref = db.doc('businessPages/' + safeId(uid));
   const existing = await ref.get();
   const record = {
     ownerUid: uid, name, category, country, about, publicContact: contact,
+    profilePhoto, coverPhoto, productsServices,
     status: existing.exists && existing.data().status === 'published' ? 'published' : 'pending_review',
     updatedAt: FieldValue.serverTimestamp()
   };

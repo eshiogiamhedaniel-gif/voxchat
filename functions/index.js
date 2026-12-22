@@ -488,8 +488,36 @@ exports.addPageComment = onCall({region: REGION, enforceAppCheck: false}, async 
 exports.getPageComments = onCall({region: REGION, enforceAppCheck: false}, async (request)=>{
   signedIn(request);const id=required(request.data?.postId,'Post ID',140);
   const snap=await db.collection('pagePosts').doc(id).collection('comments').orderBy('createdAt','asc').limit(100).get();
-  return {comments:snap.docs.map(x=>({id:x.id,authorName:x.data().authorName||'VoxChat user',content:x.data().content||'',createdAt:x.data().createdAt?.toMillis?.()||0}))};
+  return {comments:snap.docs.map(x=>({id:x.id,ownerUid:x.data().ownerUid||'',authorName:x.data().authorName||'VoxChat user',content:x.data().content||'',edited:!!x.data().edited,createdAt:x.data().createdAt?.toMillis?.()||0}))};
 });
+
+exports.editPageComment = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid=signedIn(request), postId=required(request.data?.postId,'Post ID',140);
+  const commentId=required(request.data?.commentId,'Comment ID',140);
+  const content=required(request.data?.content,'Comment',1000);
+  const postRef=db.doc('pagePosts/'+postId), commentRef=postRef.collection('comments').doc(commentId);
+  const snap=await commentRef.get();
+  if(!snap.exists)throw new HttpsError('not-found','Comment not found.');
+  if(snap.data().ownerUid!==uid)throw new HttpsError('permission-denied','You can only edit your own comments.');
+  await commentRef.update({content,edited:true,updatedAt:FieldValue.serverTimestamp()});
+  return {ok:true};
+});
+
+exports.deletePageComment = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid=signedIn(request), postId=required(request.data?.postId,'Post ID',140);
+  const commentId=required(request.data?.commentId,'Comment ID',140);
+  const postRef=db.doc('pagePosts/'+postId), commentRef=postRef.collection('comments').doc(commentId);
+  await db.runTransaction(async tx=>{
+    const [postSnap,commentSnap]=await Promise.all([tx.get(postRef),tx.get(commentRef)]);
+    if(!postSnap.exists)throw new HttpsError('not-found','Post not found.');
+    if(!commentSnap.exists)throw new HttpsError('not-found','Comment not found.');
+    if(commentSnap.data().ownerUid!==uid)throw new HttpsError('permission-denied','You can only delete your own comments.');
+    tx.delete(commentRef);
+    tx.update(postRef,{commentCount:FieldValue.increment(-1),updatedAt:FieldValue.serverTimestamp()});
+  });
+  return {ok:true};
+});
+
 
 exports.followPageUser = onCall({region: REGION, enforceAppCheck: false}, async (request)=>{
   const uid=signedIn(request), target=required(request.data?.targetUid,'User ID',128);

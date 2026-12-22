@@ -72,7 +72,7 @@ document.body.addEventListener('click',()=>{
  if(currentCall && $('incoming').style.display==='block')startRing();
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentCall)startRing()});
-window.callNum=(phone,type)=>{const number=clean(phone);if(number.length<10){alert('Enter a valid phone number before starting a call.');return;}location.href='call.html?to='+encodeURIComponent(number)+'&type='+(type==='video'?'video':'voice')};
+window.callNum=(phone,type)=>{if(!navigator.onLine){alert('No internet connection. Connect to the internet before making a voice or video call.');return;}const number=clean(phone);if(number.length<10){alert('Enter a valid phone number before starting a call.');return;}location.href='call.html?to='+encodeURIComponent(number)+'&type='+(type==='video'?'video':'voice')};
 window.openSheet=()=>{const s=$('sheet');s.style.display='block';
 s.innerHTML=`<h3>Save number</h3><input id="cname" placeholder="Person name">
 <input id="cphone" type="tel" placeholder="Phone number e.g. 0803...">

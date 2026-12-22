@@ -118,6 +118,33 @@ service cloud.firestore {
       allow update, delete: if signedIn() && resource.data.phone == myNumber();
     }
 
+    // VoxChat professional pages: published pages are visible to signed-in users;
+    // owners can read their own pending page. Writes go through authenticated Cloud Functions.
+    match /businessPages/{pageId} {
+      allow get, list: if signedIn() &&
+        (resource.data.status == 'published' ||
+         resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    // Promotion records are private to their owner and administrators.
+    // Campaign creation, review and status transitions are server-controlled.
+    match /promotions/{campaignId} {
+      allow get, list: if signedIn() &&
+        (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /promotionNotifications/{notificationId} {
+      allow get, list: if signedIn() &&
+        (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create, delete: if false;
+      allow update: if signedIn() &&
+        resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) &&
+        request.resource.data.read is bool;
+    }
+
     match /reports/{reportId} {
       allow create: if signedIn();
       allow read, update, delete: if isAdmin();

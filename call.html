@@ -53,7 +53,7 @@ const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDo
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i);
 const q=new URLSearchParams(location.search);
 // Set this to the deployed Cloudflare Worker URL to enable TURN relay.
-const TURN_CREDENTIALS_URL='';
+const TURN_CREDENTIALS_URL='';\nconst SCRIBE_TOKEN_URL='';
 const clean=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 const peer=clean(q.get('to')||q.get('from')||q.get('phone')||'');
 const incoming=q.get('incoming')=='1'||!!q.get('from');
@@ -61,7 +61,7 @@ let my='',myName='You',peerName=q.get('name')||peer,room='',pc,localStream,remot
 let connected=false,seconds=0,timer,speakerOn=true,facing='user',muted=false,ended=false,ringTimeout=null;
 let pendingIceCandidates=[];
 let videoOn=q.get('type')=='video'||q.get('video')=='1';
-let recognition=null,recRunning=false,lastInterimSent=0,lines=new Map(),ccOn=true,ccStatus='🎙️ Live transcription ON, talk…',recognitionRetry=null,recognitionRetryDelay=500;
+let lastInterimSent=0,lines=new Map(),ccOn=true,ccStatus='🎙️ Live transcription ON, talk…';let scribeSocket=null,scribeAudioContext=null,scribeSource=null,scribeProcessor=null,scribeSilentGain=null,scribeStarting=false,scribeRetryTimer=null,scribeStopping=false;
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function contactName(phone,fallback){
  try{const cs=JSON.parse(localStorage.getItem('voxcontacts_'+my)||'[]');
@@ -137,67 +137,25 @@ async function sendFinal(text){
    {from:my,fromName:myName,text:'',t:Date.now(),live:true});
  }catch(e){toast('Transcription send error: '+e.message)}
 }
-function scheduleTranscription(delay){
- if(!ccOn||muted||ended)return;
- // Keep the first scheduled retry. Both onerror and onend may fire for
- // the same failure; replacing the timer here can defeat the backoff.
- if(recognitionRetry)return;
- recognitionRetry=setTimeout(()=>{recognitionRetry=null;startTranscription()},delay);
-}
-function startTranscription(){
- if(!ccOn||muted||ended||recRunning||!my)return;
- clearTimeout(recognitionRetry);recognitionRetry=null;
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){ccStatus='❌ Live transcription needs a supported Chrome browser';drawLines();return}
- recognition=new SR();
- recognition.continuous=true;recognition.interimResults=true;
- recognition.lang=localStorage.getItem('vox_transcription_language')||'en-NG';recognition.maxAlternatives=1;
- recognition.onstart=()=>{recRunning=true;ccStatus='🎙️ Listening… talk now';drawLines()};
- recognition.onresult=e=>{
-  let interim='';
-  for(let i=e.resultIndex;i<e.results.length;i++){
-   const r=e.results[i],text=r[0].transcript.trim();
-   if(!text)continue;
-   if(r.isFinal){recognitionRetryDelay=1500;sendFinal(text)}else interim+=text+' ';
-  }
-  if(interim.trim())sendLive(interim.trim());
- };
- recognition.onerror=e=>{
-  recRunning=false;
-  if(e.error=='not-allowed'||e.error=='service-not-allowed'){
-   ccStatus='❌ Allow microphone access for this site in Chrome';
-   ccOn=false;$('ccBtn').textContent='💬 Live transcription: OFF';
-   clearTimeout(recognitionRetry);recognitionRetry=null;drawLines();
-  }else if(e.error=='audio-capture'){
-   ccStatus='⚠️ Microphone interrupted. Trying again…';recognitionRetryDelay=3000;drawLines();scheduleTranscription(3000);
-  }else if(e.error=='network'){
-   // This is the browser's online speech service, not the call's WebRTC audio.
-   // Back off progressively and let onend preserve the same pending retry.
-   ccStatus='⚠️ Transcription service is reconnecting. Your call audio will continue.';drawLines();
-   const delay=Math.max(recognitionRetryDelay,8000);
-   recognitionRetryDelay=Math.min(Math.max(recognitionRetryDelay*2,8000),30000);
-   scheduleTranscription(delay);
-  }else if(e.error=='no-speech'){
-   ccStatus='🎙️ Listening — speak clearly when ready.';recognitionRetryDelay=Math.max(recognitionRetryDelay,2500);drawLines();
-  }else{
-   ccStatus='⚠️ Transcription paused ('+e.error+'); retrying…';drawLines();
-   scheduleTranscription(recognitionRetryDelay);
-  }
- };
- recognition.onend=()=>{
-  recRunning=false;
-  if(ccOn&&!muted&&!ended&&!recognitionRetry)scheduleTranscription(recognitionRetryDelay);
- };
+function stopTranscription(){scribeStopping=true;clearTimeout(scribeRetryTimer);scribeRetryTimer=null;try{scribeProcessor&&scribeProcessor.disconnect()}catch(e){}try{scribeSource&&scribeSource.disconnect()}catch(e){}try{scribeSilentGain&&scribeSilentGain.disconnect()}catch(e){}scribeProcessor=scribeSource=scribeSilentGain=null;try{scribeSocket&&scribeSocket.readyState<2&&scribeSocket.close(1000,'stopped')}catch(e){}scribeSocket=null;if(scribeAudioContext){const c=scribeAudioContext;scribeAudioContext=null;c.close().catch(()=>{})}scribeStarting=false}
+function scheduleTranscription(ms){if(!ccOn||muted||ended||scribeRetryTimer)return;scribeRetryTimer=setTimeout(()=>{scribeRetryTimer=null;startTranscription()},ms)}
+function pcmBase64(input){const pcm=new Int16Array(input.length);for(let i=0;i<input.length;i++){const v=Math.max(-1,Math.min(1,input[i]));pcm[i]=v<0?v*32768:v*32767}const bytes=new Uint8Array(pcm.buffer);let bin='';for(let i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode(...bytes.subarray(i,Math.min(i+32768,bytes.length)));return btoa(bin)}
+async function startTranscription(){
+ if(!ccOn||muted||ended||!my||!localStream||scribeStarting||(scribeSocket&&scribeSocket.readyState===1))return;
+ clearTimeout(scribeRetryTimer);scribeRetryTimer=null;scribeStopping=false;scribeStarting=true;
+ if(!SCRIBE_TOKEN_URL){scribeStarting=false;ccStatus='⚙️ Scribe token server needs deployment and URL setup.';drawLines();return}
  try{
-  // Lock before start() so rapid taps cannot create overlapping recognizers.
-  recRunning=true;
-  recognition.start();
- }catch(e){
-  recRunning=false;
-  const delay=recognitionRetryDelay;
-  recognitionRetryDelay=Math.min(Math.max(recognitionRetryDelay*2,1200),20000);
-  scheduleTranscription(delay);
- }
+  const idToken=await auth.currentUser?.getIdToken();if(!idToken)throw new Error('Sign in again to enable transcription.');
+  const r=await fetch(SCRIBE_TOKEN_URL,{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+idToken}});const p=await r.json();if(!r.ok||!p.token)throw new Error(p.error||'Could not get a Scribe token.');
+  if(scribeStopping||ended||!ccOn||muted){scribeStarting=false;return}
+  const u=new URL('wss://api.elevenlabs.io/v1/speech-to-text/realtime');u.searchParams.set('model_id','scribe_v2_realtime');u.searchParams.set('token',p.token);u.searchParams.set('audio_format','pcm_16000');u.searchParams.set('sample_rate','16000');u.searchParams.set('commit_strategy','vad');u.searchParams.set('keepalive_interval_ms','3000');
+  const ws=new WebSocket(u.toString());scribeSocket=ws;
+  ws.onopen=()=>{try{if(scribeStopping||ended){ws.close();return}const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('Web Audio unavailable');scribeAudioContext=new AC({sampleRate:16000});scribeSource=scribeAudioContext.createMediaStreamSource(new MediaStream(localStream.getAudioTracks()));scribeProcessor=scribeAudioContext.createScriptProcessor(4096,1,1);scribeSilentGain=scribeAudioContext.createGain();scribeSilentGain.gain.value=0;scribeProcessor.onaudioprocess=e=>{if(ws.readyState===1&&!scribeStopping)ws.send(JSON.stringify({message_type:'input_audio_chunk',audio_base_64:pcmBase64(e.inputBuffer.getChannelData(0))}))};scribeSource.connect(scribeProcessor);scribeProcessor.connect(scribeSilentGain);scribeSilentGain.connect(scribeAudioContext.destination);ccStatus='🎙️ Scribe is listening…';drawLines()}catch(e){ccStatus='⚠️ Scribe audio setup failed: '+e.message;drawLines();stopTranscription();scheduleTranscription(5000)}};
+  ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(_){return}if(d.message_type==='partial_transcript'){if(d.text)sendLive(d.text)}else if(d.message_type==='committed_transcript'){if(d.text)sendFinal(d.text)}else if(/error|rate_limited|quota_exceeded|throttled/i.test(d.message_type||'')){ccStatus='⚠️ Scribe: '+(d.error||d.message_type);drawLines()}else if(d.message_type==='session_started'){ccStatus='🎙️ Live transcription connected';drawLines()}};
+  ws.onerror=()=>{ccStatus='⚠️ Scribe connection interrupted…';drawLines()};
+  ws.onclose=()=>{if(scribeSocket===ws)scribeSocket=null;if(!scribeStopping&&!ended&&ccOn&&!muted){stopTranscription();ccStatus='⚠️ Transcription reconnecting…';drawLines();scheduleTranscription(2500)}};
+  scribeStarting=false;
+ }catch(e){scribeStarting=false;if(!scribeStopping&&!ended&&ccOn&&!muted){ccStatus='⚠️ '+(e.message||'Scribe connection failed')+' Retrying…';drawLines();scheduleTranscription(5000)}}
 }
 document.body.addEventListener('click',()=>{
  if(audioCtx&&audioCtx.state=='suspended')audioCtx.resume();
@@ -218,20 +176,12 @@ $('copyTranscript').onclick=async()=>{
 };
 const languagePicker=$('transcriptLanguage');
 languagePicker.value=localStorage.getItem('vox_transcription_language')||'en-NG';
-languagePicker.onchange=()=>{
- const language=languagePicker.value;
- localStorage.setItem('vox_transcription_language',language);
- ccStatus='Transcription language changed. Listening…';drawLines();
- if(ccOn&&!muted&&!ended){
-  if(recognition&&recRunning){try{recognition.stop()}catch(e){scheduleTranscription(500)}}
-  else startTranscription();
- }
-};
+languagePicker.onchange=()=>{localStorage.setItem('vox_transcription_language',languagePicker.value);toast('Scribe detects spoken language automatically.')};
 $('ccBtn').onclick=()=>{
  ccOn=!ccOn;
  $('ccBtn').textContent='💬 Live transcription: '+(ccOn?'ON':'OFF');
  if(ccOn)startTranscription();
- else{clearTimeout(recognitionRetry);try{recognition&&recognition.stop()}catch(e){}ccStatus='Live transcription OFF';drawLines();drawTranscript()}
+ else{stopTranscription();ccStatus='Live transcription OFF';drawLines();drawTranscript()}
  $('menu').style.display='none';
 };
 async function cleanOld(){
@@ -426,7 +376,7 @@ async function start(user){
 async function finish(send=true,status='ended'){
  if(ended)return;ended=true;
  stopRing();clearInterval(timer);clearTimeout(ringTimeout);muted=true;
- try{recognition&&recognition.stop()}catch(e){}
+ stopTranscription()
  if(send&&room)try{await updateDoc(doc(db,'calls',room),{status})}catch(e){}
  localStream&&localStream.getTracks().forEach(t=>t.stop());
  pc&&pc.close();
@@ -437,7 +387,7 @@ $('mute').onclick=()=>{
  const t=localStream.getAudioTracks()[0];t.enabled=!t.enabled;muted=!t.enabled;
  $('mute').classList.toggle('on',muted);
  $('mute').querySelector('.circle').textContent=muted?'🔇':'🎙️';
- if(muted){clearTimeout(recognitionRetry);try{recognition&&recognition.stop()}catch(e){}}else startTranscription();
+ if(muted){stopTranscription()}else startTranscription();
  toast(muted?'Muted':'Microphone on')};
 $('video').onclick=async()=>{
  try{

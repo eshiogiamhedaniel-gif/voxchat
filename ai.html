@@ -56,7 +56,8 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 <div id="bar">
 <button class="round" id="attach">📎</button>
 <button class="round" id="voice" type="button" title="Speak your question" aria-label="Speak your question">🎙️ Speak</button>
-<input id="file" type="file" accept="image/*,.txt,.md,.csv,.json,.html,.css,.js,.py" hidden>
+<button class="round" id="record" type="button" title="Record a voice message" aria-label="Record a voice message" style="width:66px;font-size:12px">⏺ Record</button>
+<input id="file" type="file" accept="image/*,video/*,audio/*,application/pdf,.pdf,.txt,.md,.csv,.json,.html,.css,.js,.py,.xml,.log" hidden>
 <input id="q" placeholder="Ask VoxChat AI...">
 <button class="round" id="send">➤</button></div>
 <script>
@@ -138,6 +139,20 @@ document.getElementById('clearHistory').onclick=()=>{if(!conversations.length)re
 document.getElementById('historyModal').addEventListener('click',e=>{if(e.target.id==='historyModal')closeHistory();});
 restoreConversation();
 const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+const recordBtn=document.getElementById('record');
+let mediaRecorder=null,recordedChunks=[];
+recordBtn.onclick=async()=>{
+ if(mediaRecorder&&mediaRecorder.state==='recording'){mediaRecorder.stop();recordBtn.textContent='⏺ Record';recordBtn.style.background='#202c33';return;}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){alert('Voice recording is not supported here. Open VoxChat using HTTPS in the latest Chrome browser.');return;}
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});recordedChunks=[];
+  const mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'audio/webm';
+  mediaRecorder=new MediaRecorder(stream,{mimeType:mime});
+  mediaRecorder.ondataavailable=e=>{if(e.data&&e.data.size)recordedChunks.push(e.data)};
+  mediaRecorder.onstop=()=>{const blob=new Blob(recordedChunks,{type:mediaRecorder.mimeType||'audio/webm'});selected=new File([blob],'voxchat-voice-'+Date.now()+'.webm',{type:blob.type});q.placeholder='Voice recording ready — add a question or tap send';stream.getTracks().forEach(track=>track.stop());recordBtn.textContent='⏺ Record';recordBtn.style.background='#202c33';};
+  mediaRecorder.start();recordBtn.textContent='■ Stop';recordBtn.style.background='#b3261e';
+ }catch(e){alert('Microphone access failed: '+(e.message||'Allow microphone permission in browser settings.'));}
+};
 const voiceBtn=document.getElementById('voice');
 if(SpeechRecognition){
  const recognition=new SpeechRecognition();recognition.lang='en-NG';recognition.interimResults=false;recognition.maxAlternatives=1;
@@ -211,89 +226,47 @@ function renderMarkdown(container,source){
  const speak=document.createElement('button');speak.type='button';speak.className='speak-btn';speak.textContent='🔊 Read aloud';speak.onclick=()=>speakText(String(source));container.appendChild(speak);
 }
 function readFile(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)})}
+function fileAsInline(f){return readFile(f).then(result=>({mimeType:f.type||'application/octet-stream',data:result.substring(result.indexOf(',')+1)}))}
 async function ask(question,file,box){
  const key=localStorage.getItem('vox_gemini_key');
- if(!key)throw new Error('Tap 🔑 AI Key first and paste your key there.');
- let extra='';const parts=[];
- if(file&&file.type.startsWith('image/')){
-  const result=await readFile(file);
-  const b64=result.substring(result.indexOf(',')+1);
-  const inline={mimeType:file.type};
-  inline['da'+'ta']=b64;
-  parts.push({inlineData:inline});
-  extra='The user attached an image. Describe and explain it.';
- }else if(file){
-  extra='Attached file: '+file.name+'\n'+(await file.text()).slice(0,20000);
+ if(!key)throw new Error('Tap 🔑 AI Key first and paste your Gemini API key.');
+ let extra='',parts=[];
+ if(file){
+  const type=file.type||'';
+  if(type.startsWith('image/')||type.startsWith('video/')||type.startsWith('audio/')||type==='application/pdf'){
+   if(file.size>15*1024*1024)throw new Error('This attachment is over 15 MB. Please choose a smaller file.');
+   parts.push({inlineData:await fileAsInline(file)});
+   extra='The user attached a '+(type==='application/pdf'?'PDF document':type.startsWith('image/')?'picture':type.startsWith('video/')?'video':'audio recording')+'. Inspect it and answer the user\'s question.';
+  }else if(type.startsWith('text/')||/\.(txt|md|csv|json|html|css|js|py|xml|log)$/i.test(file.name)){
+   extra='Attached file: '+file.name+'\n'+(await file.text()).slice(0,30000);
+  }else throw new Error('This file format is not supported yet. Upload a picture, video, audio recording, PDF, or text file.');
  }
  const context=history.slice(-4).join('\n');
- parts.unshift({text:'You are VoxChat AI, a helpful and reliable assistant. Answer directly, accurately and clearly in simple English. Be concise by default, but give enough detail to fully answer the question. Follow the user's requested format. Do not invent facts, sources, quotes, or capabilities; if uncertain, say what is uncertain. Separate verified facts from estimates or opinions. For calculations, check the arithmetic. For instructions, give safe, practical steps in order. Use recent conversation only when relevant, and never let it override the user's current request. Use examples only when they improve understanding.\n'+(context?'Recent conversation:\n'+context+'\n':'')+(extra?extra+'\n':'')+'Question: '+question});
- const models=['gemini-3.5-flash-lite','gemini-3.8-flash'];
- let lastError='';
+ parts.unshift({text:'You are VoxChat AI, a helpful and reliable assistant. Answer directly, accurately and clearly in simple English. Be concise but complete. Do not invent facts. Use recent conversation only when relevant.\n'+(context?'Recent conversation:\n'+context+'\n':'')+(extra?extra+'\n':'')+'Question: '+question});
+ const models=['gemini-3.5-flash-lite','gemini-3.8-flash'];let lastError='';
  for(let m=0;m<models.length;m++){
-  const model=models[m];
-  box.textContent='⚡ '+(m===0?'Generating':('Trying backup '+m+' of '+(models.length-1)))+'…';
+  box.textContent='⚡ '+(m===0?'Connecting to Gemini':'Trying backup model')+'…';
   let requestTimer,idleTimer;
   try{
    const controller=new AbortController();activeController=controller;
-   requestTimer=setTimeout(()=>controller.abort(),12000);
-   const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':streamGenerateContent?alt=sse',{
-    method:'POST',
-    headers:{'Content-Type':'application/json','x-goog-api-key':key},
-    signal:controller.signal,
-    body:JSON.stringify({contents:[{parts}],generationConfig:{maxOutputTokens:768,thinkingConfig:{thinkingLevel:'LOW'}}})
-   });
+   requestTimer=setTimeout(()=>controller.abort(),60000);
+   const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+models[m]+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:controller.signal,body:JSON.stringify({contents:[{parts}],generationConfig:{maxOutputTokens:1024}})});
    clearTimeout(requestTimer);
-   if(!res.ok){
-    let err={};try{err=await res.json()}catch(e){}
-    lastError=err.error?.message||'Gemini error '+res.status;
-    if([400,401,403,404].includes(res.status))throw new Error(lastError);
-    continue;
-   }
+   if(!res.ok){let err={};try{err=await res.json()}catch(e){}lastError=err.error?.message||'Gemini error '+res.status;if(res.status===404||res.status===429||res.status>=500)continue;throw new Error(lastError);}
    if(!res.body)throw new Error('Streaming is unavailable in this browser.');
    const reader=res.body.getReader(),decoder=new TextDecoder();
-   const readChunk=()=>Promise.race([
-    reader.read(),
-    new Promise((_,reject)=>{idleTimer=setTimeout(()=>{controller.abort();reject(new Error('AI stream paused for 15 seconds. Switching model.'));},15000);})
-   ]).finally(()=>clearTimeout(idleTimer));
+   const readChunk=()=>Promise.race([reader.read(),new Promise((_,reject)=>{idleTimer=setTimeout(()=>{controller.abort();reject(new Error('AI stream paused for 30 seconds. Switching model.'));},30000);})]).finally(()=>clearTimeout(idleTimer));
    let buffer='',answer='',lastPaint=0;
-   const paintAnswer=force=>{
-    const now=Date.now();
-    if(force||now-lastPaint>=55){
-     box.textContent=answer;lastPaint=now;
-     scrollTo(0,document.body.scrollHeight);
-    }
-   };
-   const consumeDataLine=line=>{
-    if(!line.startsWith('data:'))return;
-    const raw=line.slice(5).trim();
-    if(!raw||raw==='[DONE]')return;
-    try{
-     const chunk=JSON.parse(raw);
-     const piece=chunk.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';
-     if(piece){answer+=piece;paintAnswer(false);}
-     if(chunk.error)lastError=chunk.error.message||'Gemini streaming error';
-    }catch(e){}
-   };
-   while(true){
-    const {value,done}=await readChunk();
-    buffer+=decoder.decode(value||new Uint8Array(),{stream:!done});
-    buffer=buffer.replace(/\r\n/g,'\n');
-    const lines=buffer.split('\n');buffer=lines.pop()||'';
-    for(const line of lines)consumeDataLine(line);
-    if(done)break;
-   }
+   const paintAnswer=force=>{const now=Date.now();if(force||now-lastPaint>=55){box.textContent=answer;lastPaint=now;scrollTo(0,document.body.scrollHeight);}};
+   const consumeDataLine=line=>{if(!line.startsWith('data:'))return;const raw=line.slice(5).trim();if(!raw||raw==='[DONE]')return;try{const chunk=JSON.parse(raw);const piece=chunk.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';if(piece){answer+=piece;paintAnswer(false);}if(chunk.error)lastError=chunk.error.message||'Gemini streaming error';}catch(e){}};
+   while(true){const {value,done}=await readChunk();buffer+=decoder.decode(value||new Uint8Array(),{stream:!done});buffer=buffer.replace(/\r\n/g,'\n');const lines=buffer.split('\n');buffer=lines.pop()||'';for(const line of lines)consumeDataLine(line);if(done)break;}
    if(buffer.trim())consumeDataLine(buffer);
    if(answer.trim()){paintAnswer(true);activeController=null;return answer.trim();}
    if(lastError)continue;
-   throw new Error('The AI returned an empty answer. Please try again.');
-  }catch(e){
-   clearTimeout(requestTimer);clearTimeout(idleTimer);activeController=null;
-   if(userStopped)throw new Error('Generation stopped.');
-   if(e.message.toLowerCase().includes('api key')||/API key|permission|not found|invalid argument/i.test(e.message))throw e;
-   lastError=e.name==='AbortError'?'Timed out waiting 12 seconds for the first response; trying the backup model.':e.message;
-  }
+   throw new Error('Gemini returned an empty answer. Please try again.');
+  }catch(e){clearTimeout(requestTimer);clearTimeout(idleTimer);activeController=null;if(userStopped)throw new Error('Generation stopped.');if(/API key|permission|PERMISSION_DENIED|unauthorized|invalid argument/i.test(e.message))throw e;lastError=e.name==='AbortError'?'The request timed out. Check your connection and try again.':e.message;}
  }
- throw new Error('All VoxChat AI models are busy or unavailable right now. Please wait a moment and tap send to try again. '+(lastError||''));
+ throw new Error('VoxChat AI could not get a response from either Gemini model. '+(lastError||'Check your internet connection and API key.'));
 }
 let isGenerating=false,activeController=null,userStopped=false;
 async function send(retryQuestion=null,retryFile=null){

@@ -82,7 +82,4 @@ async function notify(title,body,url){
    }catch(e){}
   });
  }catch(e){}
-})();self.addEventListener('notificationclick',e=>{
- e.notification.close();
- e.waitUntil(clients.openWindow(e.notification.data?.url||'chats.html'));
-});
+})();

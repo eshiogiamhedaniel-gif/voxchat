@@ -214,6 +214,18 @@ async function start(user){
  $('avatar').textContent=(peerName[0]||'?').toUpperCase();
  if(!peer){$('status').textContent='No number to call';return}
  room=[my,peer].sort().join('_');
+ /* Enforce the saved silence-unknown-callers preference on incoming calls. */
+ if(incoming&&profile.privacy?.silenceUnknownCallers){
+  let known=false;
+  try{const contacts=JSON.parse(localStorage.getItem('voxcontacts_'+my)||'[]');known=Array.isArray(contacts)&&contacts.some(c=>clean(c.phone||c.number)===peer)}catch(e){}
+  if(!known){
+   $('status').textContent='Unknown caller silenced';
+   try{await setDoc(doc(db,'calls',room),{status:'missed',missedReason:'unknown-caller-silenced',missedAt:serverTimestamp()},{merge:true})}catch(e){console.warn('Could not mark silenced call:',e)}
+   toast('Call silenced: this number is not in your VoxChat contacts.');
+   setTimeout(()=>location.href='calls.html',1800);
+   return;
+  }
+ }
  /* Show incoming call to receiver immediately */
  if(!incoming){
   peerOnline=false;

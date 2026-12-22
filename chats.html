@@ -62,7 +62,13 @@ main.innerHTML=`<div class="top" id="topbar"><h1>VoxChat</h1><span class="icon" 
 const menu=h=>$('menu').innerHTML=h,close=`<button onclick="document.getElementById('menu').innerHTML=''">Close</button>`;
 function showMenu(){menu(`<div class="sheet"><button id="mchat">💬 Add new chat</button><button id="mgroup">👥 Create group</button>${close}</div>`);
 $('mchat').onclick=()=>showNew(false);$('mgroup').onclick=showGroup}
-async function showDots(){const adminSnap=await getDoc(doc(db,'users',me));const isAdmin=adminSnap.exists()&&adminSnap.data().isAdmin===true;menu(`<div class="sheet topmenu"><button id="dgroup">New group</button>
+async function showDots(){let isAdmin=false;try{
+ const adminSnap=await getDoc(doc(db,'users',me));
+ const uidSnap=await getDoc(doc(db,'users',auth.currentUser.uid));
+ isAdmin=(adminSnap.exists()&&adminSnap.data().isAdmin===true)||(uidSnap.exists()&&uidSnap.data().isAdmin===true);
+ if(!isAdmin){const matches=await getDocs(query(collection(db,'users'),where('uid','==',auth.currentUser.uid)));isAdmin=matches.docs.some(d=>d.data().isAdmin===true)}
+ }catch(e){console.error('Admin permission check failed:',e)}
+ menu(`<div class="sheet topmenu"><button id="dgroup">New group</button>
 <button onclick="location.href='community.html'">New community</button><button id="dwall">🖼️ Wallpaper</button>
 <button id="darch">Archived (${archived.length})</button><button id="dblock">🚫 Blocked (${blocked.length})</button>
 <button id="dset">Settings</button>${isAdmin?'<button onclick="location.href=\'admin.html\'">🛡️ Admin Dashboard</button>':''}<button id="dout">Log out</button></div>`);

@@ -766,3 +766,24 @@ exports.notifyPageReaction = onDocumentCreated({region: REGION, document: 'pageP
     title:'New reaction on your post',body:'Someone reacted to your Page post.',
     postId:event.params.postId,read:false,createdAt:FieldValue.serverTimestamp()});
 });
+
+
+// Creator monetization overview. Wallet values are written only by trusted admin/payment workflows.
+exports.getCreatorMonetization = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid = signedIn(request);
+  const count = await db.collection('pageFollows').where('followingUid', '==', uid).count().get();
+  const followers = Number(count.data().count || 0);
+  const walletSnap = await db.doc('creatorWallets/' + safeId(uid)).get();
+  const d = walletSnap.exists ? walletSnap.data() : {};
+  const history = Array.isArray(d.history) ? d.history.slice(0,30).map(x => ({
+    description:text(x.description || 'Creator payment',120),
+    amount:Number(x.amount || 0),
+    date:x.date?.toMillis?.() || (Number(x.date)||0)
+  })) : [];
+  return {followers, eligible:followers >= 100000, threshold:100000,
+    wallet:{
+      fixedPending:Number(d.fixedPending || 0), fixedPaid:Number(d.fixedPaid || 0),
+      adSharePending:Number(d.adSharePending || 0), adSharePaid:Number(d.adSharePaid || 0),
+      paymentStatus:text(d.paymentStatus || 'No payment recorded',60), history
+    }};
+});

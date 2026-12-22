@@ -218,8 +218,8 @@ async function start(user){
  if(!incoming){
   peerOnline=false;
   try{const recipient=await getDoc(doc(db,'users',peer));const rp=recipient.exists()?recipient.data():{};peerOnline=rp.online===true&&rp.lastSeen?.toDate&&(Date.now()-rp.lastSeen.toDate().getTime())<45000;}catch(e){}
-  const callState=peerOnline?'calling':'ringing';
-  $('status').textContent=peerOnline?'Calling…':'Ringing…';
+  const callState=peerOnline?'ringing':'calling';
+  $('status').textContent=peerOnline?'Ringing…':'Calling…';
   setDoc(doc(db,'calls',room),{caller:my,callee:peer,callerName:myName,status:callState,type:videoOn?'video':'voice',video:videoOn,createdAt:serverTimestamp()},{merge:true}).catch(()=>{});
  }
  // Ask the browser's audio processor to suppress echo and steady background noise.
@@ -356,7 +356,7 @@ async function start(user){
   const offer=await pc.createOffer();await pc.setLocalDescription(offer);
   await setDoc(callRef,{caller:my,callee:peer,callerName:myName,
    offer:{type:offer.type,sdp:offer.sdp},answer:null,
-   status:peerOnline?'calling':'ringing',type:videoOn?'video':'voice',video:videoOn,
+   status:peerOnline?'ringing':'calling',type:videoOn?'video':'voice',video:videoOn,
    createdAt:serverTimestamp()},{merge:true});
   onSnapshot(callRef,async s=>{const d=s.data();if(!d)return;
    if(d.answer&&!pc.currentRemoteDescription){

@@ -25,7 +25,7 @@ input{width:100%;border:0;border-radius:12px;background:#0b141a;color:#fff;paddi
 #vfoot .liked{background:#e91e63}
 </style></head><body><div class="app">
 <h1>Updates</h1>
-<h3>Status</h3>
+<section id="sponsoredAds" class="card" style="display:none"><b>📣 Sponsored for you</b><div id="sponsoredList"></div></section>\n<h3>Status</h3>
 <div id="row"><p class="muted">Loading status...</p></div>
 <div class="card">
 <b>➕ Add status</b>
@@ -50,9 +50,9 @@ input{width:100%;border:0;border-radius:12px;background:#0b141a;color:#fff;paddi
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,collection,doc,setDoc,addDoc,deleteDoc,onSnapshot,query,orderBy,serverTimestamp,getDoc,getDocs,where}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getFirestore,collection,doc,setDoc,addDoc,deleteDoc,onSnapshot,query,orderBy,serverTimestamp,getDoc,getDocs,where}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';\nimport{getFunctions,httpsCallable}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i);
+const auth=getAuth(app),db=getFirestore(app),functions=getFunctions(app,'europe-west1'),$=i=>document.getElementById(i);\nconst getSponsoredCampaigns=httpsCallable(functions,'getSponsoredCampaigns'),recordPromotionEvent=httpsCallable(functions,'recordPromotionEvent');
 let me='',contacts=[],statuses=[],current=null,unsubReact=null;
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
@@ -83,7 +83,20 @@ $('saveContact').onclick=()=>{
  $('cname').value='';$('cphone').value='';
  alert('Number stored ✅ Their status go show now.');
 };
-function draw(){
+
+async function loadSponsored(country=''){
+ try{
+  const result=await getSponsoredCampaigns({country});
+  const rows=Array.isArray(result.data?.campaigns)?result.data.campaigns:[];
+  const section=$('sponsoredAds'),list=$('sponsoredList');
+  if(!rows.length){section.style.display='none';return;}
+  section.style.display='block';
+  list.innerHTML=rows.map(c=>'<article style="background:#14252c;border-radius:12px;padding:13px;margin-top:10px"><small style="color:#7bd9c5">SPONSORED</small><h3 style="margin:6px 0">'+esc(c.name)+'</h3><p>'+esc(c.content)+'</p>'+(c.destinationUrl?'<a data-ad-link="'+esc(c.id)+'" href="'+esc(c.destinationUrl)+'" target="_blank" rel="noopener" style="color:#7bd9c5">Learn more ↗</a>':'')+'</article>').join('');
+  rows.forEach(c=>recordPromotionEvent({campaignId:c.id,eventType:'impression'}).catch(()=>{}));
+  list.querySelectorAll('[data-ad-link]').forEach(a=>a.addEventListener('click',()=>recordPromotionEvent({campaignId:a.dataset.adLink,eventType:'click'}).catch(()=>{})));
+ }catch(e){console.warn('Sponsored campaigns are unavailable:',e.message);}
+}
+\nfunction draw(){
  const allowed=new Set([me,...contacts.map(c=>clean(c.phone))]);
  const mine=statuses.filter(s=>allowed.has(clean(s.owner)));
  const latest={};
@@ -182,7 +195,7 @@ onAuthStateChanged(auth,async u=>{
    (localStorage.getItem('voxuid')===u.uid?localStorage.getItem('voxnumber'):'')||'');
   if(me){
    localStorage.setItem('voxnumber',me);localStorage.setItem('voxuid',u.uid);
-   if(profile.name)localStorage.setItem('voxname',profile.name);
+   if(profile.name)localStorage.setItem('voxname',profile.name);\n  await loadSponsored(profile.country||profile.countryName||'');
   }else{
    $('row').innerHTML='<p class="muted">Your phone number is missing. Return to login and restore your account.</p>';
   }

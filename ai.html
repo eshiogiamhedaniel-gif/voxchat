@@ -32,7 +32,7 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 .key-card{width:100%;max-width:420px;background:#202c33;border:1px solid #ffffff22;border-radius:18px;padding:20px;box-shadow:0 15px 50px #0009}
 .key-card h2{margin:0 0 8px;font-size:20px}.key-card p{color:#aebac1;line-height:1.5;font-size:13px}
 #apiKeyInput{width:100%;padding:14px;border:1px solid #52616b;border-radius:10px;background:#0b141a;color:#fff;font-size:15px;box-sizing:border-box}
-.key-actions{display:flex;gap:8px;margin-top:14px}.key-actions button{flex:1;padding:12px;border:0;border-radius:10px;font-weight:700}
+.key-actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}.key-actions button{flex:1 1 42%;padding:12px;border:0;border-radius:10px;font-weight:700}
 #saveKey{background:#00a884;color:white}#clearKey{background:#34434c;color:white}#closeKey{background:transparent;color:#cbd5da;border:1px solid #52616b}
 #keyStatus{font-size:12px;color:#00c897;margin-top:10px}
 </style></head><body>
@@ -46,6 +46,7 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
   <input id="apiKeyInput" type="password" autocomplete="off" placeholder="Paste Gemini API key" />
   <div id="keyStatus"></div>
   <div class="key-actions">
+   <button id="testKey" type="button">Test connection</button>
    <button id="saveKey" type="button">Save key</button>
    <button id="clearKey" type="button">Clear</button>
    <button id="closeKey" type="button">Close</button>
@@ -92,6 +93,27 @@ function openKeyModal(){
 document.getElementById('keyBtn').addEventListener('click',openKeyModal);
 document.getElementById('closeKey').addEventListener('click',()=>keyModal.classList.remove('open'));
 keyModal.addEventListener('click',e=>{if(e.target===keyModal)keyModal.classList.remove('open')});
+document.getElementById('testKey').addEventListener('click',async()=>{
+ const key=apiKeyInput.value.trim();
+ if(!key){keyStatus.textContent='Paste your Gemini API key first.';return;}
+ const testBtn=document.getElementById('testKey');testBtn.disabled=true;testBtn.textContent='Testing…';
+ keyStatus.textContent='Checking your API key and Gemini access…';
+ let last='';
+ try{
+  for(const model of ['gemini-4-hydrogen','gemini-helium','gemini-3.8-flash','gemini-3.5-flash-lite']){
+   const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
+    method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+    body:JSON.stringify({contents:[{parts:[{text:'Reply with the single word OK.'}]}],generationConfig:{maxOutputTokens:8}})
+   });
+   if(res.ok){const data=await res.json();const answer=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'connected';keyStatus.textContent='Connection successful using '+model+'. Save the key to start chatting.';return;}
+   let data={};try{data=await res.json()}catch(e){}last=data.error?.message||('Gemini error '+res.status);
+   if(res.status===404||res.status===429||res.status>=500)continue;
+   throw new Error('Gemini rejected the key ('+res.status+'): '+last);
+  }
+  throw new Error(last||'No available Gemini model responded.');
+ }catch(e){keyStatus.textContent='Connection failed: '+e.message;}
+ finally{testBtn.disabled=false;testBtn.textContent='Test connection';}
+});
 document.getElementById('saveKey').addEventListener('click',()=>{
  const key=apiKeyInput.value.trim();
  if(!key){keyStatus.textContent='Paste your Gemini API key before saving.';return;}

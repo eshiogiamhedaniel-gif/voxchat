@@ -142,7 +142,7 @@ $('post').onclick=async()=>{
   $('post').textContent='Posting...';
   const image=file?await imageData(file):'';
   await addDoc(collection(db,'statuses'),
-   {owner:me,name:localStorage.getItem('voxname')||'',text,image,createdAt:serverTimestamp()});
+   {owner:me,phone:me,name:localStorage.getItem('voxname')||'',text,image,createdAt:serverTimestamp()});
   $('stext').value='';$('sfile').value='';
   alert('Status posted ✅');
  }catch(e){alert(e.message)}

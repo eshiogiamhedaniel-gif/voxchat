@@ -23,7 +23,20 @@ input{user-select:text}.top{position:sticky;top:0;background:#1f2c34;padding:14p
 .send{width:50px;height:50px;border-radius:50%;border:0;background:#00a884;color:#fff;flex:none}.muted{color:#8696a0;padding:16px}
 .blockbar{background:#2a1215;color:#ffb3b3;padding:14px;text-align:center}
 .blockbar button{background:#c0392b;color:#fff;border:0;border-radius:8px;padding:10px 18px;margin-top:8px;font-weight:700}
-</style></head><body oncontextmenu="return false"><main id="main"><div class="top"><h1>VoxChat</h1></div><div class="muted">Your chats are ready.</div></main>
+</style></head><body oncontextmenu="return false"><main id="main"><div class="top"><h1>VoxChat</h1></div><div class="muted">Your chats are ready.</div></main><script>
+(function(){
+ const main=document.getElementById('main');
+ function showBootError(message){
+  if(!main)return;
+  main.innerHTML='<div class="top"><h1>VoxChat</h1></div><section style="padding:22px;color:#e9edef"><h2>Chat screen could not start</h2><p style="color:#9fb0bb;line-height:1.5">VoxChat could not load its chat engine. This is a startup error, not a missing microphone button.</p><pre id="voxBootError" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#1f2c34;padding:12px;border-radius:10px;color:#ffb3b3;font-size:12px"></pre><button type="button" id="voxBootRetry" style="background:#00a884;color:white;border:0;border-radius:10px;padding:13px 18px;font-weight:bold">Reload VoxChat</button></section>';
+  const box=document.getElementById('voxBootError');if(box)box.textContent=String(message||'Unknown startup error').slice(0,700);
+  const btn=document.getElementById('voxBootRetry');if(btn)btn.onclick=()=>location.replace('chats.html?refresh='+Date.now());
+ }
+ window.addEventListener('error',e=>{if(e.target&&e.target.tagName==='SCRIPT')showBootError('Script failed to load: '+(e.target.src||'inline script'));else showBootError(e.message||'JavaScript error')},true);
+ window.addEventListener('unhandledrejection',e=>showBootError(e.reason?.message||e.reason||'Module startup rejected'));
+ setTimeout(()=>{if(main&&main.textContent.includes('Your chats are ready.'))showBootError('Chat engine did not start. Check network access to Firebase modules and reload.');},10000);
+})();
+</script>
 <input id="cam" type="file" accept="image/*,video/*" capture="environment" hidden>
 <input id="file" type="file" accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip" hidden><input id="gallery" type="file" accept="image/*,video/*" multiple hidden>
 <input id="wallfile" type="file" accept="image/*" hidden>

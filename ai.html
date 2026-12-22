@@ -241,23 +241,23 @@ async function ask(question,file,box){
    extra='Attached file: '+file.name+'\n'+(await file.text()).slice(0,30000);
   }else throw new Error('This file format is not supported yet. Upload a picture, video, audio recording, PDF, or text file.');
  }
- const context=history.slice(-4).join('\n');
- parts.unshift({text:'You are VoxChat AI, a helpful and reliable assistant. Answer directly, accurately and clearly in simple English. Be concise but complete. Do not invent facts. Use recent conversation only when relevant.\n'+(context?'Recent conversation:\n'+context+'\n':'')+(extra?extra+'\n':'')+'Question: '+question});
+ const context=history.slice(-3).map(x=>x.slice(0,1200)).join('\n');
+ parts.unshift({text:'You are VoxChat AI. Respond quickly and directly. Give the answer first in clear, simple English; keep ordinary replies brief, and add detail only when needed or requested. Do not invent facts. Use recent conversation only when relevant.\n'+(context?'Recent conversation:\n'+context+'\n':'')+(extra?extra+'\n':'')+'Question: '+question});
  const models=['gemini-3.5-flash-lite','gemini-3.8-flash'];let lastError='';
  for(let m=0;m<models.length;m++){
   box.textContent='⚡ '+(m===0?'Connecting to Gemini':'Trying backup model')+'…';
   let requestTimer,idleTimer;
   try{
    const controller=new AbortController();activeController=controller;
-   requestTimer=setTimeout(()=>controller.abort(),60000);
-   const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+models[m]+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:controller.signal,body:JSON.stringify({contents:[{parts}],generationConfig:{maxOutputTokens:1024}})});
+   requestTimer=setTimeout(()=>controller.abort(),35000);
+   const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+models[m]+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:controller.signal,body:JSON.stringify({contents:[{parts}],generationConfig:{maxOutputTokens:768,temperature:0.3,topP:0.85}})});
    clearTimeout(requestTimer);
    if(!res.ok){let err={};try{err=await res.json()}catch(e){}lastError=err.error?.message||'Gemini error '+res.status;if(res.status===404||res.status===429||res.status>=500)continue;throw new Error(lastError);}
    if(!res.body)throw new Error('Streaming is unavailable in this browser.');
    const reader=res.body.getReader(),decoder=new TextDecoder();
-   const readChunk=()=>Promise.race([reader.read(),new Promise((_,reject)=>{idleTimer=setTimeout(()=>{controller.abort();reject(new Error('AI stream paused for 30 seconds. Switching model.'));},30000);})]).finally(()=>clearTimeout(idleTimer));
+   const readChunk=()=>Promise.race([reader.read(),new Promise((_,reject)=>{idleTimer=setTimeout(()=>{controller.abort();reject(new Error('AI stream paused for 15 seconds. Switching model.'));},15000);})]).finally(()=>clearTimeout(idleTimer));
    let buffer='',answer='',lastPaint=0;
-   const paintAnswer=force=>{const now=Date.now();if(force||now-lastPaint>=55){box.textContent=answer;lastPaint=now;scrollTo(0,document.body.scrollHeight);}};
+   const paintAnswer=force=>{const now=Date.now();if(force||now-lastPaint>=35){box.textContent=answer;lastPaint=now;scrollTo(0,document.body.scrollHeight);}};
    const consumeDataLine=line=>{if(!line.startsWith('data:'))return;const raw=line.slice(5).trim();if(!raw||raw==='[DONE]')return;try{const chunk=JSON.parse(raw);const piece=chunk.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';if(piece){answer+=piece;paintAnswer(false);}if(chunk.error)lastError=chunk.error.message||'Gemini streaming error';}catch(e){}};
    while(true){const {value,done}=await readChunk();buffer+=decoder.decode(value||new Uint8Array(),{stream:!done});buffer=buffer.replace(/\r\n/g,'\n');const lines=buffer.split('\n');buffer=lines.pop()||'';for(const line of lines)consumeDataLine(line);if(done)break;}
    if(buffer.trim())consumeDataLine(buffer);

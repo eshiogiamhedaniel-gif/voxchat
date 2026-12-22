@@ -34,6 +34,24 @@ async function isSuperAdmin(uid) {
 }
 function safeId(uid) { return uid.replace(/[^a-zA-Z0-9_-]/g, '_'); }
 
+// One-time initial owner bootstrap: only the exact configured Firebase UID can claim this role.
+const INITIAL_SUPER_ADMIN_UID = 'YM1u3kd2duUpvyRFUAsZR4uk1Mi2';
+exports.claimInitialSuperAdmin = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid = signedIn(request);
+  if (uid !== INITIAL_SUPER_ADMIN_UID) throw new HttpsError('permission-denied', 'This account is not the configured initial Super Admin.');
+  const authUser = await getAuth().getUser(uid);
+  const profile = db.doc('users/' + uid);
+  await profile.set({
+    uid,
+    role: 'super_admin',
+    isAdmin: true,
+    isSuperAdmin: true,
+    superAdminSetupAt: FieldValue.serverTimestamp(),
+    superAdminSetupMethod: 'owner_uid_claim'
+  }, {merge:true});
+  return {ok:true, role:'super_admin', account:authUser.phoneNumber || authUser.email || uid};
+});
+
 exports.adminSetRole = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
   const actorUid = signedIn(request);
   if (!(await isSuperAdmin(actorUid))) throw new HttpsError('permission-denied', 'Only the Super Admin can appoint or remove administrators.');

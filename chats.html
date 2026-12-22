@@ -198,7 +198,7 @@ const cs=document.createElement('button');cs.id='csearch';cs.textContent='🔎 S
 if(openBlock&&!isGroup)showBlock();
 if(unsubP)unsubP();if(!isGroup)unsubP=onSnapshot(doc(db,'users',other),s=>{const u=s.data()||{},privacy=u.privacy||{},visibility=privacy.lastSeen||'Everyone';
 online=visibility!=='Nobody'&&!!(u.online&&u.lastSeen?.toDate&&(Date.now()-u.lastSeen.toDate())<45000);
-const el=$('pres');if(el)el.textContent=blocked.includes(other)?'blocked':online?'online':visibility==='Nobody'?'':visibility==='My contacts'?'':u.lastSeen?'last seen '+tm(u.lastSeen):'offline'});
+const el=$('pres');if(el)el.textContent=blocked.includes(other)?'blocked':online?'online':visibility==='Nobody'?'':u.lastSeen?'last seen '+tm(u.lastSeen):'offline'});
 const inp=$('text'),btn=$('send');let typingTimer;inp.oninput=()=>{btn.textContent=inp.value.trim()?'➤':'🎤';setDoc(doc(db,'chats',chatId),{typingBy:me,typingAt:Date.now()},{merge:true}).catch(()=>{});clearTimeout(typingTimer);typingTimer=setTimeout(()=>setDoc(doc(db,'chats',chatId),{typingBy:'',typingAt:0},{merge:true}).catch(()=>{}),1800)};
 sendMsg=async(data)=>{if(!isGroup&&blocked.includes(other))throw new Error('Unblock this contact before sending a message.');
 if(data.type==='text'&&(!data.text||!data.text.trim()))return;

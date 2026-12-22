@@ -38,7 +38,7 @@ document.addEventListener('contextmenu',e=>{if(e.target.closest('.msg')||e.targe
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 const tm=t=>t?.toDate?t.toDate().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
-let me='',other='',chatId='',unsub=null,unsubP=null,sendMsg=null,rec=null,chunks=[],isGroup=false,groupName='',participants=[],online=false,selected=null,lastOwn=null,replyTo=null,contactProfile={};
+let me='',other='',chatId='',unsub=null,unsubP=null,unsubChatMeta=null,sendMsg=null,rec=null,chunks=[],isGroup=false,groupName='',participants=[],online=false,selected=null,lastOwn=null,replyTo=null,contactProfile={};
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}},save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 let pinned=load('vox_pinned'),muted=load('vox_muted'),archived=load('vox_archived'),favs=load('vox_favs'),locked=load('vox_locked'),blocked=load('vox_blocked');
 function presence(on){if(me)setDoc(doc(db,'users',me),{online:on,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})}
@@ -57,7 +57,7 @@ async function editMessage(m){if(!m)return alert('Send message first, then edit 
 const t=prompt('✏️ Edit your message:',m.text);if(!t||!t.trim()||t.trim()==m.text)return;
 await updateDoc(doc(db,'chats',chatId,'messages',m.id),{text:t.trim(),edited:true});
 await setDoc(doc(db,'chats',chatId),{lastText:t.trim(),updated:serverTimestamp()},{merge:true});alert('Edited ✅')}
-function list(){if(unsub)unsub();if(unsubP)unsubP();selected=null;sendMsg=null;presence(true);
+function list(){if(unsub)unsub();if(unsubP)unsubP();if(unsubChatMeta)unsubChatMeta();selected=null;sendMsg=null;presence(true);
 main.innerHTML=`<div class="top" id="topbar"><h1>VoxChat</h1><span class="icon" id="topcam">📷</span><span class="icon" id="dots">⋮</span></div>
 <div id="statusStrip" style="display:flex;gap:12px;overflow-x:auto;padding:12px 14px;background:#111d24;white-space:nowrap"><a href="status.html" style="flex:none;color:#e9edef;text-decoration:none;text-align:center"><div style="width:54px;height:54px;border:2px solid #00a884;border-radius:50%;display:grid;place-items:center;font-size:25px">＋</div><small>My status</small></a><div id="statusContacts" style="display:flex;gap:12px"></div></div>
 <div class="search" onclick="location.href='ai.html'">🔍 Ask VoxChat AI or Search</div>
@@ -169,6 +169,8 @@ if(!isGroup&&blocked.includes(other)){b.innerHTML=`<div class="blockbar">🚫 Yo
 $('unblock').onclick=()=>{blocked=blocked.filter(x=>x!=other);save('vox_blocked',blocked);showBlockBar()}}
 else b.innerHTML=''}
 showBlockBar();
+if(unsubChatMeta)unsubChatMeta();
+unsubChatMeta=onSnapshot(doc(db,'chats',chatId),snap=>{const d=snap.data()||{},el=$('pres');if(!el)return;const typing=!!d.typingBy&&d.typingBy!==me&&Date.now()-Number(d.typingAt||0)<5000;if(typing){el.textContent=isGroup?'A member is typing…':'typing…';}else if(isGroup){el.textContent=(d.participants||participants).length+' members';}else{el.textContent=blocked.includes(other)?'blocked':online?'online':(contactProfile.privacy?.lastSeen||'Everyone')==='Nobody'?'':contactProfile.lastSeen?'last seen '+tm(contactProfile.lastSeen):'offline';}});
 function doBlock(reason){if(!blocked.includes(other))blocked.push(other);save('vox_blocked',blocked);
 $('menu').innerHTML='';showBlockBar();alert('🚫 Blocked'+(reason?'\nReason: '+reason:''))}
 function showReport(){const reasons=['Spam','Scam / fraud','Harassment or bullying','Hate speech','Sexual content','Violence or threats','Fake account','Selling illegal items','Other'];

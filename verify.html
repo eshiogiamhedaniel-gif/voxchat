@@ -1,72 +1,40 @@
-<!DOCTYPE html><html><head><meta charset="utf-8">
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Verify Email</title><style>
-body{margin:0;background:#0d102d;color:#fff;font:15px Arial}
-.app{max-width:600px;margin:auto;padding:20px 20px 90px}
-.card{background:#171b42;border:1px solid #30365f;border-radius:18px;padding:18px;margin:14px 0}
-input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12px;background:#0d1231;color:#fff;padding:13px;margin:7px 0}
-.btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;background:#7047ff;color:#fff;font-weight:700;margin:8px 0;text-align:center;text-decoration:none;box-sizing:border-box}
-.green{background:#1faa59}.muted{color:#aeb4d7}
-</style></head><body><div class="app">
-<h1>📧 Verify your email</h1>
-<p class="muted">Your phone number go still be your VoxChat ID.</p>
-<main id="main">Loading...</main></div>
+<meta name="theme-color" content="#0b141a">
+<title>Verify your VoxChat email</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0b141a;color:#fff;font:15px Arial;display:grid;place-items:center;padding:20px}
+main{width:min(100%,460px);background:#202c33;border-radius:18px;padding:24px}
+p{color:#aebac1;line-height:1.6}button,a{display:block;width:100%;border:0;border-radius:12px;padding:14px;margin-top:12px;text-align:center;font-weight:700;text-decoration:none}
+button{background:#00a884;color:#fff}a{background:#34434c;color:#fff}
+#message{overflow-wrap:anywhere}
+</style></head><body><main>
+<h1>📧 Email verification</h1>
+<p id="message">Checking your VoxChat account…</p>
+<button id="refresh" type="button">I have verified my email — check again</button>
+<a href="index.html">Return to sign in</a>
+</main>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,doc,setDoc,getDoc,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-const cfg={apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'};
-const app=initializeApp(cfg),app2=initializeApp(cfg,'verify');
-const auth=getAuth(app),auth2=getAuth(app2),db=getFirestore(app);
-const $=i=>document.getElementById(i),main=$('main');
-let user,myPhone='';
-const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
-function login(){main.innerHTML=`<div class="card"><h3>Sign in first</h3>
-<input id="phone" type="tel" placeholder="Your phone number">
-<input id="pass" type="password" placeholder="Password">
-<p id="err" class="muted"></p><button class="btn" id="go">Sign in</button></div>`;
-$('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,clean($('phone').value)+'@voxchat.app',$('pass').value)}
-catch(e){$('err').textContent=e.message}};}
-async function home(){
- myPhone=user.email.split('@')[0];
- const snap=await getDoc(doc(db,'users',myPhone)).catch(()=>null);
- if(snap&&snap.exists()&&snap.data().verified){
-  main.innerHTML=`<div class="card"><h2>✅ Verified</h2>
-  <p>Number: +${myPhone}</p><p>Email: ${snap.data().email||''}</p>
-  <a class="btn green" href="calls.html">📞 Open Calls</a>
-  <a class="btn" href="chats.html">💬 Open Chats</a></div>`;return;}
- main.innerHTML=`<div class="card">
- <p>Your number: <b>+${myPhone}</b></p>
- <input id="email" type="email" placeholder="Your real email">
- <input id="pass" type="password" placeholder="Create email password">
- <button class="btn" id="send">📩 Send verification link</button>
- <button class="btn green" id="check">✅ I don click link, check</button>
- <p id="msg" class="muted"></p></div>`;
- async function emailUser(){
-  const email=$('email').value.trim(),pass=$('pass').value;
-  try{return (await createUserWithEmailAndPassword(auth2,email,pass)).user}
-  catch(e){
-   if(e.code=='auth/email-already-in-use')
-    return (await signInWithEmailAndPassword(auth2,email,pass)).user;
-   throw e;}}
- $('send').onclick=async()=>{try{
-   const u=await emailUser();
-   await sendEmailVerification(u);
-   localStorage.setItem('verifyEmail',$('email').value.trim());
-   $('msg').textContent='Link sent ✅ Check inbox/spam, click am.';
-  }catch(e){$('msg').textContent='Error: '+e.message}};
- $('check').onclick=async()=>{try{
-   const u=await emailUser();await u.reload();
-   if(!auth2.currentUser.emailVerified)
-    throw Error('Email never verify yet. Click link for email first.');
-   await setDoc(doc(db,'users',myPhone),
-    {phone:myPhone,name:user.displayName||'',email:u.email,
-     verified:true,verifiedAt:serverTimestamp()},{merge:true});
-   $('msg').textContent='Verified ✅';
-   setTimeout(home,800);
-  }catch(e){$('msg').textContent='Error: '+e.message}};
- const saved=localStorage.getItem('verifyEmail');
- if(saved)$('email').value=saved;
+import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
+const auth=getAuth(app),message=document.getElementById('message');
+let currentUser=null;
+async function check(){
+ if(!currentUser){message.textContent='Sign in with the email address and password you used for VoxChat, then return here. Your phone number remains your VoxChat ID.';return;}
+ try{
+  await currentUser.reload();
+  currentUser=auth.currentUser;
+  if(currentUser?.emailVerified){
+   message.textContent='Your email address is verified. You can now continue to VoxChat.';
+   document.getElementById('refresh').textContent='Open VoxChat';
+   document.getElementById('refresh').onclick=()=>location.href='chats.html';
+  }else{
+   message.textContent='Your email is not verified yet. Open the verification link sent to '+(currentUser.email||'your email inbox')+', then tap this button again.';
+  }
+ }catch(error){message.textContent='Could not check verification: '+error.message;}
 }
-onAuthStateChanged(auth,u=>{user=u;u?home():login();});
+onAuthStateChanged(auth,user=>{currentUser=user;check();});
+document.getElementById('refresh').onclick=check;
 </script><script src="nav.js"></script></body></html>

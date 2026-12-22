@@ -14,7 +14,7 @@ input{width:100%;box-sizing:border-box;border:1px solid #414875;border-radius:12
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,collection,addDoc,query,orderBy,onSnapshot,serverTimestamp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getFirestore,collection,addDoc,query,orderBy,onSnapshot,serverTimestamp,doc,getDoc,getDocs,where}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
 let user,myPhone='';
@@ -26,7 +26,15 @@ function login(){main.innerHTML=`<div class="card"><h3>Sign in</h3>
 <p id="err" class="muted"></p><button class="btn" id="go">Sign in</button></div>`;
 $('go').onclick=async()=>{try{await signInWithEmailAndPassword(auth,clean($('phone').value)+'@voxchat.app',$('pass').value)}
 catch(e){$('err').textContent=e.message}};}
-function home(){myPhone=user.email.split('@')[0];
+async function home(){
+ try{
+  const snap=await getDoc(doc(db,'users',user.uid));let profile=snap.exists()?snap.data():{};
+  if(!profile.number&&!profile.phone&&!profile.phoneNumber){const matches=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));if(!matches.empty)profile={...profile,...matches.docs[0].data()};}
+  myPhone=clean(profile.number||profile.phone||profile.phoneNumber||user.phoneNumber||(localStorage.getItem('voxuid')===user.uid?localStorage.getItem('voxnumber'):'')||'');
+  if(!myPhone)throw new Error('Your phone number is not saved. Return to the login page and use Restore account.');
+  localStorage.setItem('voxnumber',myPhone);localStorage.setItem('voxuid',user.uid);
+  if(profile.name)localStorage.setItem('voxname',profile.name);
+ }catch(e){main.innerHTML='<div class="card">Could not load your account: '+esc(e.message)+'<p><a href="index.html">Return to sign in</a></p></div>';return;}
 main.innerHTML=`
 <div class="card"><h3>My status</h3>
 <input id="text" maxlength="280" placeholder="Write status... (max 280 characters)">

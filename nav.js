@@ -7,6 +7,7 @@ document.body.insertAdjacentHTML('beforeend',`<style>#voxIncoming{display:none;p
 <a href="community.html" style="flex:1;color:#e9edef;text-decoration:none;text-align:center;padding-top:8px;font:12px Arial">👥<br>Community</a>
 <a href="ai.html" style="flex:1;color:#00a884;text-decoration:none;text-align:center;padding-top:8px;font:12px Arial;font-weight:700">🤖<br>AI</a>
 <a href="profile.html" style="flex:1;color:#e9edef;text-decoration:none;text-align:center;padding-top:8px;font:12px Arial">👤<br>Profile</a>
+<a id="voxAdminLink" href="admin.html" style="display:none;flex:1;color:#f5c542;text-decoration:none;text-align:center;padding-top:8px;font:12px Arial;font-weight:700">🛡️<br>Admin</a>
 </nav>`);
 
 // Ask notification permission when person tap screen first time
@@ -44,6 +45,17 @@ async function notify(title,body,url){
      if(!matches.empty)phone=clean(matches.docs[0].data().number||matches.docs[0].data().phone||'');
     }
     if(!phone)return;
+
+    // Show the Admin tab only when this signed-in account has the admin flag.
+    const phoneProfile=await getDoc(doc(db,'users',phone));
+    let isAdmin=profile.isAdmin===true||(phoneProfile.exists()&&phoneProfile.data().isAdmin===true);
+    if(!isAdmin){
+     const adminMatches=await getDocs(query(collection(db,'users'),where('uid','==',u.uid)));
+     isAdmin=adminMatches.docs.some(d=>d.data().isAdmin===true);
+    }
+    const adminLink=document.getElementById('voxAdminLink');
+    if(adminLink&&isAdmin)adminLink.style.display='block';
+
     let firstChats=true,firstCalls=true;
     onSnapshot(query(collection(db,'chats'),where('participants','array-contains',phone)),s=>{
      if(firstChats){firstChats=false;return}

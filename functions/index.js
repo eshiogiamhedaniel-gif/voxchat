@@ -99,6 +99,26 @@ exports.getMyProfilePromotion = onCall({region: REGION, enforceAppCheck: false},
   return {campaign: {id:c.id, status:c.status || 'pending_review', paymentStatus:c.paymentStatus || 'not_started', deliveryStatus:c.deliveryStatus || 'not_delivering', impressions:Number(c.impressions || 0), clicks:Number(c.clicks || 0)}};
 });
 
+// Return only safe public profile fields; never expose phone numbers, email or private account data.
+exports.getPublicProfile = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  signedIn(request);
+  const profileUid = required(request.data && request.data.uid, 'Profile UID', 128);
+  let snap = await db.doc('users/' + profileUid).get();
+  if (!snap.exists) {
+    const matches = await db.collection('users').where('uid', '==', profileUid).limit(1).get();
+    if (!matches.empty) snap = matches.docs[0];
+  }
+  if (!snap.exists) throw new HttpsError('not-found', 'This VoxChat profile was not found.');
+  const d = snap.data();
+  return {
+    uid: profileUid,
+    name: text(d.name || d.displayName || 'VoxChat user', 60),
+    about: text(d.about, 180),
+    photoURL: text(d.photoURL || d.avatarUrl, 1000),
+    country: text(d.country || d.countryName, 80)
+  };
+});
+
 // Return approved, paid campaigns to authenticated VoxChat placements.
 // The app must call this from its feed/profile/business surfaces to display ads.
 exports.getSponsoredCampaigns = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
@@ -119,7 +139,7 @@ exports.getSponsoredCampaigns = onCall({region: REGION, enforceAppCheck: false},
       return countryMatch && startsAt <= now && endsAt > now && c.deliveryStatus !== 'paused';
     }).slice(0, 10);
   return {campaigns: rows.map(c => ({
-    id: c.id, name: c.name, content: c.content, goal: c.goal,
+    id: c.id, ownerUid: c.ownerUid, name: c.name, content: c.content, goal: c.goal,
     campaignType: c.campaignType || 'business', destinationUrl: c.destinationUrl || '',
     country: c.country || 'Worldwide'
   }))};

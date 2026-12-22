@@ -124,6 +124,8 @@ exports.getPublicProfile = onCall({region: REGION, enforceAppCheck: false}, asyn
 exports.getSponsoredCampaigns = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
   signedIn(request);
   const country = text(request.data && request.data.country, 100).toLowerCase();
+  const campaignType = text(request.data && request.data.campaignType, 20);
+  const ownerUid = text(request.data && request.data.ownerUid, 128);
   const snap = await db.collection('promotions')
     .where('status', '==', 'approved')
     .where('paymentStatus', '==', 'paid')
@@ -136,7 +138,9 @@ exports.getSponsoredCampaigns = onCall({region: REGION, enforceAppCheck: false},
       const startsAt = c.startsAt && c.startsAt.toMillis ? c.startsAt.toMillis() : paidAt;
       const endsAt = c.endsAt && c.endsAt.toMillis ? c.endsAt.toMillis() : (startsAt + Number(c.durationDays || 0) * 86400000);
       const countryMatch = !country || target === 'worldwide' || target === country;
-      return countryMatch && startsAt <= now && endsAt > now && c.deliveryStatus !== 'paused';
+      const typeMatch = !campaignType || (c.campaignType || 'business') === campaignType;
+      const ownerMatch = !ownerUid || c.ownerUid === ownerUid;
+      return countryMatch && typeMatch && ownerMatch && startsAt <= now && endsAt > now && c.deliveryStatus !== 'paused';
     }).slice(0, 10);
   return {campaigns: rows.map(c => ({
     id: c.id, ownerUid: c.ownerUid, name: c.name, content: c.content, goal: c.goal,

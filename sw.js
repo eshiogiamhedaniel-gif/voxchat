@@ -1,5 +1,5 @@
-const CACHE='voxchat-v70';
-const FILES=['./','index.html','chats.html','calls.html','call.html','community.html','communities.html','status.html','updates.html','events.html','ai.html','profile.html','admin.html','verify.html','manifest.json','settings.html','promote.html','business.html','public-profile.html','page.html','page-feed.html','nav.js'];
+const CACHE='voxchat-v71';
+const FILES=['./','index.html','chats.html','calls.html','call.html','community.html','communities.html','status.html','updates.html','events.html','ai.html','profile.html','admin.html','verify.html','manifest.json','settings.html','promote.html','business.html','public-profile.html','page.html','page-feed.html','menu.html','orders.html','nav.js'];
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);

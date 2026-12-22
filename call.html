@@ -220,7 +220,7 @@ async function start(user){
   try{const recipient=await getDoc(doc(db,'users',peer));const rp=recipient.exists()?recipient.data():{};peerOnline=rp.online===true&&rp.lastSeen?.toDate&&(Date.now()-rp.lastSeen.toDate().getTime())<45000;}catch(e){}
   const callState=peerOnline?'ringing':'calling';
   $('status').textContent=peerOnline?'Ringing…':'Calling…';
-  setDoc(doc(db,'calls',room),{caller:my,callee:peer,callerName:myName,status:callState,type:videoOn?'video':'voice',video:videoOn,createdAt:serverTimestamp()},{merge:true}).catch(()=>{});
+  try{await setDoc(doc(db,'calls',room),{caller:my,callee:peer,callerName:myName,status:callState,type:videoOn?'video':'voice',video:videoOn,createdAt:serverTimestamp()},{merge:true});}catch(error){$('status').textContent='Call could not be sent';toast('Call setup failed: '+(error.message||'Check Firestore permissions'));return;}
  }
  // Ask the browser's audio processor to suppress echo and steady background noise. A light client-side gate below suppresses low-level room noise before Scribe receives it.
  // Keep a plain-audio fallback for phones that do not support every constraint.

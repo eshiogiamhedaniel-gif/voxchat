@@ -93,7 +93,6 @@ onAuthStateChanged(auth,async user=>{
    });
    renderSocialNotifications(rows);socialUnreadCount=rows.filter(x=>!x.read).length;updateNotificationCount();
    if(firstSocialSnapshot){firstSocialSnapshot=false;return}
-   snap.docChanges().forEach(change=>{if(change.type==='added'){const n=change.doc.data();if(!n.read&&'Notification'in window&&Notification.permission==='granted'){navigator.serviceWorker?.ready.then(reg=>reg.showNotification(n.title||'VoxChat activity',{body:n.body||'Someone interacted with your status.',data:{url:'updates.html'}})).catch(()=>{})}}});
   },err=>{const el=$('socialNotificationList');if(el)el.textContent='Activity notifications unavailable: '+err.message});
  }catch(e){notice('bizResult','Could not load your professional account: '+e.message)}
 });

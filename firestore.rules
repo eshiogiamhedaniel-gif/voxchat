@@ -10,7 +10,9 @@ service cloud.firestore {
     }
     function isAdmin() {
       return signedIn() &&
-        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||\n         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin' ||\n         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isSuperAdmin == true);
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin' ||
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isSuperAdmin == true);
     }
     function canReadDirectContactProfile(userId) {
       let mine = myNumber();

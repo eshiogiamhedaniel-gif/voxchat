@@ -86,7 +86,7 @@ function stopTranscription(){scribeStopping=true;clearTimeout(scribeRetryTimer);
 function scheduleTranscription(ms){if(!ccOn||muted||ended||scribeRetryTimer)return;scribeRetryTimer=setTimeout(()=>{scribeRetryTimer=null;startTranscription()},ms)}
 function pcmBase64(input){const pcm=new Int16Array(input.length);for(let i=0;i<input.length;i++){const v=Math.max(-1,Math.min(1,input[i]));pcm[i]=v<0?v*32768:v*32767}const bytes=new Uint8Array(pcm.buffer);let bin='';for(let i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode(...bytes.subarray(i,Math.min(i+32768,bytes.length)));return btoa(bin)}
 async function startTranscription(){
- if(!ccOn||muted||ended||!my||!localStream||scribeStarting||(scribeSocket&&scribeSocket.readyState===1))return;
+ if(!ccOn||muted||ended||!localStream||scribeStarting||(scribeSocket&&scribeSocket.readyState===1))return;
  clearTimeout(scribeRetryTimer);scribeRetryTimer=null;scribeStopping=false;scribeStarting=true;
  if(!SCRIBE_TOKEN_URL){scribeStarting=false;ccStatus='⚙️ Scribe token server needs deployment and URL setup.';drawLines();return}
  try{

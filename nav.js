@@ -78,6 +78,16 @@ async function notify(title,body,url,kind='message'){
     }
     if(!phone)return;
 
+    let firstUserNotifications=true;
+    onSnapshot(query(collection(db,'userNotifications'),where('ownerUid','==',u.uid)),snap=>{
+     if(firstUserNotifications){firstUserNotifications=false;return}
+     snap.docChanges().forEach(change=>{
+      if(change.type!=='added')return;
+      const item=change.doc.data();
+      if(!item.read)notify(item.title||'VoxChat activity',item.body||'Someone interacted with your status.','promote.html#notifications','message');
+     });
+    },()=>{});
+
     const updatePresence=()=>{if(!document.hidden)setDoc(doc(db,'users',phone),{online:true,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})};
     updatePresence();
     setInterval(updatePresence,20000);

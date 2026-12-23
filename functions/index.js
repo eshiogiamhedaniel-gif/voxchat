@@ -900,3 +900,12 @@ exports.videoCommentDeleted = onDocumentDeleted({document:'videoPosts/{postId}/c
   if(postRef) await postRef.update({commentCount:FieldValue.increment(-1),updatedAt:FieldValue.serverTimestamp()});
 });
 
+
+exports.recordVideoView = onCall({region:REGION, enforceAppCheck:false}, async (request) => {
+  signedIn(request);
+  const id=required(request.data && request.data.postId,'Video ID',140);
+  const ref=db.doc('videoPosts/'+id), snap=await ref.get();
+  if(!snap.exists) throw new HttpsError('not-found','Video not found.');
+  await ref.update({views:FieldValue.increment(1)});
+  return {ok:true};
+});

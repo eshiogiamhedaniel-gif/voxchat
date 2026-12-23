@@ -304,8 +304,9 @@ async function start(user,version=callAuthVersion){
    if(turnResponse.ok&&Array.isArray(turnData.iceServers)&&turnData.iceServers.length){
     iceServers.push(...turnData.iceServers);
    }else toast('TURN relay unavailable. Trying direct connection.');
-  }catch(e){toast('TURN relay unavailable. Trying direct connection.')}
+  }catch(e){if(isCurrent())toast('TURN relay unavailable. Trying direct connection')}
  }
+ if(!isCurrent())return;
  pc=new RTCPeerConnection({iceServers});
  // Negotiate a video transceiver on every call. This lets either person
  // enable their camera later without an unsafe mid-call offer collision.
@@ -313,6 +314,7 @@ async function start(user,version=callAuthVersion){
  videoSender=videoTransceiver.sender;
  localStream.getAudioTracks().forEach(t=>pc.addTrack(t,localStream));
  if(vt)await videoSender.replaceTrack(vt);
+ if(!isCurrent())return;
   // Keep voice traffic lightweight on weaker mobile networks.
   for(const sender of pc.getSenders()){
    if(sender.track?.kind!=='audio')continue;
@@ -322,9 +324,11 @@ async function start(user,version=callAuthVersion){
     params.encodings[0].maxBitrate=48000;
     params.encodings[0].dtx='enabled';
     await sender.setParameters(params);
+    if(!isCurrent())return;
    }catch(e){}
   }
  pc.ontrack=e=>{
+  if(!isCurrent())return;
   const tracks=e.streams?.[0]?.getTracks?.()||[e.track];
   tracks.forEach(t=>{if(t&&!remoteStream.getTracks().some(x=>x.id===t.id))remoteStream.addTrack(t)});
   $('remoteAudio').srcObject=remoteStream;
@@ -341,6 +345,7 @@ async function start(user,version=callAuthVersion){
   }
  };
  pc.oniceconnectionstatechange=()=>{
+  if(!isCurrent())return;
   const state=pc.iceConnectionState;
   if(state==='connected'||state==='completed'){setConnected();return}
   if(state==='checking')$('status').textContent='Connecting through your network…';
@@ -348,6 +353,7 @@ async function start(user,version=callAuthVersion){
   else if(state==='failed')$('status').textContent='Could not connect. This network may require a TURN relay.';
  };
  pc.onconnectionstatechange=()=>{
+  if(!isCurrent())return;
   if(pc.connectionState==='connected')setConnected();
   else if(pc.connectionState==='disconnected')$('status').textContent='Call connection interrupted — reconnecting…';
   else if(pc.connectionState==='failed')$('status').textContent='Call connection failed. A TURN relay may be needed on this network.';
@@ -356,13 +362,17 @@ async function start(user,version=callAuthVersion){
  const myCand=collection(db,'calls',room,incoming?'calleeCandidates':'callerCandidates');
  const otherCand=collection(db,'calls',room,incoming?'callerCandidates':'calleeCandidates');
  async function setRemoteAndFlush(description){
-  await pc.setRemoteDescription(description);
+  if(!isCurrent()||!pc)return;
+  const targetPc=pc;
+  await targetPc.setRemoteDescription(description);
+  if(!isCurrent()||pc!==targetPc)return;
   const queued=pendingIceCandidates.splice(0);
   for(const candidate of queued){
-   try{await pc.addIceCandidate(candidate)}catch(error){console.warn('Queued ICE candidate failed',error)}
+   if(!isCurrent()||pc!==targetPc)return;
+   try{await targetPc.addIceCandidate(candidate)}catch(error){if(isCurrent())console.warn('Queued ICE candidate failed',error)}
   }
  }
- pc.onicecandidate=e=>{if(e.candidate)addDoc(myCand,e.candidate.toJSON()).catch(err=>console.warn('ICE candidate save failed',err))};
+ pc.onicecandidate=e=>{if(!isCurrent()||!e.candidate)return;addDoc(myCand,e.candidate.toJSON()).catch(err=>{if(isCurrent())console.warn('ICE candidate save failed',err)})};
  callUnsubs.push(onSnapshot(otherCand,s=>{if(!isCurrent())return;s.docChanges().forEach(async change=>{
   if(change.type!=='added')return;
   const candidate=change.doc.data();

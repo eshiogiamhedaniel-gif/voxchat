@@ -27,6 +27,14 @@ export function createFirestoreLiveProvider({ db }) {
         if (data.status !== 'joining' || peers.has(viewerUid) || closed) return;
         const pc = new RTCPeerConnection({ iceServers: ICE });
         let remoteReady = false; const pendingRemoteCandidates = [];
+        pc.onconnectionstatechange = () => {
+          const state = pc.connectionState;
+          const status = state === 'connected' ? 'connected'
+            : state === 'failed' ? 'failed'
+            : state === 'disconnected' ? 'disconnected'
+            : state === 'closed' ? 'closed' : 'connecting';
+          updateDoc(doc(viewersRef, viewerUid), { status }).catch(() => {});
+        };
         peers.set(viewerUid, pc);
         stream.getTracks().forEach(track => pc.addTrack(track, stream));
         pc.onicecandidate = e => {
@@ -42,7 +50,7 @@ export function createFirestoreLiveProvider({ db }) {
           remoteReady = true; while (pendingRemoteCandidates.length) await pc.addIceCandidate(pendingRemoteCandidates.shift());
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
-          await updateDoc(doc(viewersRef, viewerUid), { answer: { type: answer.type, sdp: answer.sdp }, status: 'connected' });
+          await updateDoc(doc(viewersRef, viewerUid), { answer: { type: answer.type, sdp: answer.sdp }, status: 'connecting' });
         } catch (err) {
           await updateDoc(doc(viewersRef, viewerUid), { status: 'failed' }).catch(() => {});
           await stopPeer(viewerUid);

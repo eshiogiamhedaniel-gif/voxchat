@@ -92,8 +92,11 @@ const startVoxBackgroundListeners=()=>{(async()=>{
   const{getFunctions,httpsCallable}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js');
   const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'},'notify');
   const auth=getAuth(app),db=getFirestore(app);
-  let firstChats=true,firstCalls=true;
+  let firstChats=true,firstCalls=true,sessionCleanup=()=>{};
   onAuthStateChanged(auth,async u=>{
+   sessionCleanup();
+   const sessionUnsubs=[];let presenceTimer=null;const presenceHandler=()=>updatePresence();
+   sessionCleanup=()=>{sessionUnsubs.splice(0).forEach(stop=>{try{stop()}catch(e){}});if(presenceTimer)clearInterval(presenceTimer);document.removeEventListener('visibilitychange',presenceHandler);window.removeEventListener('pagehide',presenceHandler);const box=document.getElementById('voxIncoming');if(box)box.style.display='none';};
    if(!u)return;
    try{
     // The configured owner claims the initial Super Admin role through a server-verified callable.
@@ -113,20 +116,20 @@ const startVoxBackgroundListeners=()=>{(async()=>{
     if(!phone)return;
 
     let firstUserNotifications=true;
-    onSnapshot(query(collection(db,'userNotifications'),where('ownerUid','==',u.uid)),snap=>{
+    sessionUnsubs.push(onSnapshot(query(collection(db,'userNotifications'),where('ownerUid','==',u.uid)),snap=>{
      if(firstUserNotifications){firstUserNotifications=false;return}
      snap.docChanges().forEach(change=>{
       if(change.type!=='added')return;
       const item=change.doc.data();
       if(!item.read)notify(item.title||'VoxChat activity',item.body||'Someone interacted with your status.','promote.html#notifications','message');
      });
-    },()=>{});
+    },()=>{}));
 
     const updatePresence=()=>{if(!document.hidden)setDoc(doc(db,'users',phone),{online:true,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})};
-    updatePresence();
-    setInterval(updatePresence,20000);
+    const markOffline=()=>setDoc(doc(db,'users',phone),{online:false,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{});
+    presenceTimer=setInterval(updatePresence,20000);
     document.addEventListener('visibilitychange',updatePresence);
-    window.addEventListener('pagehide',()=>setDoc(doc(db,'users',phone),{online:false,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{}));
+    window.addEventListener('pagehide',markOffline);
 
     // Show the Admin tab only when this signed-in account has the admin flag.
     const phoneProfile=await getDoc(doc(db,'users',phone));
@@ -139,18 +142,18 @@ const startVoxBackgroundListeners=()=>{(async()=>{
     if(adminLink&&isAdmin)adminLink.style.display='block';
 
     let firstChats=true,firstCalls=true;
-    onSnapshot(query(collection(db,'chats'),where('participants','array-contains',phone)),s=>{
+    sessionUnsubs.push(onSnapshot(query(collection(db,'chats'),where('participants','array-contains',phone)),s=>{
      if(firstChats){firstChats=false;return}
      s.docChanges().forEach(ch=>{
       if(ch.type==='modified'){
        const c=ch.doc.data(),other=(c.participants||[]).find(p=>p!=phone)||'VoxChat';
        if(c.lastFrom!==phone)notify('💬 +'+other,c.lastText||'New message','chats.html','message');
       }});
-    });
+    }));
     let activeIncoming=null,lastIncomingNotified='';
     const incomingBox=document.getElementById('voxIncoming');
     const onCallPage=location.pathname.endsWith('call.html');
-    onSnapshot(query(collection(db,'calls'),where('callee','==',phone)),s=>{
+    sessionUnsubs.push(onSnapshot(query(collection(db,'calls'),where('callee','==',phone)),s=>{
      s.docChanges().forEach(async ch=>{
       const c=ch.doc.data(),id=ch.doc.id;
       if(ch.type==='removed'||['ended','missed'].includes(c.status)){
@@ -176,13 +179,13 @@ const startVoxBackgroundListeners=()=>{(async()=>{
       }
       if(lastIncomingNotified!==id){lastIncomingNotified=id;notify('📞 Incoming VoxChat Call','+'+clean(c.caller)+' is calling you','calls.html','call');}
      });
-    },()=>{});
-    onSnapshot(query(collection(db,'calls'),where('caller','==',phone)),s=>{
+    },()=>{}));
+    sessionUnsubs.push(onSnapshot(query(collection(db,'calls'),where('caller','==',phone)),s=>{
      s.docChanges().forEach(ch=>{
       if(ch.type!=='modified')return;const call=ch.doc.data();
       if(call.status==='missed')notify('📵 Missed VoxChat call','You missed a call from +'+clean(call.callee),'calls.html','call');
      });
-    },()=>{});
+    },()=>{}));
    }catch(e){}
   });
  }catch(e){}

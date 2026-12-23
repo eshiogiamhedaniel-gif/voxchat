@@ -557,6 +557,45 @@ exports.reviewPromotion = onCall({region: REGION, enforceAppCheck: false}, async
 
 
 
+// Start a private conversation from an approved, paid VoxChat promotion.
+exports.startPromotionConversation = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid = signedIn(request);
+  const campaignId = required(request.data && request.data.campaignId, 'Campaign ID', 140);
+  const campaignSnap = await db.doc('promotions/' + campaignId).get();
+  if (!campaignSnap.exists) throw new HttpsError('not-found', 'This promotion is no longer available.');
+  const campaign = campaignSnap.data();
+  if (campaign.status !== 'approved' || (campaign.paymentStatus !== 'paid' && !campaign.adminComped))
+    throw new HttpsError('failed-precondition', 'You can message only an approved promotion.');
+  if (campaign.ownerUid === uid) throw new HttpsError('failed-precondition', 'You cannot message your own promotion.');
+  const [senderSnap, ownerSnap] = await Promise.all([
+    db.doc('users/' + uid).get(), db.doc('users/' + campaign.ownerUid).get()
+  ]);
+  const sender = senderSnap.exists ? senderSnap.data() : {};
+  const owner = ownerSnap.exists ? ownerSnap.data() : {};
+  const phone = v => String(v || '').replace(/\\D/g, '').replace(/^0/, '234');
+  const senderNumber = phone(sender.number || sender.phone || sender.phoneNumber || request.auth.token.phone_number);
+  const ownerNumber = phone(owner.number || owner.phone || owner.phoneNumber);
+  if (senderNumber.length < 8 || ownerNumber.length < 8)
+    throw new HttpsError('failed-precondition', 'A VoxChat phone number is missing from one of these accounts.');
+  if (senderNumber === ownerNumber) throw new HttpsError('failed-precondition', 'You cannot message your own account.');
+  const chatId = [senderNumber, ownerNumber].sort().join('_');
+  const chatRef = db.doc('chats/' + chatId);
+  const existing = await chatRef.get();
+  const participants = [senderNumber, ownerNumber];
+  await chatRef.set({
+    participants,
+    adLead: true,
+    adOwnerUid: campaign.ownerUid,
+    adCampaignId: campaignId,
+    adCampaignName: text(campaign.name || 'Promoted post', 100),
+    adStartedByUid: uid,
+    adStartedByNumber: senderNumber,
+    lastText: existing.exists ? (existing.data().lastText || 'New message about your promotion') : 'New message about your promotion',
+    updated: FieldValue.serverTimestamp()
+  }, {merge:true});
+  return {chatId, ownerNumber, campaignName: text(campaign.name || 'Promoted post', 100)};
+});
+
 exports.initializeCampaignPayment = onCall({region: REGION, secrets: [PAYSTACK_SECRET_KEY]}, async (request) => {
   const uid = signedIn(request);
   const campaignId = required(request.data && request.data.campaignId, 'Campaign ID', 140);

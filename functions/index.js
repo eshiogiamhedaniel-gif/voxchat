@@ -876,7 +876,7 @@ exports.getCreatorMonetization = onCall({region: REGION, enforceAppCheck: false}
     amount:Number(x.amount || 0),
     date:x.date?.toMillis?.() || (Number(x.date)||0)
   })) : [];
-  return {followers:totalFollowers, eligible:totalFollowers >= 100000, threshold:100000,
+  return {followers:totalFollowers, eligible:totalFollowers >= 10000, threshold:10000,
     wallet:{
       fixedPending:Number(d.fixedPending || 0), fixedPaid:Number(d.fixedPaid || 0),
       adSharePending:Number(d.adSharePending || 0), adSharePaid:Number(d.adSharePaid || 0),

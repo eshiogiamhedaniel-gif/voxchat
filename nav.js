@@ -128,8 +128,8 @@ const startVoxBackgroundListeners=()=>{(async()=>{
      });
     },()=>{}));
 
-    const updatePresence=()=>{if(!document.hidden)setDoc(doc(db,'users',phone),{online:true,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})};
-    const markOffline=()=>setDoc(doc(db,'users',phone),{online:false,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{});
+    const updatePresence=()=>{if(sessionId!==sessionVersion||document.hidden)return;setDoc(doc(db,'users',phone),{online:true,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})};
+    const markOffline=()=>{if(sessionId!==sessionVersion)return;setDoc(doc(db,'users',phone),{online:false,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})};
     presenceTimer=setInterval(updatePresence,20000);
     document.addEventListener('visibilitychange',updatePresence);
     window.addEventListener('pagehide',markOffline);

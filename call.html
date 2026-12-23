@@ -124,22 +124,32 @@ function drawLines(){
  :`<div class="line">${esc(ccStatus)}</div>`;
 }
 async function sendLive(text){
- lines.set('live_'+my,{from:my,fromName:myName,text,t:Date.now()});drawLines();drawTranscript();
- const now=Date.now();if(now-lastInterimSent<400||!room)return;lastInterimSent=now;
- try{await setDoc(doc(db,'calls',room,'captions','live_'+my),
-  {from:my,fromName:myName,text,t:now,live:true})}
- catch(e){ccStatus='❌ Caption send error: '+e.message;drawLines();toast('Live captions could not sync. Check your internet connection.')}
+ const version=callAuthVersion,uid=callUserUid,sender=my,senderName=myName,captionRoom=room;
+ const current=()=>callSessionCurrent(version,uid)&&!ended&&my===sender&&room===captionRoom;
+ if(!current())return;
+ lines.set('live_'+sender,{from:sender,fromName:senderName,text,t:Date.now()});drawLines();drawTranscript();
+ const now=Date.now();if(now-lastInterimSent<400||!captionRoom)return;lastInterimSent=now;
+ try{
+  if(!current())return;
+  await setDoc(doc(db,'calls',captionRoom,'captions','live_'+sender),
+   {from:sender,fromName:senderName,text,t:now,live:true});
+ }catch(e){if(current()){ccStatus='❌ Caption send error: '+e.message;drawLines();toast('Live captions could not sync. Check your internet connection.')}}
 }
 async function sendFinal(text){
- lines.set('final_'+Date.now(),{from:my,fromName:myName,text,t:Date.now()});
- lines.delete('live_'+my);drawLines();drawTranscript();
- if(!room)return;
+ const version=callAuthVersion,uid=callUserUid,sender=my,senderName=myName,captionRoom=room;
+ const current=()=>callSessionCurrent(version,uid)&&!ended&&my===sender&&room===captionRoom;
+ if(!current())return;
+ lines.set('final_'+Date.now(),{from:sender,fromName:senderName,text,t:Date.now()});
+ lines.delete('live_'+sender);drawLines();drawTranscript();
+ if(!captionRoom)return;
  try{
-  await addDoc(collection(db,'calls',room,'captions'),
-   {from:my,fromName:myName,text,t:Date.now(),live:false});
-  await setDoc(doc(db,'calls',room,'captions','live_'+my),
-   {from:my,fromName:myName,text:'',t:Date.now(),live:true});
- }catch(e){toast('Transcription send error: '+e.message)}
+  if(!current())return;
+  await addDoc(collection(db,'calls',captionRoom,'captions'),
+   {from:sender,fromName:senderName,text,t:Date.now(),live:false});
+  if(!current())return;
+  await setDoc(doc(db,'calls',captionRoom,'captions','live_'+sender),
+   {from:sender,fromName:senderName,text:'',t:Date.now(),live:true});
+ }catch(e){if(current())toast('Transcription send error: '+e.message)}
 }
 function stopTranscription(){scribeStopping=true;clearTimeout(scribeRetryTimer);scribeRetryTimer=null;try{scribeProcessor&&scribeProcessor.disconnect()}catch(e){}try{scribeSource&&scribeSource.disconnect()}catch(e){}try{scribeSilentGain&&scribeSilentGain.disconnect()}catch(e){}scribeProcessor=scribeSource=scribeSilentGain=null;try{scribeSocket&&scribeSocket.readyState<2&&scribeSocket.close(1000,'stopped')}catch(e){}scribeSocket=null;if(scribeAudioContext){const c=scribeAudioContext;scribeAudioContext=null;c.close().catch(()=>{})}scribeStarting=false}
 function scheduleTranscription(ms){if(!ccOn||muted||ended||scribeRetryTimer)return;scribeRetryTimer=setTimeout(()=>{scribeRetryTimer=null;startTranscription()},ms)}

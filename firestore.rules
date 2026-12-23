@@ -2,18 +2,28 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function myProfile() {
-      return signedIn() && resource.data.uid == request.auth.uid;
+    function myProfile(userId) {
+      return signedIn() && (userId == request.auth.uid || resource.data.uid == request.auth.uid);
     }
+    // The canonical profile is users/{auth.uid}; legacy phone-keyed duplicate
+    // profiles carry the same uid and are used only by the sign-in recovery flow.
     function myNumber() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.number;
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
+      let profile = exists(profilePath) ? get(profilePath).data : {};
+      return signedIn()
+        ? profile.get('number', profile.get('phone', profile.get('phoneNumber', request.auth.token.get('phone_number', ''))))
+        : '';
     }
+    // Privileged roles are read only from the canonical UID-keyed profile.
+    // Client rules never permit role changes; Admin SDK server operations bypass rules.
     function isAdmin() {
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
+      let profile = exists(profilePath) ? get(profilePath).data : {};
       return signedIn() &&
-        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin' ||
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true ||
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isSuperAdmin == true);
+        (profile.get('role', '') == 'admin' ||
+         profile.get('role', '') == 'super_admin' ||
+         profile.get('isAdmin', false) == true ||
+         profile.get('isSuperAdmin', false) == true);
     }
     function canReadDirectContactProfile(userId) {
       let mine = myNumber();
@@ -27,18 +37,21 @@ service cloud.firestore {
     // UID profile is the authority for role checks. Phone-keyed duplicate
     // profile documents remain accessible only to their owning Firebase UID.
     match /users/{userId} {
-      allow get: if isAdmin() || myProfile() || canReadDirectContactProfile(userId);
-      allow list: if isAdmin();
+      allow get: if isAdmin() || myProfile(userId) ||
+        (signedIn() && resource.data.uid == request.auth.uid) ||
+        canReadDirectContactProfile(userId);
+      // Allows the legacy sign-in recovery query only when it filters to the caller's uid.
+      allow list: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if signedIn() &&
         request.resource.data.uid == request.auth.uid &&
-        !('role' in request.resource.data) &&
+        !request.resource.data.keys().hasAny(['role','isAdmin','isSuperAdmin']) &&
         (userId == request.auth.uid || request.resource.data.number == userId ||
          request.resource.data.phone == userId);
-      allow update: if (isAdmin() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role','isAdmin','isSuperAdmin'])) || (
-        signedIn() && resource.data.uid == request.auth.uid &&
+      // No client, including an existing admin, can set or modify privilege fields.
+      allow update: if signedIn() &&
+        resource.data.uid == request.auth.uid &&
         request.resource.data.uid == request.auth.uid &&
-        !('role' in request.resource.data.diff(resource.data).affectedKeys())
-      );
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role','isAdmin','isSuperAdmin']);
       allow delete: if isAdmin();
     }
 
@@ -132,6 +145,30 @@ service cloud.firestore {
     }
 
 
+    // Follow records and the aggregate Page follower counter must be changed
+    // together in one Firestore transaction/batch. A counter-only write is denied.
+    function pageFollowPath(pageId) {
+      return /databases/$(database)/documents/pageAccountFollows/$(pageId + '_' + request.auth.uid);
+    }
+    function followRecordAdded(pageId) {
+      let followPath = pageFollowPath(pageId);
+      return !exists(followPath) && existsAfter(followPath) &&
+        getAfter(followPath).data.pageId == pageId &&
+        getAfter(followPath).data.followerUid == request.auth.uid;
+    }
+    function followRecordRemoved(pageId) {
+      let followPath = pageFollowPath(pageId);
+      return exists(followPath) && !existsAfter(followPath) &&
+        get(followPath).data.pageId == pageId &&
+        get(followPath).data.followerUid == request.auth.uid;
+    }
+    function validFollowerCounterChange(pageId) {
+      return signedIn() && resource.data.followers is int &&
+        request.resource.data.followers is int &&
+        ((request.resource.data.followers == resource.data.followers + 1 && followRecordAdded(pageId)) ||
+         (resource.data.followers > 0 && request.resource.data.followers == resource.data.followers - 1 && followRecordRemoved(pageId)));
+    }
+
     // VoxChat Page accounts: signed-in members create Pages only for themselves.
     match /pageAccounts/{pageId} {
       allow get, list: if request.auth != null && (resource.data.status == 'active' || resource.data.ownerUid == request.auth.uid);
@@ -146,9 +183,15 @@ service cloud.firestore {
         request.resource.data.username is string && request.resource.data.username.matches('^[a-z0-9_]{3,30}$') &&
         request.resource.data.category is string && request.resource.data.country is string &&
         request.resource.data.keys().hasOnly(['ownerUid','name','username','category','description','country','contact','address','phone','email','openingHours','cta','ctaUrl','website','profilePhoto','coverPhoto','status','followers','following','createdAt','updatedAt']);
-      allow update: if request.auth != null && resource.data.ownerUid == request.auth.uid &&
+      allow update: if (
+        request.auth != null && resource.data.ownerUid == request.auth.uid &&
         request.resource.data.ownerUid == resource.data.ownerUid &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','category','description','country','contact','address','phone','email','openingHours','cta','ctaUrl','website','profilePhoto','coverPhoto','pinnedPostId','updatedAt']);
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','category','description','country','contact','address','phone','email','openingHours','cta','ctaUrl','website','profilePhoto','coverPhoto','pinnedPostId','updatedAt'])
+      ) || (
+        request.resource.data.ownerUid == resource.data.ownerUid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['followers']) &&
+        validFollowerCounterChange(pageId)
+      );
       allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
     }
     match /pageUsernames/{username} {
@@ -161,14 +204,18 @@ service cloud.firestore {
       allow update, delete: if false;
     }
     match /pageAccountFollows/{followId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null &&
+      allow read: if signedIn();
+      allow create: if signedIn() &&
         followId == request.resource.data.pageId + '_' + request.auth.uid &&
         request.resource.data.followerUid == request.auth.uid &&
         get(/databases/$(database)/documents/pageAccounts/$(request.resource.data.pageId)).data.ownerUid != request.auth.uid &&
-        get(/databases/$(database)/documents/pageAccounts/$(request.resource.data.pageId)).data.status == 'active';
+        get(/databases/$(database)/documents/pageAccounts/$(request.resource.data.pageId)).data.status == 'active' &&
+        getAfter(/databases/$(database)/documents/pageAccounts/$(request.resource.data.pageId)).data.followers ==
+          get(/databases/$(database)/documents/pageAccounts/$(request.resource.data.pageId)).data.followers + 1;
       allow update: if false;
-      allow delete: if request.auth != null && resource.data.followerUid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.followerUid == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/pageAccounts/$(resource.data.pageId)).data.followers ==
+          get(/databases/$(database)/documents/pageAccounts/$(resource.data.pageId)).data.followers - 1;
     }
     // Page-authored community posts must identify a Page owned by the author.
     match /pagePosts/{postId} {
@@ -227,13 +274,40 @@ service cloud.firestore {
       allow update, delete: if ownsPage(resource.data.pageId) && resource.data.ownerUid == request.auth.uid;
     }
     match /pageAppointments/{itemId} {
-      allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid &&
-        ownsPage(request.resource.data.pageId);
-      allow update: if signedIn() &&
-        (resource.data.ownerUid == request.auth.uid ||
-         (ownsPage(resource.data.pageId) && request.auth.uid == get(/databases/$(database)/documents/pageAccounts/$(resource.data.pageId)).data.ownerUid));
-      allow delete: if signedIn() && (resource.data.ownerUid == request.auth.uid || ownsPage(resource.data.pageId));
+      // Page owners can query all records for their Page; customers can query only their own.
+      allow get, list: if signedIn() &&
+        (ownsPage(resource.data.pageId) || resource.data.customerUid == request.auth.uid ||
+         resource.data.ownerUid == request.auth.uid);
+      // Existing Page-owned availability entries remain supported. Customers create
+      // booking records with customerUid, pageId and status='requested' (never ownerUid).
+      allow create: if signedIn() && (
+        (request.resource.data.ownerUid == request.auth.uid && ownsPage(request.resource.data.pageId)) ||
+        (request.resource.data.customerUid == request.auth.uid &&
+         request.resource.data.pageId is string &&
+         get(/databases/$(database)/documents/pageAccounts/$(request.resource.data.pageId)).data.status == 'active' &&
+         request.resource.data.status == 'requested' &&
+         !('ownerUid' in request.resource.data))
+      );
+      // Page owner can update booking status; customer can cancel only their own pending booking.
+      allow update: if signedIn() && (
+        (resource.data.ownerUid == request.auth.uid && ownsPage(resource.data.pageId) &&
+         request.resource.data.ownerUid == resource.data.ownerUid &&
+         request.resource.data.pageId == resource.data.pageId &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','description','price','when','link','status','updatedAt'])) ||
+        (ownsPage(resource.data.pageId) && resource.data.customerUid is string &&
+         request.resource.data.customerUid == resource.data.customerUid &&
+         request.resource.data.pageId == resource.data.pageId &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','ownerNote','updatedAt']) &&
+         request.resource.data.status in ['confirmed','rejected','completed','cancelled']) ||
+        (resource.data.customerUid == request.auth.uid && resource.data.status == 'requested' &&
+         request.resource.data.customerUid == resource.data.customerUid &&
+         request.resource.data.pageId == resource.data.pageId &&
+         request.resource.data.status == 'cancelled' &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','cancelledAt']))
+      );
+      // Customers cancel via status update; deletion is reserved for Page-owned availability entries.
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid &&
+        ownsPage(resource.data.pageId);
     }
     match /pageStories/{itemId} {
       allow read: if signedIn();
@@ -318,11 +392,6 @@ service cloud.firestore {
         request.resource.data.read is bool;
     }
 
-    // Page social data is accessed through trusted callable functions only.
-    match /pagePosts/{postId} {
-      allow read, write: if false;
-      match /{subcollection}/{itemId} { allow read, write: if false; }
-    }
     // A member may read only follower records where they are the followed account, for their own creator count.
     match /pageFollows/{followId} {
       allow read: if signedIn() && resource.data.followingUid == request.auth.uid;

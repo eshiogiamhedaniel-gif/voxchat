@@ -34,7 +34,27 @@
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';import{getAuth,onAuthStateChanged,signOut}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';import{getFirestore,doc,getDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'}),auth=getAuth(app),db=getFirestore(app),box=document.getElementById('account');
-onAuthStateChanged(auth,async user=>{if(!user||!user.emailVerified){location.replace('index.html');return}try{const s=await getDoc(doc(db,'users',user.uid)),p=s.exists()?s.data():{};if(p.suspended||p.deleted||['suspended','banned','deleted'].includes(p.status)){await signOut(auth);location.replace('index.html');return}const name=p.name||user.displayName||'VoxChat member',photo=p.photoURL||p.avatarUrl||'';box.innerHTML='<div class="avatar">'+(photo?'<img alt="" src="'+String(photo).replace(/"/g,'&quot;')+'">':name.slice(0,1).toUpperCase())+'</div><div><b>'+name.replace(/[&<>"]/g,'')+'</b><small>VoxChat account · Signed in</small></div>'}catch(e){box.innerHTML='<div class="lock">Could not verify your VoxChat account. <a href="index.html">Sign in again</a>.</div>'}});
+let menuAuthVersion=0;
+onAuthStateChanged(auth,async user=>{
+ const version=++menuAuthVersion;
+ if(!user||!user.emailVerified){box.textContent='';location.replace('index.html');return}
+ box.textContent='Checking VoxChat account…';
+ try{
+  const snap=await getDoc(doc(db,'users',user.uid));
+  if(version!==menuAuthVersion||auth.currentUser?.uid!==user.uid)return;
+  const p=snap.exists()?snap.data():{};
+  if(p.suspended||p.deleted||['suspended','banned','deleted'].includes(p.status)){
+   await signOut(auth);
+   if(version===menuAuthVersion)location.replace('index.html');
+   return;
+  }
+  const name=p.name||user.displayName||'VoxChat member',photo=p.photoURL||p.avatarUrl||'';
+  if(version!==menuAuthVersion||auth.currentUser?.uid!==user.uid)return;
+  box.innerHTML='<div class="avatar">'+(photo?'<img alt="" src="'+String(photo).replace(/"/g,'&quot;')+'">':name.slice(0,1).toUpperCase())+'</div><div><b>'+name.replace(/[&<>"]/g,'')+'</b><small>VoxChat account · Signed in</small></div>';
+ }catch(e){
+  if(version===menuAuthVersion&&auth.currentUser?.uid===user.uid)box.innerHTML='<div class="lock">Could not verify your VoxChat account. <a href="index.html">Sign in again</a>.</div>';
+ }
+});
 const dark=$('menuDark'), saver=$('menuDataSaver');
 function $(id){return document.getElementById(id)}
 dark.checked=localStorage.getItem('vox_theme')==='dark';

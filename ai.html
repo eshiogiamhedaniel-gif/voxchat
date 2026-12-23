@@ -167,16 +167,16 @@ function renderHistory(){
   const item=document.createElement('button');item.type='button';item.className='history-item';
   const title=document.createElement('b');title.textContent=c.title||'Conversation';
   const meta=document.createElement('small');meta.textContent=new Date(c.updated||Date.now()).toLocaleString();
-  item.append(title,meta);item.onclick=()=>{currentChatId=c.id;savedConversation=c.messages||[];history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).slice(-12);restoreConversation();closeHistory();};
+  item.append(title,meta);item.onclick=()=>{if(isGenerating){alert('Wait for the current AI response to finish before switching conversations.');return;}currentChatId=c.id;savedConversation=c.messages||[];history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).slice(-12);restoreConversation();closeHistory();};
   const del=document.createElement('button');del.type='button';del.className='delete-chat';del.textContent='Delete';del.setAttribute('aria-label','Delete '+(c.title||'conversation'));
-  del.onclick=()=>{if(!confirm('Delete this conversation permanently from this device?'))return;conversations=conversations.filter(x=>x.id!==c.id);if(currentChatId===c.id){currentChatId=conversations[0]?.id||null;savedConversation=conversations[0]?.messages||[];history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).slice(-12);restoreConversation();}persistChats();renderHistory();};
+  del.onclick=()=>{if(isGenerating){alert('Wait for the current AI response to finish before deleting conversations.');return;}if(!confirm('Delete this conversation permanently from this device?'))return;conversations=conversations.filter(x=>x.id!==c.id);if(currentChatId===c.id){currentChatId=conversations[0]?.id||null;savedConversation=conversations[0]?.messages||[];history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).slice(-12);restoreConversation();}persistChats();renderHistory();};
   row.append(item,del);list.appendChild(row);
  });
 }
 document.getElementById('historyBtn').onclick=openHistory;
 document.getElementById('newChatBtn').onclick=startNewChat;
 document.getElementById('closeHistory').onclick=closeHistory;
-document.getElementById('clearHistory').onclick=()=>{if(!conversations.length&&!localStorage.getItem('voxchat_ai_conversation_v1'))return;if(!confirm('Delete all saved AI conversations from this device? This cannot be undone.'))return;conversations=[];savedConversation=[];history=[];currentChatId=null;localStorage.removeItem('voxchat_ai_conversation_v1');persistChats();restoreConversation();renderHistory();};
+document.getElementById('clearHistory').onclick=()=>{if(isGenerating){alert('Wait for the current AI response to finish before clearing conversations.');return;}if(!conversations.length&&!localStorage.getItem('voxchat_ai_conversation_v1'))return;if(!confirm('Delete all saved AI conversations from this device? This cannot be undone.'))return;conversations=[];savedConversation=[];history=[];currentChatId=null;localStorage.removeItem('voxchat_ai_conversation_v1');persistChats();restoreConversation();renderHistory();};
 document.getElementById('historyModal').addEventListener('click',e=>{if(e.target.id==='historyModal')closeHistory();});
 restoreConversation();
 const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;

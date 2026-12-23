@@ -144,7 +144,7 @@ function render(){
  }
  if(tab=='reports'){
   body=reports.length?reports.map(r=>`<div class="card"><h3>🚩 ${esc(r.reason||'Report')}</h3>
-  <div class="muted">Reported: +${esc(r.reported)}<br>By: +${esc(r.from)}<br>${when(r.time)}</div>
+  <div class="muted">Reported: +${esc(r.reported)}<br>By: +${esc(r.from)}<br>${when(r.time)}${r.contentType==='video'&&r.contentId?'<br><a href="page-videos.html?video='+encodeURIComponent(r.contentId)+'">Open reported video</a>':''}</div>
   <div class="row"><button class="red" onclick="banReported('${r.reported}')">Ban reported</button>
   <button onclick="delReport('${r.id}')">Dismiss</button></div></div>`).join('')
   :'<p class="muted" style="padding:16px">No report yet ✅</p>';

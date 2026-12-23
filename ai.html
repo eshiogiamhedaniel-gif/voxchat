@@ -312,7 +312,9 @@ async function ask(question,file,box){
     body:JSON.stringify({contents:[{parts}],generationConfig:{maxOutputTokens:outputLimit}})
    });
    clearTimeout(timer);
+   if(userStopped)throw new Error('Generation stopped.');
    let data={};try{data=await res.json()}catch(e){}
+   if(userStopped)throw new Error('Generation stopped.');
    if(!res.ok){
     lastError=data.error?.message||('Gemini error '+res.status);
     if([404,408,429,500,502,503,504].includes(res.status))continue;

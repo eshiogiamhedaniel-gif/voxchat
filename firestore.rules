@@ -143,7 +143,7 @@ service cloud.firestore {
         request.resource.data.followers == 0 &&
         request.resource.data.following == 0 &&
         request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80 &&
-        request.resource.data.username is string && request.resource.data.username.matches('^[a-z0-9_]{3,30} published pages are visible to signed-in users;
+        request.resource.data.username is string && request.resource.data.username.matches('^[a-z0-9_]{3,30}$') &&
     // owners can read their own pending page. Writes go through authenticated Cloud Functions.
     match /businessPages/{pageId} {
       allow get, list: if signedIn() &&

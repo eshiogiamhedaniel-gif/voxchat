@@ -62,24 +62,36 @@ onAuthStateChanged(auth,async user=>{
   }catch(e){if(stillCurrent())$('status').textContent='Could not load profile: '+e.message;}
  });
 $('photoInput').onchange=async e=>{
- const file=e.target.files?.[0];if(!file)return;if(!current)return alert('Sign in first.');
- if(!['image/jpeg','image/png','image/webp'].includes(file.type))return alert('Choose a JPG, PNG or WebP image.');
- if(file.size>5*1024*1024)return alert('Profile photo must be 5MB or smaller.');
- try{$('message').textContent='Uploading profile photo…';const path=ref(storage,'profilePhotos/'+current.uid+'/avatar');await uploadBytes(path,file,{contentType:file.type});avatarUrl=await getDownloadURL(path);showPhoto(avatarUrl,$('newName').value);await setDoc(doc(db,'users',current.uid),{photoURL:avatarUrl,avatarUrl},{merge:true});if(phone)await setDoc(doc(db,'users',phone),{photoURL:avatarUrl,avatarUrl},{merge:true});$('message').textContent='Profile photo updated.';}
- catch(err){const code=err.code||'';const reason=code==='storage/quota-exceeded'?'Firebase Storage requires the Blaze plan; profile photo uploads are unavailable on Spark.':(code==='storage/unknown'||code==='storage/bucket-not-found'?'Storage bucket unavailable. If this project is on Spark, link Blaze to restore Storage access; otherwise check the bucket configuration.':code==='storage/unauthorized'?'Storage rules denied this photo. Publish storage.rules and check your sign-in.':err.message);$('message').textContent='Photo upload failed: '+reason;}
+  const file=e.target.files?.[0];if(!file)return;if(!current)return alert('Sign in first.');
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type))return alert('Choose a JPG, PNG or WebP image.');
+  if(file.size>5*1024*1024)return alert('Profile photo must be 5MB or smaller.');
+  const target=current,targetPhone=phone,targetUid=target.uid;
+  const isCurrent=()=>auth.currentUser?.uid===targetUid&&current?.uid===targetUid;
+  try{$('message').textContent='Uploading profile photo…';const path=ref(storage,'profilePhotos/'+targetUid+'/avatar');await uploadBytes(path,file,{contentType:file.type});if(!isCurrent())return;const url=await getDownloadURL(path);if(!isCurrent())return;await setDoc(doc(db,'users',targetUid),{photoURL:url,avatarUrl:url},{merge:true});if(targetPhone)await setDoc(doc(db,'users',targetPhone),{photoURL:url,avatarUrl:url},{merge:true});if(!isCurrent())return;avatarUrl=url;showPhoto(url,$('newName').value);$('message').textContent='Profile photo updated.';}
+  catch(err){if(!isCurrent())return;const code=err.code||'';const reason=code==='storage/quota-exceeded'?'Firebase Storage requires the Blaze plan; profile photo uploads are unavailable on Spark.':(code==='storage/unknown'||code==='storage/bucket-not-found'?'Storage bucket unavailable. If this project is on Spark, link Blaze to restore Storage access; otherwise check the bucket configuration.':code==='storage/unauthorized'?'Storage rules denied this photo. Publish storage.rules and check your sign-in.':err.message);$('message').textContent='Photo upload failed: '+reason;}
 };
 $('save').onclick=async()=>{
- if(!current)return alert('Sign in again to update your profile');const name=$('newName').value.trim(),about=$('about').value.trim();if(!name)return alert('Enter your display name');
- try{ $('save').disabled=true;$('message').textContent='Saving profile…';const data={uid:current.uid,name,about,photoURL:avatarUrl,avatarUrl,updatedAt:Date.now()};
- await setDoc(doc(db,'users',current.uid),data,{merge:true});if(phone)await setDoc(doc(db,'users',phone),data,{merge:true});
- localStorage.setItem('voxname',name);$('name').textContent=name;showPhoto(avatarUrl,name);$('message').textContent='Profile saved successfully.';
- }catch(e){$('message').textContent='Could not save profile: '+e.message;}finally{$('save').disabled=false;}
+  if(!current)return alert('Sign in again to update your profile');const target=current,targetPhone=phone,targetUid=target.uid;const name=$('newName').value.trim(),about=$('about').value.trim();if(!name)return alert('Enter your display name');
+  const isCurrent=()=>auth.currentUser?.uid===targetUid&&current?.uid===targetUid;
+  try{$('save').disabled=true;$('message').textContent='Saving profile…';const data={uid:targetUid,name,about,photoURL:avatarUrl,avatarUrl,updatedAt:Date.now()};
+  await setDoc(doc(db,'users',targetUid),data,{merge:true});if(targetPhone)await setDoc(doc(db,'users',targetPhone),data,{merge:true});
+  if(!isCurrent())return;localStorage.setItem('voxname',name);$('name').textContent=name;showPhoto(avatarUrl,name);$('message').textContent='Profile saved successfully.';
+  }catch(e){if(isCurrent())$('message').textContent='Could not save profile: '+e.message;}finally{if(isCurrent())$('save').disabled=false;}
 };
-
-$('verifyPhone').onclick=async()=>{if(!current||!phone)return alert('Your phone number is missing. Sign in again.');if(profile.phoneVerified)return;try{if(!recaptcha){recaptcha=new RecaptchaVerifier(auth,'recaptcha-container',{size:'normal'});await recaptcha.render()}$('message').textContent='Sending verification SMS…';confirmation=await linkWithPhoneNumber(current,'+'+phone,recaptcha);$('otpArea').style.display='block';$('message').textContent='Verification code sent to +'+phone+'. SMS charges may apply.'}catch(e){$('message').textContent='Could not send SMS: '+e.message;try{await recaptcha?.clear();recaptcha=null}catch(_){}}};
-$('confirmOtp').onclick=async()=>{const code=$('otpCode').value.trim();if(!confirmation||!/^[0-9]{6}$/.test(code))return alert('Enter the six-digit code sent by SMS.');try{$('message').textContent='Verifying phone…';await confirmation.confirm(code);const data={phoneVerified:true,phoneVerifiedAt:Date.now()};await setDoc(doc(db,'users',current.uid),data,{merge:true});if(phone)await setDoc(doc(db,'users',phone),data,{merge:true});profile.phoneVerified=true;$('verifyPhone').textContent='Phone number verified ✓';$('verifyPhone').disabled=true;$('otpArea').style.display='none';$('message').textContent='Phone number verified successfully.'}catch(e){$('message').textContent='Verification failed: '+e.message}};
-$('shareProfile').onclick=async()=>{if(!current)return;const url=new URL('public-profile.html?uid='+encodeURIComponent(current.uid),location.href).href;try{if(navigator.share)await navigator.share({title:'My VoxChat profile',text:'Connect with me on VoxChat',url});else{await navigator.clipboard.writeText(url);$('shareProfileResult').textContent='Profile link copied.'}}catch(e){if(e.name!=='AbortError')$('shareProfileResult').textContent='Could not share the profile link on this device.'}};
-$('reset').onclick=async()=>{if(!current?.email)return alert('Sign in first');try{await sendPasswordResetEmail(auth,current.email);alert('Password reset link sent to your email.');}catch(e){alert(e.message)}};
+$('verifyPhone').onclick=async()=>{
+  if(!current||!phone)return alert('Your phone number is missing. Sign in again.');if(profile.phoneVerified)return;
+  const target=current,targetPhone=phone,targetUid=target.uid;const isCurrent=()=>auth.currentUser?.uid===targetUid&&current?.uid===targetUid;
+  try{if(!recaptcha){recaptcha=new RecaptchaVerifier(auth,'recaptcha-container',{size:'normal'});await recaptcha.render()}if(!isCurrent())return;$('message').textContent='Sending verification SMS…';const result=await linkWithPhoneNumber(target,'+'+targetPhone,recaptcha);if(!isCurrent())return;confirmation=result;$('otpArea').style.display='block';$('message').textContent='Verification code sent to +'+targetPhone+'. SMS charges may apply.'}
+  catch(e){if(isCurrent())$('message').textContent='Could not send SMS: '+e.message;try{await recaptcha?.clear();recaptcha=null}catch(_){}}
+};
+$('confirmOtp').onclick=async()=>{
+  const code=$('otpCode').value.trim();if(!confirmation||!/^[0-9]{6}$/.test(code))return alert('Enter the six-digit code sent by SMS.');
+  const target=current,targetPhone=phone,targetUid=target?.uid;if(!targetUid)return;const pendingConfirmation=confirmation;const isCurrent=()=>auth.currentUser?.uid===targetUid&&current?.uid===targetUid;
+  try{$('message').textContent='Verifying phone…';await pendingConfirmation.confirm(code);if(!isCurrent())return;const data={phoneVerified:true,phoneVerifiedAt:Date.now()};await setDoc(doc(db,'users',targetUid),data,{merge:true});if(targetPhone)await setDoc(doc(db,'users',targetPhone),data,{merge:true});if(!isCurrent())return;profile.phoneVerified=true;confirmation=null;$('verifyPhone').textContent='Phone number verified ✓';$('verifyPhone').disabled=true;$('otpArea').style.display='none';$('message').textContent='Phone number verified successfully.'}
+  catch(e){if(isCurrent())$('message').textContent='Verification failed: '+e.message}
+};
+$('shareProfile').onclick=async()=>{if(!current)return;const targetUid=current.uid;const url=new URL('public-profile.html?uid='+encodeURIComponent(targetUid),location.href).href;try{if(navigator.share)await navigator.share({title:'My VoxChat profile',text:'Connect with me on VoxChat',url});else{await navigator.clipboard.writeText(url);if(auth.currentUser?.uid===targetUid)$('shareProfileResult').textContent='Profile link copied.'}}catch(e){if(e.name!=='AbortError'&&auth.currentUser?.uid===targetUid)$('shareProfileResult').textContent='Could not share the profile link on this device.'}};
+$('reset').onclick=async()=>{const target=current;if(!target?.email)return alert('Sign in first');try{await sendPasswordResetEmail(auth,target.email);if(auth.currentUser?.uid===target.uid)alert('Password reset link sent to your email.')}catch(e){if(auth.currentUser?.uid===target.uid)alert(e.message)}};
 $('openAdminDashboard').onclick=()=>location.href='admin.html';
 $('logout').onclick=async()=>{if(confirm('Log out of VoxChat?')){await signOut(auth);localStorage.removeItem('voxnumber');localStorage.removeItem('voxname');location.href='index.html';}};
 </script><script src="nav.js"></script></body></html>

@@ -36,20 +36,30 @@ import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.
 import{getFirestore,collection,addDoc,setDoc,onSnapshot,query,orderBy,serverTimestamp,doc,getDoc,getDocs,where}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=id=>document.getElementById(id);
-let myPhone='',current=null,unsub=null,profile={};
+let myPhone='',current=null,unsub=null,profile={},communityAuthVersion=0,communityUid='';
+const sessionCurrent=(version,uid)=>version===communityAuthVersion&&!!auth.currentUser&&auth.currentUser.uid===uid&&communityUid===uid;
+function stopCommunityChat(){if(unsub){unsub();unsub=null;}current=null;$('bar').style.display='none';$('chatBox').style.display='none';$('home').style.display='block';$('msgs').innerHTML='';}
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 function requireAccount(){if(!myPhone)alert('Please sign in to VoxChat first.');}
 onAuthStateChanged(auth,async user=>{
+ const version=++communityAuthVersion,uid=user?.uid||'';
+ communityUid=uid;myPhone='';profile={};stopCommunityChat();
  if(!user){$('list').innerHTML='<p class="muted">Sign in to use communities. <a href="index.html" style="color:#00a884">Go to login</a></p>';return;}
+ $('list').innerHTML='<p class="muted">Loading account...</p>';
  try{
-  const snap=await getDoc(doc(db,'users',user.uid));profile=snap.exists()?snap.data():{};
-  if(!profile.number&&!profile.phone&&!profile.phoneNumber){const matches=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));if(!matches.empty)profile={...profile,...matches.docs[0].data()};}
-  myPhone=clean(profile.number||profile.phone||profile.phoneNumber||user.phoneNumber||(localStorage.getItem('voxuid')===user.uid?localStorage.getItem('voxnumber'):'')||'');
-  if(!myPhone)throw new Error('Your phone number is not saved. Return to the login page and use Restore account to add it.');
-  await setDoc(doc(db,'users',user.uid),{uid:user.uid,number:myPhone},{merge:true});
-  localStorage.setItem('voxnumber',myPhone);localStorage.setItem('voxuid',user.uid);if(profile.name)localStorage.setItem('voxname',profile.name);
- }catch(e){$('list').innerHTML='<p class="muted">Could not load account: '+esc(e.message)+'</p>';}
+  const snap=await getDoc(doc(db,'users',uid));if(!sessionCurrent(version,uid))return;
+  profile=snap.exists()?snap.data():{};
+  if(!profile.number&&!profile.phone&&!profile.phoneNumber){
+   const matches=await getDocs(query(collection(db,'users'),where('uid','==',uid)));if(!sessionCurrent(version,uid))return;
+   if(!matches.empty)profile={...profile,...matches.docs[0].data()};
+  }
+  const phone=clean(profile.number||profile.phone||profile.phoneNumber||user.phoneNumber||(localStorage.getItem('voxuid')===uid?localStorage.getItem('voxnumber'):'')||'');
+  if(!phone)throw new Error('Your phone number is not saved. Return to the login page and use Restore account to add it.');
+  if(!sessionCurrent(version,uid))return;
+  await setDoc(doc(db,'users',uid),{uid,number:phone},{merge:true});if(!sessionCurrent(version,uid))return;
+  myPhone=phone;localStorage.setItem('voxnumber',phone);localStorage.setItem('voxuid',uid);if(profile.name)localStorage.setItem('voxname',profile.name);
+ }catch(e){if(sessionCurrent(version,uid))$('list').innerHTML='<p class="muted">Could not load account: '+esc(e.message)+'</p>';}
 });
 onSnapshot(query(collection(db,'communities'),orderBy('createdAt','desc')),s=>{
  if(s.empty){$('list').innerHTML='<p class="muted">No community yet. Create the first one.</p>';return;}
@@ -59,26 +69,28 @@ onSnapshot(query(collection(db,'communities'),orderBy('createdAt','desc')),s=>{
  div.onclick=()=>openChat(d.id,c);$('list').appendChild(div);});
 },e=>$('list').innerHTML='<p class="muted">Could not load communities: '+esc(e.message)+'</p>');
 $('create').onclick=async()=>{
- const name=$('cname').value.trim(),desc=$('cdesc').value.trim();
- if(!name)return alert('Write community name');if(!myPhone)return requireAccount();
- try{await addDoc(collection(db,'communities'),{name,desc,owner:myPhone,createdAt:serverTimestamp()});
- $('cname').value='';$('cdesc').value='';}
- catch(e){alert('Could not create community: '+e.message);}
+ const name=$('cname').value.trim(),desc=$('cdesc').value.trim(),uid=communityUid,version=communityAuthVersion,phone=myPhone;
+ if(!name)return alert('Write community name');if(!phone||!uid)return requireAccount();
+ try{if(!sessionCurrent(version,uid))return;await addDoc(collection(db,'communities'),{name,desc,owner:phone,createdAt:serverTimestamp()});
+ if(!sessionCurrent(version,uid))return;$('cname').value='';$('cdesc').value='';}
+ catch(e){if(sessionCurrent(version,uid))alert('Could not create community: '+e.message);}
 };
 function openChat(id,c){
- if(!myPhone)return requireAccount();current=id;$('home').style.display='none';$('chatBox').style.display='block';$('bar').style.display='flex';
+ const uid=communityUid,version=communityAuthVersion;if(!myPhone||!uid)return requireAccount();
+ current=id;$('home').style.display='none';$('chatBox').style.display='block';$('bar').style.display='flex';
  $('chatTitle').textContent=c.name;$('chatDesc').textContent=c.desc||'';if(unsub)unsub();
  unsub=onSnapshot(query(collection(db,'communities',id,'messages'),orderBy('createdAt','asc')),s=>{
+  if(!sessionCurrent(version,uid)||current!==id)return;
   $('msgs').innerHTML=s.empty?'<p class="muted">No message yet. Start conversation.</p>':'';
   s.forEach(d=>{const m=d.data(),div=document.createElement('div');div.className='msg'+(m.sender==myPhone?' me':'');
    const who=m.senderName||('+'+m.sender);const small=document.createElement('small');small.textContent=who;div.appendChild(small);
    div.appendChild(document.createTextNode(m.text||''));$('msgs').appendChild(div);});
   window.scrollTo(0,document.body.scrollHeight);
- },e=>{$('msgs').textContent='Could not load messages: '+e.message;});
+ },e=>{if(sessionCurrent(version,uid)&&current===id)$('msgs').textContent='Could not load messages: '+e.message;});
 }
 $('back').onclick=()=>{$('home').style.display='block';$('chatBox').style.display='none';$('bar').style.display='none';current=null;if(unsub){unsub();unsub=null;}};
-async function send(){const message=$('text').value.trim();if(!message||!current)return;if(!myPhone)return requireAccount();
- $('send').disabled=true;try{await addDoc(collection(db,'communities',current,'messages'),{text:message,sender:myPhone,senderName:profile.name||localStorage.getItem('voxname')||('+'+myPhone),createdAt:serverTimestamp()});$('text').value='';}
- catch(e){alert('Message not sent: '+e.message);}finally{$('send').disabled=false;}}
+async function send(){const message=$('text').value.trim(),id=current,uid=communityUid,version=communityAuthVersion,phone=myPhone,name=profile.name||localStorage.getItem('voxname')||('+'+phone);if(!message||!id)return;if(!phone||!uid)return requireAccount();
+ $('send').disabled=true;try{if(!sessionCurrent(version,uid)||current!==id)return;await addDoc(collection(db,'communities',id,'messages'),{text:message,sender:phone,senderName:name,createdAt:serverTimestamp()});if(sessionCurrent(version,uid)&&current===id)$('text').value='';}
+ catch(e){if(sessionCurrent(version,uid))alert('Message not sent: '+e.message);}finally{$('send').disabled=false;}}
 $('send').onclick=send;$('text').onkeydown=e=>{if(e.key==='Enter')send();};
 </script><script src="nav.js"></script></body></html>

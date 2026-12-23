@@ -90,7 +90,7 @@ function openKeyModal(){
  keyModal.classList.add('open');
  setTimeout(()=>apiKeyInput.focus(),80);
 }
-document.getElementById('keyBtn').addEventListener('click',openKeyModal);
+document.getElementById('keyBtn').onclick=openKeyModal;
 document.getElementById('closeKey').addEventListener('click',()=>keyModal.classList.remove('open'));
 keyModal.addEventListener('click',e=>{if(e.target===keyModal)keyModal.classList.remove('open')});
 document.getElementById('testKey').addEventListener('click',async()=>{
@@ -204,16 +204,7 @@ async function captureMicForAI(){
   mediaRecorder.start();voiceBtn.textContent='■ Stop';voiceBtn.classList.add('listening');
  }catch(e){alert('Microphone access failed: '+(e.message||'Allow microphone permission in browser settings.'));}
 }
-if(SpeechRecognition){
- const recognition=new SpeechRecognition();recognition.lang='en-NG';recognition.interimResults=false;recognition.maxAlternatives=1;
- recognition.onstart=()=>voiceBtn.classList.add('listening');
- recognition.onend=()=>voiceBtn.classList.remove('listening');
- recognition.onerror=()=>{voiceBtn.classList.remove('listening');captureMicForAI();};
- recognition.onresult=e=>{const spoken=e.results[0][0].transcript;q.value=(q.value+' '+spoken).trim();q.focus();};
- voiceBtn.onclick=()=>{try{recognition.start();}catch(e){recognition.stop();}};
-}else{
- voiceBtn.onclick=captureMicForAI;
-}
+voiceBtn.onclick=captureMicForAI;
 function speakText(text){
  if(!('speechSynthesis' in window)){alert('Read aloud is not supported in this browser.');return;}
  window.speechSynthesis.cancel();

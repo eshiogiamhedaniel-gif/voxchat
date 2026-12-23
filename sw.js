@@ -71,13 +71,7 @@ self.addEventListener('fetch',event=>{
   try{
    const cache=await caches.open(CACHE);
    const cached=await cache.match(request);
-   if(cached){
-    // Refresh in the background without extending the fetch event after it has settled.
-    event.waitUntil(fetch(request).then(response=>{
-     if(response&&response.ok&&response.type!=='opaque')return cache.put(request,response.clone());
-    }).catch(()=>{}));
-    return cached;
-   }
+   if(cached)return cached;
   }catch(error){}
   try{
    const response=await fetch(request);

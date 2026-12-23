@@ -191,10 +191,17 @@ $('ccBtn').onclick=()=>{
  else{stopTranscription();ccStatus='Live transcription OFF';drawLines();drawTranscript()}
  $('menu').style.display='none';
 };
-async function cleanOld(){
- for(const s of['callerCandidates','calleeCandidates','captions']){
-  try{const snap=await getDocs(collection(db,'calls',room,s));
-   for(const d of snap.docs)await deleteDoc(d.ref);}catch(e){}
+async function cleanOld(roomId,isCurrent){
+ for(const sub of['callerCandidates','calleeCandidates','captions']){
+  if(!isCurrent())return;
+  try{
+   const snap=await getDocs(collection(db,'calls',roomId,sub));
+   if(!isCurrent())return;
+   for(const d of snap.docs){
+    if(!isCurrent())return;
+    await deleteDoc(d.ref);
+   }
+  }catch(e){if(isCurrent())console.warn('Old call cleanup failed:',e)}
  }
 }
 async function start(user,version=callAuthVersion){
@@ -388,7 +395,7 @@ async function start(user,version=callAuthVersion){
  drawLines();startTranscription();
  if(!incoming){
   $('status').textContent=peerOnline?'Calling…':'Ringing…';startRing(false);startRingTimeout();
-  await cleanOld();if(!isCurrent())return;
+  await cleanOld(room,isCurrent);if(!isCurrent())return;
   const offer=await pc.createOffer();if(!isCurrent())return;await pc.setLocalDescription(offer);if(!isCurrent())return;
   await setDoc(callRef,{caller:my,callee:peer,callerName:myName,
    offer:{type:offer.type,sdp:offer.sdp},answer:null,

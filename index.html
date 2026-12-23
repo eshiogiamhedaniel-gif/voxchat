@@ -101,7 +101,7 @@
           <div class="field hidden" id="otpField"><label for="otpCode">SMS verification code</label><input id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Enter the code sent to your phone"></div>
           <div class="forgot-row" id="forgotRow"><a href="#" id="forgot">Forgot password?</a></div>
           <button class="primary" id="submitButton" type="submit">Sign in</button>
-          <div id="phoneRecaptcha" class="hidden"></div>
+          <div id="phoneRecaptcha"></div>
           <p class="message" id="message" role="status" aria-live="polite"></p>
           <p id="networkNotice" class="message" role="status" aria-live="polite"></p>
           <div id="mfaLoginRecaptcha"></div>
@@ -168,7 +168,7 @@
     }
     function setBusy(value,label){
       busy=value;$('submitButton').disabled=value||!navigator.onLine;
-      $('submitButton').textContent=value?label:(mode==='signup'?'Create account':'Sign in');
+      $('submitButton').textContent=value?label:(authMethod==='phone'?(phoneOtpSent?'Verify code':'Send SMS code'):(mode==='signup'?'Create account':'Sign in'));
     }
     async function saveProfile(user){
       const phone=getPhone(),name=$('name').value.trim();
@@ -300,6 +300,8 @@
           if(ready)location.replace('chats.html');
         }
       }catch(error){
+        phoneFlowActive=false;
+        if(authMethod==='phone'&&auth.currentUser&&auth.currentUser.providerData.some(provider=>provider.providerId==='phone')){try{await signOut(auth);}catch(cleanupError){}}
         if(error.code==='auth/multi-factor-auth-required'){
           try{
             const resolver=getMultiFactorResolver(auth,error);

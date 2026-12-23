@@ -52,16 +52,27 @@ async function perform(action,id){
  catch(e){alert(e.message||'The admin action failed.');}
 }
 async function refreshData(){const r=await dashboard({timezoneOffsetMinutes:new Date().getTimezoneOffset()});data=r.data;}
+let adminAuthVersion=0;
 onAuthStateChanged(auth,async user=>{
+ const version=++adminAuthVersion;
+ const isCurrent=()=>version===adminAuthVersion&&!!user&&auth.currentUser?.uid===user.uid;
+ data=null;audit=[];search='';tab='overview';
  if(!user){denied('You must sign in to VoxChat before opening the admin dashboard.');return;}
+ $('identity').textContent='Verifying administrator access…';
+ $('main').innerHTML='<section class="gate"><p class="muted">Checking your VoxChat administrator access…</p></section>';
  try{
-  if(user.uid===OWNER_UID){try{await httpsCallable(functions,'claimInitialSuperAdmin')({});}catch(e){console.warn('Owner bootstrap:',e.code||e.message);}}
-  const profile=await getDoc(doc(db,'users',user.uid)),p=profile.exists()?profile.data():{};
+  if(user.uid===OWNER_UID){try{await httpsCallable(functions,'claimInitialSuperAdmin')({});}catch(e){if(isCurrent())console.warn('Owner bootstrap:',e.code||e.message);}}
+  if(!isCurrent())return;
+  const profile=await getDoc(doc(db,'users',user.uid));
+  if(!isCurrent())return;
+  const p=profile.exists()?profile.data():{};
   const allowed=p.role==='admin'||p.role==='super_admin'||p.isAdmin===true||p.isSuperAdmin===true;
-  if(!allowed){denied();return;}
-  await refreshData();
+  if(!allowed){if(isCurrent())denied();return;}
+  const result=await dashboard({timezoneOffsetMinutes:new Date().getTimezoneOffset()});
+  if(!isCurrent())return;
+  data=result.data;
   $('identity').textContent=(p.role==='super_admin'||p.isSuperAdmin===true?'Super Admin':'Administrator')+' · '+(user.email||user.uid);
   render();
- }catch(e){fail(e);}
-},()=>denied('Could not verify your sign-in. Refresh and try again.'));
+ }catch(e){if(isCurrent())fail(e);}
+},()=>{adminAuthVersion++;data=null;audit=[];denied('Could not verify your sign-in. Refresh and try again.');});
 </script></body></html>

@@ -26,7 +26,7 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 #q{flex:1;border:0;border-radius:26px;background:#202c33;color:#fff;padding:15px;font-size:15px;outline:0;min-width:0}
 .round{width:52px;height:52px;border:0;border-radius:50%;background:#202c33;color:#fff;font-size:22px;flex:none}
 #send{background:#00a884}#send:disabled{opacity:.55;cursor:wait}#voice{background:#263943}#voice.listening{background:#b3261e;color:#fff}.speak-btn{display:inline-flex;margin-top:10px;border:0;border-radius:18px;padding:7px 11px;background:#31434c;color:#e9edef;font-size:13px;cursor:pointer}
-#keyBtn{position:relative;z-index:10;cursor:pointer;touch-action:manipulation}
+.media-choice{border:0;border-radius:12px;padding:14px;background:#31434c;color:#fff;text-align:left;font-size:15px}\n#keyBtn{position:relative;z-index:10;cursor:pointer;touch-action:manipulation}
 #keyModal{display:none;position:fixed;inset:0;z-index:10020;pointer-events:auto;background:#000b;align-items:center;justify-content:center;padding:20px}
 #keyModal.open{display:flex}
 .key-card{width:100%;max-width:420px;background:#202c33;border:1px solid #ffffff22;border-radius:18px;padding:20px;box-shadow:0 15px 50px #0009}
@@ -58,7 +58,7 @@ header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}
 <button class="round" id="attach">📎</button>
 <button class="round" id="voice" type="button" title="Speak your question" aria-label="Speak your question">🎙️ Speak</button>
 <button class="round" id="record" type="button" title="Record a voice message" aria-label="Record a voice message" style="width:66px;font-size:12px">⏺ Record</button>
-<input id="file" type="file" accept="image/*,video/*,audio/*,application/pdf,.pdf,.txt,.md,.csv,.json,.html,.css,.js,.py,.xml,.log" hidden>
+<input id="file" type="file" accept="image/*,video/*,audio/*,application/pdf,.pdf,.txt,.md,.csv,.json,.html,.css,.js,.py,.xml,.log" hidden><input id="cameraPhotoInput" type="file" accept="image/*" capture="environment" hidden><input id="cameraVideoInput" type="file" accept="video/*" capture="environment" hidden><div id="mediaChooser" style="display:none;position:fixed;inset:0;z-index:10030;background:#000b;align-items:flex-end;justify-content:center;padding:12px"><div style="width:100%;max-width:520px;background:#202c33;border-radius:18px;padding:16px;display:grid;gap:10px"><b>Share with VoxChat AI</b><button class="media-choice" id="chooseGallery">🖼️ Choose photos, videos or files</button><button class="media-choice" id="takePhoto">📷 Take a picture</button><button class="media-choice" id="takeVideo">🎥 Record a video</button><button class="media-choice" id="closeMediaChooser">Cancel</button><small>Camera and gallery permissions are requested by your browser. Maximum attachment size: 15 MB.</small></div></div>
 <input id="q" placeholder="Ask VoxChat AI...">
 <button class="round" id="send">➤</button></div>
 <script>

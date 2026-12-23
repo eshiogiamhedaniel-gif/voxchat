@@ -923,6 +923,8 @@ exports.createVideoLiveRoom = onCall({
 }, async (request) => {
   const uid = signedIn(request);
   const title = required(request.data && request.data.title, 'Live title', 100);
+  const existing = await db.collection('videoLives').where('hostUid','==',uid).where('status','==','live').limit(1).get();
+  if (!existing.empty) throw new HttpsError('failed-precondition', 'End your current live broadcast before starting another one.');
   const token = CLOUDFLARE_STREAM_API_TOKEN.value();
   const accountId = CLOUDFLARE_ACCOUNT_ID.value();
   if (!token || !accountId) throw new HttpsError('failed-precondition', 'Cloudflare Stream is not configured. Ask the VoxChat administrator to add the Stream API secrets.');

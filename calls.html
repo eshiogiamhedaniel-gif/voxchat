@@ -33,7 +33,7 @@ import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.
 import{getFirestore,collection,query,where,onSnapshot,doc,updateDoc,getDoc,getDocs,setDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i),main=$('main');
-let user,myPhone='',contacts=[],recent=[],currentCall=null,lastNotifiedCall='',debugMsg='Starting listener...',silenceUnknownCallers=false;
+let user,myPhone='',contacts=[],recent=[],currentCall=null,lastNotifiedCall='',debugMsg='Starting listener...',silenceUnknownCallers=false,callsAuthVersion=0,callsUnsubs=[],callsInterval=null;
 let audioCtx,osc,gain,ringTimer;
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
@@ -162,9 +162,10 @@ function showIncoming(found){
  $('reject').onclick=async()=>{stopRing();currentCall=null;box.style.display='none';
   try{await updateDoc(doc(db,'calls',found.id),{status:'ended'})}catch(e){}};
 }
-function listen(){
+function listen(version=callsAuthVersion){
  debugMsg='👂 Listening for incoming call to +'+myPhone;
- onSnapshot(query(collection(db,'calls'),where('callee','==',myPhone)),s=>{
+ callsUnsubs.push(onSnapshot(query(collection(db,'calls'),where('callee','==',myPhone)),s=>{
+  if(version!==callsAuthVersion)return;
   let found=null;const mine=[];
   s.forEach(d=>{const c={id:d.id,...d.data()};mine.push(c);
    if(['ringing','calling'].includes(c.status)&&clean(c.callee)===myPhone&&(!silenceUnknownCallers||contacts.some(x=>clean(x.phone)===clean(c.caller))))found=c;});
@@ -175,28 +176,38 @@ function listen(){
    .sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));draw();
   if(!found){$('incoming').style.display='none';currentCall=null;stopRing();return;}
   showIncoming(found);
- },e=>{debugMsg='❌ Listener error: '+e.message;draw();alert(debugMsg)});
- onSnapshot(query(collection(db,'calls'),where('caller','==',myPhone)),s=>{
+ },e=>{if(version!==callsAuthVersion)return;debugMsg='❌ Listener error: '+e.message;draw();alert(debugMsg)}));
+ callsUnsubs.push(onSnapshot(query(collection(db,'calls'),where('caller','==',myPhone)),s=>{
+  if(version!==callsAuthVersion)return;
   const mine=[];s.forEach(d=>mine.push({id:d.id,...d.data()}));
   recent=[...recent.filter(c=>clean(c.callee)==myPhone),...mine]
-   .sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));draw();},()=>{});
+   .sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));draw();},()=>{}));
 }
 onAuthStateChanged(auth,async u=>{
- user=u;
+ const version=++callsAuthVersion;
+ callsUnsubs.forEach(stop=>{try{stop()}catch(e){}});callsUnsubs=[];
+ if(callsInterval){clearInterval(callsInterval);callsInterval=null;}
+ stopRing();$('incoming').style.display='none';currentCall=null;lastNotifiedCall='';
+ user=u;myPhone='';contacts=[];recent=[];silenceUnknownCallers=false;
+ const isCurrent=()=>version===callsAuthVersion&&!!u&&auth.currentUser?.uid===u.uid;
  if(!u){main.innerHTML='<p class="muted">Sign in with your VoxChat account first. <a href="index.html" style="color:#00a884">Go to login</a></p>';return}
  try{
   const snap=await getDoc(doc(db,'users',u.uid));
+  if(!isCurrent())return;
   let profile=snap.exists()?snap.data():{};
   if(!profile.number&&!profile.phone&&!profile.phoneNumber){
    const matches=await getDocs(query(collection(db,'users'),where('uid','==',u.uid)));
+   if(!isCurrent())return;
    if(!matches.empty)profile={...profile,...matches.docs[0].data()};
   }
   myPhone=clean(profile.number||profile.phone||profile.phoneNumber||u.phoneNumber||(localStorage.getItem('voxuid')===u.uid?localStorage.getItem('voxnumber'):'')||'');
   if(myPhone&&!profile.number){
    await setDoc(doc(db,'users',u.uid),{uid:u.uid,number:myPhone},{merge:true});
+   if(!isCurrent())return;
   }
   if(myPhone){
    const phoneSnap=await getDoc(doc(db,'users',myPhone));
+   if(!isCurrent())return;
    if(phoneSnap.exists())profile={...profile,...phoneSnap.data()};
   }
   silenceUnknownCallers=!!profile.privacy?.silenceUnknownCallers;
@@ -204,7 +215,7 @@ onAuthStateChanged(auth,async u=>{
   if(!myPhone)throw new Error('Your phone number is missing. Sign out and sign in again.');
   localStorage.setItem('voxnumber',myPhone);localStorage.setItem('voxuid',u.uid);
   if(profile.name)localStorage.setItem('voxname',profile.name);
-  load();draw();listen();checkScheduledCalls();setInterval(checkScheduledCalls,15000);
- }catch(e){main.innerHTML='<p class="muted">Could not load your VoxChat account: '+esc(e.message)+' <a href="index.html" style="color:#00a884">Return to login</a></p>'}
+  load();draw();listen(version);checkScheduledCalls();callsInterval=setInterval(()=>{if(isCurrent())checkScheduledCalls()},15000);
+ }catch(e){if(!isCurrent())return;main.innerHTML='<p class="muted">Could not load your VoxChat account: '+esc(e.message)+' <a href="index.html" style="color:#00a884">Return to login</a></p>'}
 });
 </script><script src="nav.js"></script></body></html>

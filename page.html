@@ -40,7 +40,7 @@
 </main>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {getAuth,setPersistence,browserLocalPersistence,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,limit,runTransaction,serverTimestamp,updateDoc,setDoc,deleteDoc} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const config={apiKey:'AIzaSyDrXDoTsRUP6GYDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',storageBucket:'voxchat-813d2.firebasestorage.app',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'};
 const app=initializeApp(config),auth=getAuth(app),db=getFirestore(app),$=id=>document.getElementById(id);
@@ -56,29 +56,46 @@ $('showCreate').disabled=true;
 $('createPage').disabled=true;
 message($('myPages'),'Checking your VoxChat sign-in…');
 let authRevision=0;
-onAuthStateChanged(auth,async u=>{
- const revision=++authRevision;
- user=u||null;
- if(!user){
-  message($('myPages'),'Please sign in with your VoxChat account to create or access a Page.',true);
-  message($('discoverPages'),'Sign in to discover Pages.',true);
+async function startPageAuth(){
+ // Match the login page's explicit durable browser persistence. Waiting for
+ // Firebase to finish restoring its persisted session prevents a fresh Page
+ // load from treating an in-progress restore as a signed-out visitor.
+ try{
+  await setPersistence(auth,browserLocalPersistence);
+  await auth.authStateReady();
+ }catch(e){
+  console.error('[VoxChat Page] Auth persistence/restore warning:',e);
+  // Still attach the observer so Firebase can report the actual auth state.
+ }
+ onAuthStateChanged(auth,async u=>{
+  const revision=++authRevision;
+  user=u||null;
+  if(!user){
+   message($('myPages'),'Please sign in with your VoxChat account to create or access a Page.',true);
+   message($('discoverPages'),'Sign in to discover Pages.',true);
+   $('showCreate').disabled=true;
+   $('createPage').disabled=true;
+   return;
+  }
+  $('showCreate').disabled=false;
+  $('createPage').disabled=false;
+  message($('myPages'),'Loading your Pages…');
+  message($('discoverPages'),'Loading Pages…');
+  try{
+   await Promise.all([loadMine(),discover()]);
+   if(revision!==authRevision)return;
+  }catch(e){
+   if(revision!==authRevision)return;
+   message($('myPages'),e.message||'Could not load your Pages.',true);
+   message($('discoverPages'),e.message||'Could not load Pages.',true);
+  }
+ },error=>{
+  console.error('[VoxChat Page] Auth observer failed:',error);
+  message($('myPages'),'Could not verify your VoxChat sign-in. Refresh and try again.',true);
+  message($('discoverPages'),'Could not verify your VoxChat sign-in. Refresh and try again.',true);
   $('showCreate').disabled=true;
   $('createPage').disabled=true;
-  return;
- }
- // Match Profile's Firebase Auth flow: trust the settled onAuthStateChanged
- // user directly. Do not reload the account or run a second competing
- // authStateReady check that can overwrite the restored session.
- $('showCreate').disabled=false;
- $('createPage').disabled=false;
- message($('myPages'),'Loading your Pages…');
- message($('discoverPages'),'Loading Pages…');
- try{
-  await Promise.all([loadMine(),discover()]);
- }catch(e){
-  if(revision!==authRevision)return;
-  message($('myPages'),e.message||'Could not load your Pages.',true);
-  message($('discoverPages'),e.message||'Could not load Pages.',true);
- }
-});
+ });
+}
+startPageAuth();
 </script><script src="nav.js"></script></body></html>

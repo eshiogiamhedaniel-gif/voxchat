@@ -124,7 +124,17 @@ document.getElementById('clearKey').addEventListener('click',()=>{
  localStorage.removeItem('vox_gemini_key');apiKeyInput.value='';
  keyStatus.textContent='Saved AI key cleared from this device.';
 });
-document.getElementById('attach').onclick=()=>fileInput.click();
+const mediaChooser=document.getElementById('mediaChooser');
+document.getElementById('attach').onclick=()=>{mediaChooser.style.display='flex';};
+document.getElementById('closeMediaChooser').onclick=()=>mediaChooser.style.display='none';
+mediaChooser.addEventListener('click',e=>{if(e.target===mediaChooser)mediaChooser.style.display='none';});
+document.getElementById('chooseGallery').onclick=()=>{mediaChooser.style.display='none';fileInput.click();};
+document.getElementById('takePhoto').onclick=()=>{mediaChooser.style.display='none';document.getElementById('cameraPhotoInput').click();};
+document.getElementById('takeVideo').onclick=()=>{mediaChooser.style.display='none';document.getElementById('cameraVideoInput').click();};
+function selectAIMedia(f){if(!f)return;if(f.size>15*1024*1024){alert('Please choose a file smaller than 15 MB.');return;}selected=f;q.placeholder='Ready: '+f.name+' — add a question or tap send';}
+fileInput.onchange=()=>selectAIMedia(fileInput.files[0]);
+document.getElementById('cameraPhotoInput').onchange=e=>selectAIMedia(e.target.files[0]);
+document.getElementById('cameraVideoInput').onchange=e=>selectAIMedia(e.target.files[0]);
 function restoreConversation(){
  const welcome=document.createElement('div');welcome.className='msg ai';welcome.textContent='Ask me anything. Your conversations are saved on this device.';
  chat.replaceChildren(welcome);
@@ -210,7 +220,7 @@ function speakText(text){
  const utterance=new SpeechSynthesisUtterance(text);
  utterance.lang='en-NG';utterance.rate=1;window.speechSynthesis.speak(utterance);
 }
-fileInput.onchange=()=>{selected=fileInput.files[0]||null;if(selected)q.placeholder='File ready: '+selected.name};
+
 function add(text,who,file){
  const d=document.createElement('div');d.className='msg '+who;
  if(file&&file.type.startsWith('image/')){const i=document.createElement('img');i.src=URL.createObjectURL(file);d.appendChild(i)}

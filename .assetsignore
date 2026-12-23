@@ -1,0 +1,23 @@
+# Legacy Firebase Cloud Functions and local dependencies
+/functions/
+/.git/
+/node_modules/
+
+# Firebase and deployment configuration
+/firestore.rules
+/storage.rules
+/firebase.json
+/.firebaserc
+/wrangler.jsonc
+
+# Environment files, credentials, private keys and local secrets
+/.env
+/.env.*
+/*.env
+/*.env.*
+/*service-account*.json
+/*firebase-adminsdk*.json
+/*.pem
+/*.key
+/*.p12
+/*.pfx

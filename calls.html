@@ -94,11 +94,12 @@ function saveScheduledCalls(items){localStorage.setItem('vox_scheduled_calls_'+m
 function showScheduledCalls(){
  const items=scheduledCalls().sort((a,b)=>a.when-b.when);
  const rows=items.map(x=>'<div class="row"><div><b>'+esc(x.name||('+'+x.phone))+'</b><small>'+new Date(x.when).toLocaleString()+' · '+esc(x.type)+'</small></div><button class="btn danger" onclick="removeScheduledCall(\''+x.id+'\')">Remove</button></div>').join('');
+ const contactOptions=contacts.map(c=>'<option value="'+esc(clean(c.phone))+'">'+esc(c.name)+' · +'+esc(clean(c.phone))+'</option>').join('');
  $('sheet').style.display='block';
- $('sheet').innerHTML='<h3>Schedule a VoxChat call</h3><label>Contact name (optional)</label><input id="scName" placeholder="Name"><label>Phone number</label><input id="scPhone" type="tel" placeholder="0803 123 4567"><label>Call type</label><select id="scType"><option value="voice">Voice call</option><option value="video">Video call</option></select><label>Date and time</label><input id="scWhen" type="datetime-local"><button class="btn" id="scSave">Save reminder</button><h3>Saved reminders</h3>'+(rows||'<p class="muted">No scheduled calls yet.</p>')+'<button class="btn purple" onclick="closeSheet()">Close</button>';
+ $('sheet').innerHTML='<h3>Schedule a VoxChat call</h3><label>Choose a saved contact (optional)</label><select id="scContact"><option value="">Choose contact…</option>'+contactOptions+'</select><label>Or enter a phone number</label><input id="scPhone" type="tel" placeholder="0803 123 4567"><label>Contact name (optional)</label><input id="scName" placeholder="Name"><label>Call type</label><select id="scType"><option value="voice">Voice call</option><option value="video">Video call</option></select><label>Date and time</label><input id="scWhen" type="datetime-local"><button class="btn" id="scSave">Save reminder</button><h3>Saved reminders</h3>'+(rows||'<p class="muted">No scheduled calls yet.</p>')+'<button class="btn purple" onclick="closeSheet()">Close</button>';
  const d=new Date(Date.now()+30*60000);d.setSeconds(0,0);$('scWhen').value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
  $('scSave').onclick=()=>{
-  const phone=clean($('scPhone').value),when=new Date($('scWhen').value).getTime(),name=$('scName').value.trim(),type=$('scType').value;
+  const phone=clean($('scPhone').value||$('scContact').value),when=new Date($('scWhen').value).getTime(),name=$('scName').value.trim()||contacts.find(c=>clean(c.phone)===phone)?.name||'',type=$('scType').value;
   if(phone.length<10)return alert('Enter a valid phone number.');
   if(!Number.isFinite(when)||when<=Date.now())return alert('Choose a future date and time.');
   const all=scheduledCalls();all.push({id:Date.now().toString(36),phone,name,when,type,notified:false});saveScheduledCalls(all);

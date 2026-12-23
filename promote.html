@@ -28,7 +28,7 @@
 <div class="field"><label for="adDestination">Profile, post, business or website link (optional)</label><input id="adDestination" type="url" placeholder="https://..."></div>
 <div class="field"><label for="adGoal">What do you want to achieve?</label><select id="adGoal"><option>Get more profile followers</option><option>Promote a post or status</option><option>Get more messages</option><option>Get more business enquiries</option><option>Send people to my website</option><option>Promote an event</option></select></div>
 <div class="field"><label for="adContent">What are you promoting?</label><textarea id="adContent" placeholder="Describe your profile, post, product or service. Add the public link if available."></textarea></div>
-<div class="field"><label for="adCountry">Target countries / regions (choose one or more)</label><select id="adCountry" multiple size="7" style="min-height:150px"><option value="Worldwide">Worldwide (all countries)</option></select><small class="muted">Select countries, then press Save to keep your choices. Cancel restores the last saved selection.</small><div class="row" style="margin-top:9px"><button type="button" class="btn" id="saveCountries">Save countries</button><button type="button" class="btn alt" id="cancelCountries">Cancel</button></div><p class="muted" id="countrySelectionStatus">Worldwide is selected.</p></div>
+<div class="field"><label for="adCountry">Target countries / regions (optional)</label><select id="adCountry" multiple size="9" style="min-height:190px"></select><small class="muted">All countries are listed. Select one or more only if you want to limit where this campaign appears. Leave this empty to reach all countries. This applies to profile, post, business and website/event promotions.</small><div class="row" style="margin-top:9px"><button type="button" class="btn" id="saveCountries">Save countries</button><button type="button" class="btn alt" id="cancelCountries">Cancel</button></div><p class="muted" id="countrySelectionStatus">No countries selected — all countries.</p></div>
 <div class="row"><div class="field"><label for="adAgeMin">Minimum audience age</label><select id="adAgeMin"><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="25">25</option><option value="30">30</option><option value="35">35</option><option value="40">40</option><option value="45">45</option><option value="50">50</option><option value="55">55</option><option value="60">60</option><option value="65">65</option></select></div><div class="field"><label for="adAgeMax">Maximum audience age</label><select id="adAgeMax"></select></div></div>
 <div class="field"><label for="adInterests">Audience interests</label><input id="adInterests" placeholder="Fashion, music, business, technology..."></div>
 <div class="field"><label for="adMedia">Post picture (camera or gallery)</label><input id="adMedia" type="file" accept="image/*" capture="environment"><small class="muted">Choose Camera or Gallery when your phone asks. JPG, PNG or WebP, maximum 8 MB.</small><img id="adMediaPreview" alt="Post picture preview" style="display:none;width:100%;max-height:220px;object-fit:contain;border-radius:12px;margin-top:9px"></div>
@@ -78,11 +78,11 @@ const countryCodes='AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE 
 const displayNames=new Intl.DisplayNames(['en'],{type:'region'});
 const countrySelect=$('adCountry');
 countryCodes.forEach(code=>{const option=document.createElement('option');option.value=displayNames.of(code);option.textContent=displayNames.of(code);countrySelect.appendChild(option)});
-let savedTargetCountries=['Worldwide'];
-function setCountrySelection(values){const chosen=new Set(values||['Worldwide']);[...countrySelect.options].forEach(o=>o.selected=chosen.has(o.value));$('countrySelectionStatus').textContent=(values||['Worldwide']).join(', ')+' saved.'}
-function readCountrySelection(){const chosen=[...countrySelect.selectedOptions].map(o=>o.value);if(chosen.includes('Worldwide'))return ['Worldwide'];return chosen}
-countrySelect.addEventListener('change',()=>{const chosen=[...countrySelect.selectedOptions].map(o=>o.value);if(chosen.length>1&&chosen.includes('Worldwide')){[...countrySelect.options].forEach(o=>{if(o.value==='Worldwide')o.selected=false})}});
-$('saveCountries').onclick=()=>{const chosen=readCountrySelection();if(!chosen.length){alert('Choose at least one country or Worldwide before saving.');return}savedTargetCountries=chosen;setCountrySelection(savedTargetCountries)};
+let savedTargetCountries=[];
+function setCountrySelection(values){const chosen=new Set(values||[]);[...countrySelect.options].forEach(o=>o.selected=chosen.has(o.value));$('countrySelectionStatus').textContent=chosen.size?[...chosen].join(', ')+' saved.':'No countries selected — all countries.'}
+function readCountrySelection(){return [...countrySelect.selectedOptions].map(o=>o.value)}
+countrySelect.addEventListener('change',()=>{});
+$('saveCountries').onclick=()=>{savedTargetCountries=readCountrySelection();setCountrySelection(savedTargetCountries)};
 $('cancelCountries').onclick=()=>setCountrySelection(savedTargetCountries);
 setCountrySelection(savedTargetCountries);
 const ageMax=$('adAgeMax');for(let age=18;age<=65;age++){const option=document.createElement('option');option.value=age;option.textContent=age;ageMax.appendChild(option)}ageMax.value='65';
@@ -110,7 +110,7 @@ function showCampaignDetails(d){
  body.innerHTML='<p><b>'+safe(d.name)+'</b> · <span class="pill">'+safe(status)+'</span></p>'+
  '<p><b>Promotion type:</b> '+safe(d.campaignType||'—')+'</p><p><b>Goal:</b> '+safe(d.goal||'—')+'</p>'+
  '<p><b>Promotion details:</b> '+safe(d.content||'—')+'</p><p><b>Destination:</b> '+safe(d.destinationUrl||'Not provided')+'</p>'+
- '<p><b>Target countries:</b> '+safe((d.targetCountries||[d.country||'Worldwide']).join(', '))+'</p>'+
+ '<p><b>Target countries:</b> '+safe((d.targetCountries&&d.targetCountries.length)?d.targetCountries.join(', '):'All countries')+'</p>'+
  '<p><b>Audience age:</b> '+safe(d.ageMin||18)+'–'+safe(d.ageMax||65)+'</p>'+
  '<p><b>Interests:</b> '+safe(d.interests||'Not specified')+'</p>'+
  '<p><b>Budget:</b> '+safe(d.totalBudget||d.budget||d.dailyBudget||0)+' '+safe(d.currency||'NGN')+' · <b>Duration:</b> '+safe(d.durationDays||d.days||1)+' days</p>'+
@@ -132,7 +132,7 @@ function prefillPromotion(d){
  const budget=Number(d.totalBudget||d.budget||d.dailyBudget||1800);
  $('adBudget').value=String(budget);
  document.querySelectorAll('[data-budget]').forEach(x=>x.classList.toggle('active',Number(x.dataset.budget)===budget));
- savedTargetCountries=(d.targetCountries||[d.country||'Worldwide']).slice();setCountrySelection(savedTargetCountries);
+ savedTargetCountries=(d.targetCountries||[]).filter(x=>x&&x!=='Worldwide');setCountrySelection(savedTargetCountries);
  reusedPromotionMediaUrl=d.mediaUrl||'';$('adMedia').value='';
  $('adTerms').checked=false;$('campaignDetailPanel').style.display='none';
  document.querySelector('[data-tab="ads"]').click();$('adName').scrollIntoView({behavior:'smooth',block:'center'});
@@ -164,7 +164,7 @@ $('closeCampaignDetails').onclick=()=>$('campaignDetailPanel').style.display='no
 async function loadAdminQueue(){
  const box=$('adminQueue');if(!box)return;box.innerHTML='<p class="muted">Loading pending campaigns…</p>';
  try{const result=await getPendingPromotions({});const rows=result.data?.campaigns||[];
-  box.innerHTML=rows.length?rows.map(c=>'<div class="draft"><b>'+safe(c.name)+'</b> <span class="pill">'+safe(c.campaignType)+'</span><p>'+safe(c.content)+'</p><p class="muted">Owner: '+safe(c.ownerUid)+' · Countries: '+safe((c.targetCountries||[]).join(', '))+' · Ages: '+safe(c.ageMin)+'–'+safe(c.ageMax)+' · Budget: '+safe(Number(c.totalBudget).toLocaleString('en-US'))+' '+safe(c.currency||'NGN')+' · '+safe(c.durationDays)+' day(s) · '+(c.adminComped?'Admin payment waived':'Payment verified before review')+'</p>'+(c.mediaUrl?'<img src="'+safe(c.mediaUrl)+'" alt="Ad image" style="max-width:100%;max-height:180px;border-radius:10px">':'')+'<div class="row" style="margin-top:10px"><button class="btn" data-approve="'+safe(c.id)+'">Approve</button><button class="btn alt" data-reject="'+safe(c.id)+'">Reject</button></div></div>').join(''):'<p class="muted">No campaigns are waiting for approval.</p>';
+  box.innerHTML=rows.length?rows.map(c=>'<div class="draft"><b>'+safe(c.name)+'</b> <span class="pill">'+safe(c.campaignType)+'</span><p>'+safe(c.content)+'</p><p class="muted">Owner: '+safe(c.ownerUid)+' · Countries: '+safe((c.targetCountries&&c.targetCountries.length?c.targetCountries.join(', '):'All countries'))+' · Ages: '+safe(c.ageMin)+'–'+safe(c.ageMax)+' · Budget: '+safe(Number(c.totalBudget).toLocaleString('en-US'))+' '+safe(c.currency||'NGN')+' · '+safe(c.durationDays)+' day(s) · '+(c.adminComped?'Admin payment waived':'Payment verified before review')+'</p>'+(c.mediaUrl?'<img src="'+safe(c.mediaUrl)+'" alt="Ad image" style="max-width:100%;max-height:180px;border-radius:10px">':'')+'<div class="row" style="margin-top:10px"><button class="btn" data-approve="'+safe(c.id)+'">Approve</button><button class="btn alt" data-reject="'+safe(c.id)+'">Reject</button></div></div>').join(''):'<p class="muted">No campaigns are waiting for approval.</p>';
   box.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>decideCampaign(b.dataset.approve,'approved'));
   box.querySelectorAll('[data-reject]').forEach(b=>b.onclick=()=>decideCampaign(b.dataset.reject,'rejected'));
  }catch(e){box.textContent=explainServiceError(e)}
@@ -250,7 +250,7 @@ $('saveAd').onclick=async()=>{
  if(!name||!content)return alert('Enter a campaign name and write-up.');
  if(!Number.isSafeInteger(budget)||budget<1800||budget>100000000)return alert('Choose an amount from 1,800 to 100,000,000 in your selected currency.');
  if(!$('adTerms').checked)return alert('Please accept the campaign payment terms before continuing.');
- if(!countries.length)return alert('Choose your target countries and press Save countries first.');
+ 
  if(minAge<18||maxAge>65||maxAge<minAge)return alert('Choose an audience between ages 18 and 65.');
  if(days<1||days>5)return alert('Choose between 1 and 5 advertising days.');
  const btn=$('saveAd');btn.disabled=true;
@@ -259,7 +259,7 @@ $('saveAd').onclick=async()=>{
   const file=$('adMedia').files?.[0];
   if(file){if(!file.type.startsWith('image/')||file.size>8*1024*1024)throw new Error('Choose an image no larger than 8 MB.');const ext=(file.name.split('.').pop()||'jpg').replace(/[^a-z0-9]/gi,'').toLowerCase()||'jpg';const target=storageRef(storage,'promotionMedia/'+currentUser.uid+'/'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+ext);await uploadBytes(target,file,{contentType:file.type});mediaUrl=await getDownloadURL(target)}
   reusedPromotionMediaUrl='';
-  const result=await submitPromotion({name,content,campaignType:$('adType').value,destinationUrl:$('adDestination').value.trim(),goal:$('adGoal').value,country:countries.length===1?countries[0]:'Selected countries',targetCountries:countries,ageMin:minAge,ageMax:maxAge,interests:$('adInterests').value,budget,currency:$('adCurrency').value,days,mediaUrl,termsAccepted:true});
+  const result=await submitPromotion({name,content,campaignType:$('adType').value,destinationUrl:$('adDestination').value.trim(),goal:$('adGoal').value,country:countries.length===0?'Worldwide':(countries.length===1?countries[0]:'Selected countries'),targetCountries:countries,ageMin:minAge,ageMax:maxAge,interests:$('adInterests').value,budget,currency:$('adCurrency').value,days,mediaUrl,termsAccepted:true});
   notice('adResult','Campaign created. Opening secure payment…');
   if(result.data.paymentRequired!==false){const payment=await initializeCampaignPayment({campaignId:result.data.campaignId});
    if(!payment.data?.authorizationUrl)throw new Error('Secure checkout could not be opened. Your campaign is saved; return to it and try payment again.');

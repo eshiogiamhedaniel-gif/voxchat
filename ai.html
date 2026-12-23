@@ -223,7 +223,10 @@ function speakText(text){
 
 function add(text,who,file){
  const d=document.createElement('div');d.className='msg '+who;
- if(file&&file.type.startsWith('image/')){const i=document.createElement('img');i.src=URL.createObjectURL(file);d.appendChild(i)}
+ if(file&&file.type.startsWith('image/')){const i=document.createElement('img');i.src=URL.createObjectURL(file);i.alt='Attached photo';d.appendChild(i)}
+ if(file&&file.type.startsWith('video/')){const v=document.createElement('video');v.src=URL.createObjectURL(file);v.controls=true;v.playsInline=true;v.style.cssText='max-width:100%;max-height:240px;border-radius:10px;display:block;margin-bottom:8px';d.appendChild(v)}
+ if(file&&file.type.startsWith('audio/')){const a=document.createElement('audio');a.src=URL.createObjectURL(file);a.controls=true;a.style.cssText='max-width:100%;display:block;margin-bottom:8px';d.appendChild(a)}
+ if(file&&file.type==='application/pdf'){const p=document.createElement('div');p.textContent='📄 '+file.name;d.appendChild(p)}
  const s=document.createElement('span');s.textContent=text;d.appendChild(s);
  chat.appendChild(d);scrollTo(0,document.body.scrollHeight);return d;
 }

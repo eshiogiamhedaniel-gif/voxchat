@@ -184,7 +184,7 @@ function renderSocialNotifications(rows){const el=$('socialNotificationList');if
 function renderBusinessDirectory(rows){const el=$('businessDirectory');if(!el)return;el.innerHTML=rows.length?rows.map(d=>'<div class="draft">'+(d.profilePhoto?'<img src="'+safe(d.profilePhoto)+'" alt="" style="width:54px;height:54px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:9px">':'')+'<b>'+safe(d.name)+'</b> <span class="pill">'+safe(d.category)+'</span><p class="muted">'+safe(d.country)+' · '+safe(d.about)+'</p>'+(d.publicContact?'<p>'+safe(d.publicContact)+'</p>':'')+'<p><a style="color:#69d9c1" href="business.html?uid='+encodeURIComponent(d.ownerUid)+'">View public page</a></p></div>').join(''):'<p class="muted">No published business pages yet.</p>'}
 onAuthStateChanged(auth,async user=>{
  currentUser=user;
- if(!user){if(stopNotifications)stopNotifications();if(stopSocialNotifications)stopSocialNotifications();stopNotifications=null;stopSocialNotifications=null;return;}
+ if(!user){if(stopNotifications)stopNotifications();if(stopSocialNotifications)stopSocialNotifications();stopNotifications=null;stopSocialNotifications=null;notice('bizResult','Sign in to your VoxChat account to save business pages, submit campaigns and receive review notifications.');notice('adResult','Please sign in first.');return;}
  if(user){
   try{const roleSnap=await getDoc(doc(db,'users',user.uid));if(roleSnap.exists()&&roleSnap.data().role==='admin'){$('adminReviewPanel').style.display='block';loadAdminQueue();}}
   catch(e){console.warn('Admin role check failed',e)}

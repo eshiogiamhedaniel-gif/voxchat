@@ -94,7 +94,7 @@ const startVoxBackgroundListeners=()=>{(async()=>{
   const auth=getAuth(app),db=getFirestore(app);
   let firstChats=true,firstCalls=true,sessionCleanup=()=>{},sessionVersion=0;
   onAuthStateChanged(auth,async u=>{
-   sessionCleanup();const sessionId=++sessionVersion;
+   sessionCleanup();const sessionId=++sessionVersion;const adminLinkAtStart=document.getElementById('voxAdminLink');if(adminLinkAtStart)adminLinkAtStart.style.display='none';
    const sessionUnsubs=[];let presenceTimer=null;const presenceHandler=()=>updatePresence();
    sessionCleanup=()=>{sessionUnsubs.splice(0).forEach(stop=>{try{stop()}catch(e){}});if(presenceTimer)clearInterval(presenceTimer);document.removeEventListener('visibilitychange',presenceHandler);window.removeEventListener('pagehide',markOffline);const box=document.getElementById('voxIncoming');if(box)box.style.display='none';};
    if(!u)return;
@@ -120,7 +120,7 @@ const startVoxBackgroundListeners=()=>{(async()=>{
 
     let firstUserNotifications=true;
     sessionUnsubs.push(onSnapshot(query(collection(db,'userNotifications'),where('ownerUid','==',u.uid)),snap=>{
-     if(firstUserNotifications){firstUserNotifications=false;return}
+     if(sessionId!==sessionVersion)return;if(firstUserNotifications){firstUserNotifications=false;return}
      snap.docChanges().forEach(change=>{
       if(change.type!=='added')return;
       const item=change.doc.data();
@@ -148,7 +148,7 @@ const startVoxBackgroundListeners=()=>{(async()=>{
 
     let firstChats=true,firstCalls=true;
     sessionUnsubs.push(onSnapshot(query(collection(db,'chats'),where('participants','array-contains',phone)),s=>{
-     if(firstChats){firstChats=false;return}
+     if(sessionId!==sessionVersion)return;if(firstChats){firstChats=false;return}
      s.docChanges().forEach(ch=>{
       if(ch.type==='modified'){
        const c=ch.doc.data(),other=(c.participants||[]).find(p=>p!=phone)||'VoxChat';
@@ -159,7 +159,7 @@ const startVoxBackgroundListeners=()=>{(async()=>{
     const incomingBox=document.getElementById('voxIncoming');
     const onCallPage=location.pathname.endsWith('call.html');
     sessionUnsubs.push(onSnapshot(query(collection(db,'calls'),where('callee','==',phone)),s=>{
-     s.docChanges().forEach(async ch=>{
+     s.docChanges().forEach(async ch=>{if(sessionId!==sessionVersion)return;
       const c=ch.doc.data(),id=ch.doc.id;
       if(ch.type==='removed'||['ended','missed'].includes(c.status)){
        if(activeIncoming===id){activeIncoming=null;if(incomingBox)incomingBox.style.display='none'}
@@ -188,7 +188,7 @@ const startVoxBackgroundListeners=()=>{(async()=>{
     },()=>{}));
     sessionUnsubs.push(onSnapshot(query(collection(db,'calls'),where('caller','==',phone)),s=>{
      s.docChanges().forEach(ch=>{
-      if(ch.type!=='modified')return;const call=ch.doc.data();
+      if(sessionId!==sessionVersion||ch.type!=='modified')return;const call=ch.doc.data();
       if(call.status==='missed')notify('📵 Missed VoxChat call','You missed a call from +'+clean(call.callee),'calls.html','call');
      });
     },()=>{}));

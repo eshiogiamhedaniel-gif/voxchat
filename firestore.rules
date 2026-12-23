@@ -351,8 +351,8 @@ service cloud.firestore {
     }
     match /videoLives/{roomId} {
       allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.hostUid == request.auth.uid
-        && request.resource.data.status == 'live';
+      // Live room documents are created only by the trusted Cloudflare setup callable.
+      allow create: if false;
       allow update: if signedIn() && resource.data.hostUid == request.auth.uid
         && request.resource.data.hostUid == resource.data.hostUid;
       allow delete: if false;

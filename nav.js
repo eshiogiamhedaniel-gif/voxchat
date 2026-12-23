@@ -92,25 +92,28 @@ const startVoxBackgroundListeners=()=>{(async()=>{
   const{getFunctions,httpsCallable}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js');
   const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'},'notify');
   const auth=getAuth(app),db=getFirestore(app);
-  let firstChats=true,firstCalls=true,sessionCleanup=()=>{};
+  let firstChats=true,firstCalls=true,sessionCleanup=()=>{},sessionVersion=0;
   onAuthStateChanged(auth,async u=>{
-   sessionCleanup();
+   sessionCleanup();const sessionId=++sessionVersion;
    const sessionUnsubs=[];let presenceTimer=null;const presenceHandler=()=>updatePresence();
-   sessionCleanup=()=>{sessionUnsubs.splice(0).forEach(stop=>{try{stop()}catch(e){}});if(presenceTimer)clearInterval(presenceTimer);document.removeEventListener('visibilitychange',presenceHandler);window.removeEventListener('pagehide',presenceHandler);const box=document.getElementById('voxIncoming');if(box)box.style.display='none';};
+   sessionCleanup=()=>{sessionUnsubs.splice(0).forEach(stop=>{try{stop()}catch(e){}});if(presenceTimer)clearInterval(presenceTimer);document.removeEventListener('visibilitychange',presenceHandler);window.removeEventListener('pagehide',markOffline);const box=document.getElementById('voxIncoming');if(box)box.style.display='none';};
    if(!u)return;
    try{
     // The configured owner claims the initial Super Admin role through a server-verified callable.
     if(u.uid==='YM1u3kd2duUpvyRFUAsZR4uk1Mi2'){
      try{await httpsCallable(getFunctions(app,'europe-west1'),'claimInitialSuperAdmin')({});}catch(e){console.warn('Initial admin setup:',e.message)}
+     if(sessionId!==sessionVersion)return;
      const adminLink=document.getElementById('voxAdminLink');if(adminLink)adminLink.style.display='block';
     }
     const profileSnap=await getDoc(doc(db,'users',u.uid));
+    if(sessionId!==sessionVersion)return;
     let profile=profileSnap.exists()?profileSnap.data():{};
     const clean=p=>{let d=String(p||'').replace(/[^0-9]/g,'');return d[0]=='0'?'234'+d.slice(1):d};
     let phone=clean(profile.number||profile.phone||profile.phoneNumber||u.phoneNumber||
       (localStorage.getItem('voxuid')===u.uid?localStorage.getItem('voxnumber'):''));
     if(!phone){
      const matches=await getDocs(query(collection(db,'users'),where('uid','==',u.uid)));
+     if(sessionId!==sessionVersion)return;
      if(!matches.empty)phone=clean(matches.docs[0].data().number||matches.docs[0].data().phone||'');
     }
     if(!phone)return;
@@ -133,9 +136,11 @@ const startVoxBackgroundListeners=()=>{(async()=>{
 
     // Show the Admin tab only when this signed-in account has the admin flag.
     const phoneProfile=await getDoc(doc(db,'users',phone));
+    if(sessionId!==sessionVersion)return;
     let isAdmin=profile.isAdmin===true||(phoneProfile.exists()&&phoneProfile.data().isAdmin===true);
     if(!isAdmin){
      const adminMatches=await getDocs(query(collection(db,'users'),where('uid','==',u.uid)));
+     if(sessionId!==sessionVersion)return;
      isAdmin=adminMatches.docs.some(d=>d.data().isAdmin===true);
     }
     const adminLink=document.getElementById('voxAdminLink');
@@ -165,8 +170,9 @@ const startVoxBackgroundListeners=()=>{(async()=>{
       if(created&&Date.now()-created>120000)return;
       // Silence callers without an existing one-to-one chat when the user enables this privacy option.
       const ownProfile=await getDoc(doc(db,'users',phone));
+      if(sessionId!==sessionVersion)return;
       const silenceUnknown=!!(ownProfile.exists()&&ownProfile.data().privacy?.silenceUnknownCallers);
-      if(silenceUnknown){const caller=clean(c.caller);const known=await getDocs(query(collection(db,'chats'),where('participants','array-contains',phone)));const hasChat=known.docs.some(d=>{const p=d.data().participants||[];return p.includes(caller)&&!d.data().isGroup});if(!hasChat){if(activeIncoming===id){activeIncoming=null;if(incomingBox)incomingBox.style.display='none'}return}}
+      if(silenceUnknown){const caller=clean(c.caller);const known=await getDocs(query(collection(db,'chats'),where('participants','array-contains',phone)));if(sessionId!==sessionVersion)return;const hasChat=known.docs.some(d=>{const p=d.data().participants||[];return p.includes(caller)&&!d.data().isGroup});if(!hasChat){if(activeIncoming===id){activeIncoming=null;if(incomingBox)incomingBox.style.display='none'}return}}
       if(!onCallPage&&incomingBox){
        activeIncoming=id;
        document.getElementById('voxCaller').textContent='Incoming call from +'+clean(c.caller);

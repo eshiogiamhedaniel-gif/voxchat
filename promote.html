@@ -83,7 +83,7 @@ document.querySelectorAll('[data-budget]').forEach(button=>button.addEventListen
 const reviewPromotion=httpsCallable(functions,'reviewPromotion');
 function notice(id,msg){const el=$(id);if(el){el.textContent=msg;el.style.display='block'}}
 function safe(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
-function fail(id,error){notice(id,error?.message||'Unable to save. Please try again.')}
+function explainServiceError(error){const code=error?.code||'';if(['functions/unavailable','functions/not-found','functions/unknown','functions/internal'].includes(code))return 'VoxChat backend is unavailable. Promotions, secure payments and admin approval require deployed Firebase Cloud Functions, which need the Blaze billing plan. No campaign has been approved or published.';if(code==='storage/quota-exceeded')return 'Firebase Storage requires the Blaze plan. Promotion image uploads are blocked on Spark.';if(code==='storage/unknown'||code==='storage/bucket-not-found')return 'Firebase Storage bucket is unavailable. If this project is on Spark, link Blaze to restore Storage access; otherwise check the bucket configuration.';if(code==='storage/unauthorized')return 'Firebase Storage rules denied this image upload. Publish storage.rules and check your sign-in.';return error?.message||'Unable to save. Please try again.';}\nfunction fail(id,error){notice(id,explainServiceError(error))}
 function previewBusinessImage(inputId,previewId){$(inputId)?.addEventListener('change',()=>{const file=$(inputId).files?.[0],preview=$(previewId);if(!file){preview.style.display='none';return}if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){alert('Choose a JPG, PNG or WebP image no larger than 5 MB.');$(inputId).value='';preview.style.display='none';return}preview.src=URL.createObjectURL(file);preview.style.display='block';});}
 previewBusinessImage('bizLogoFile','bizLogoPreview');previewBusinessImage('bizCoverFile','bizCoverPreview');
 async function uploadBusinessPhoto(inputId,folder,existingUrl){const file=$(inputId)?.files?.[0];if(!file)return existingUrl||'';if(!currentUser)throw new Error('Sign in before uploading business photos.');if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)throw new Error('Each photo must be JPG, PNG or WebP and no larger than 5 MB.');const extension=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';const path=folder+'/'+currentUser.uid+'/'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+extension;const target=storageRef(storage,path);await uploadBytes(target,file,{contentType:file.type});return await getDownloadURL(target);}
@@ -142,7 +142,7 @@ function renderPromotions(rows){
  $('draftCount').textContent=rows.length;
  el.querySelectorAll('[data-details]').forEach(b=>b.onclick=()=>showCampaignDetails(rows.find(x=>x.id===b.dataset.details)));
  el.querySelectorAll('[data-promote]').forEach(b=>b.onclick=()=>prefillPromotion(rows.find(x=>x.id===b.dataset.promote)));
- el.querySelectorAll('[data-pay]').forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent='Opening secure checkout…';try{const result=await initializeCampaignPayment({campaignId:b.dataset.pay});if(!result.data?.authorizationUrl)throw new Error('Paystack did not return a checkout link.');location.href=result.data.authorizationUrl}catch(e){b.disabled=false;b.textContent='Try payment again';alert(e.message||'Unable to start payment.')}});
+ el.querySelectorAll('[data-pay]').forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent='Opening secure checkout…';try{const result=await initializeCampaignPayment({campaignId:b.dataset.pay});if(!result.data?.authorizationUrl)throw new Error('Paystack did not return a checkout link.');location.href=result.data.authorizationUrl}catch(e){b.disabled=false;b.textContent='Try payment again';alert(explainServiceError(e))}});
 }
 $('closeCampaignDetails').onclick=()=>$('campaignDetailPanel').style.display='none';
 async function loadAdminQueue(){
@@ -151,13 +151,13 @@ async function loadAdminQueue(){
   box.innerHTML=rows.length?rows.map(c=>'<div class="draft"><b>'+safe(c.name)+'</b> <span class="pill">'+safe(c.campaignType)+'</span><p>'+safe(c.content)+'</p><p class="muted">Owner: '+safe(c.ownerUid)+' · Countries: '+safe((c.targetCountries||[]).join(', '))+' · Ages: '+safe(c.ageMin)+'–'+safe(c.ageMax)+' · Budget: '+safe(Number(c.totalBudget).toLocaleString('en-US'))+' '+safe(c.currency||'NGN')+' · '+safe(c.durationDays)+' day(s) · '+(c.adminComped?'Admin payment waived':'Payment verified before review')+'</p>'+(c.mediaUrl?'<img src="'+safe(c.mediaUrl)+'" alt="Ad image" style="max-width:100%;max-height:180px;border-radius:10px">':'')+'<div class="row" style="margin-top:10px"><button class="btn" data-approve="'+safe(c.id)+'">Approve</button><button class="btn alt" data-reject="'+safe(c.id)+'">Reject</button></div></div>').join(''):'<p class="muted">No campaigns are waiting for approval.</p>';
   box.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>decideCampaign(b.dataset.approve,'approved'));
   box.querySelectorAll('[data-reject]').forEach(b=>b.onclick=()=>decideCampaign(b.dataset.reject,'rejected'));
- }catch(e){box.textContent=e.message||'Unable to load admin queue.'}
+ }catch(e){box.textContent=explainServiceError(e)}
 }
 async function decideCampaign(campaignId,decision){
  const reason=decision==='rejected'?(prompt('Reason for rejecting this advert (optional):')||''):'';
  if(decision==='rejected'&&!confirm('Reject this boost/ad?'))return;
  try{await reviewPromotion({campaignId,decision,reason});await loadAdminQueue();alert(decision==='approved'?'Campaign approved. It can now proceed to payment or delivery if already paid.':'Campaign rejected. The owner will be notified.')}
- catch(e){alert(e.message||'Unable to review campaign.')}
+ catch(e){alert(explainServiceError(e))}
 }
 function renderNotifications(rows){const el=$('promotionNotificationList');if(!el)return;el.innerHTML=rows.length?rows.map(n=>'<div class="draft"><b>'+safe(n.title)+'</b><p class="muted">'+safe(n.body)+'</p><span class="pill">'+(n.read?'Read':'New')+'</span> '+(!n.read?'<button class="btn alt" data-read="'+safe(n.id)+'">Mark read</button>':'')+'</div>').join(''):'<p class="muted">No promotion notifications yet.</p>';el.querySelectorAll('[data-read]').forEach(b=>b.onclick=()=>updateDoc(doc(db,'promotionNotifications',b.dataset.read),{read:true}).catch(e=>alert(e.message)))}
 function updateNotificationCount(){const badge=$('promotionUnread');if(badge){const n=promoUnreadCount+socialUnreadCount;badge.textContent=n?n+' new':'No new notifications'}}

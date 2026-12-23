@@ -281,7 +281,7 @@ async function ask(question,file,box){
   if(type.startsWith('image/')||type.startsWith('video/')||type.startsWith('audio/')||type==='application/pdf'){
    if(file.size>15*1024*1024)throw new Error('This attachment is over 15 MB. Please choose a smaller file.');
    parts.push({inlineData:await fileAsInline(file)});
-   extra='The user attached a '+(type==='application/pdf'?'PDF document':type.startsWith('image/')?'picture':type.startsWith('video/')?'video':'audio recording')+'. Inspect it and answer the user\\'s question.';
+   extra="The user attached a "+(type==="application/pdf"?"PDF document":type.startsWith("image/")?"picture":type.startsWith("video/")?"video":"audio recording")+". Inspect it and answer the user's question.";
   }else if(type.startsWith('text/')||/\\.(txt|md|csv|json|html|css|js|py|xml|log)$/i.test(file.name)){
    extra='Attached file: '+file.name+'\\n'+(await file.text()).slice(0,30000);
   }else throw new Error('This file format is not supported yet. Upload a picture, video, audio recording, PDF, or text file.');

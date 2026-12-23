@@ -76,13 +76,16 @@ const app=initializeApp(config),auth=getAuth(app),db=getFirestore(app),functions
 const $=id=>document.getElementById(id);let currentUser=null,stopNotifications=null,stopSocialNotifications=null,promoUnreadCount=0,socialUnreadCount=0,firstSocialSnapshot=true;
 const saveBusinessPage=httpsCallable(functions,'saveBusinessPage');
 const countryCodes='AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
-const displayNames=new Intl.DisplayNames(['en'],{type:'region'});
+let displayNames=null;
+try{if(typeof Intl!=='undefined'&&typeof Intl.DisplayNames==='function')displayNames=new Intl.DisplayNames(['en'],{type:'region'})}catch(error){console.warn('Country names unavailable; using country codes',error)}
 const countryList=$('countryList'),countrySearch=$('countrySearch');
-const allCountryNames=[...new Set(countryCodes.map(code=>displayNames.of(code)).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+const allCountryNames=[...new Set(countryCodes.map(code=>{try{return displayNames?.of(code)||code}catch(error){return code}}).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
 let savedTargetCountries=[],pendingTargetCountries=[];
 function renderCountryList(){
+ if(!countryList||!countrySearch)return;
  const term=(countrySearch.value||'').trim().toLocaleLowerCase();
  const visible=allCountryNames.filter(name=>name.toLocaleLowerCase().includes(term));
+ countryList.style.display='block';countryList.style.minHeight='180px';countryList.style.maxHeight='290px';countryList.style.overflowY='auto';
  countryList.innerHTML=visible.length?visible.map(name=>'<label style="display:flex;align-items:center;gap:10px;padding:7px 5px;margin:0;border-bottom:1px solid #ffffff10;color:#e9edef;font-size:14px"><input type="checkbox" data-country-choice value="'+name.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')+'" '+(pendingTargetCountries.includes(name)?'checked':'')+' style="width:18px;height:18px;flex:0 0 auto;accent-color:#00a884"><span>'+name.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span></label>').join(''):'<p class="muted">No matching country found.</p>';
  countryList.querySelectorAll('[data-country-choice]').forEach(box=>box.addEventListener('change',()=>{const name=box.value;if(box.checked&&!pendingTargetCountries.includes(name))pendingTargetCountries.push(name);if(!box.checked)pendingTargetCountries=pendingTargetCountries.filter(x=>x!==name);updateCountryStatus()}));
  updateCountryStatus();

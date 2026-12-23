@@ -100,7 +100,7 @@ exports.adminDashboardData = onCall({region: REGION, enforceAppCheck: false}, as
     id:s.id, name:text(d.name,80), username:text(d.username,40), country:text(d.country,80),
     ownerUid:text(d.ownerUid,128), status:text(d.status || 'active',30), verified:d.verified === true,
     createdAt:toMillis(d.createdAt)
-  };}).sort((a,b)=>b.createdAt-a.createdAt).slice(0,100);
+  };}).sort((a,b)=>b.createdAt-a.createdAt);
   const posts = postSnap.docs.map(s => { const d=s.data(); return {
     id:s.id, pageId:text(d.pageId,128), authorName:text(d.authorName || d.pageUsername || 'Page',80),
     content:text(d.content,500), createdAt:toMillis(d.createdAt)

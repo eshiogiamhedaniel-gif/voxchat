@@ -144,76 +144,6 @@ service cloud.firestore {
         request.resource.data.following == 0 &&
         request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80 &&
         request.resource.data.username is string && request.resource.data.username.matches('^[a-z0-9_]{3,30}$') &&
-    // owners can read their own pending page. Writes go through authenticated Cloud Functions.
-    match /businessPages/{pageId} {
-      allow get, list: if signedIn() &&
-        (resource.data.status == 'published' ||
-         resource.data.ownerUid == request.auth.uid || isAdmin());
-      allow create, update, delete: if false;
-    }
-
-    // Promotion records are private to their owner and administrators.
-    // Campaign creation, review and status transitions are server-controlled.
-    match /promotions/{campaignId} {
-      allow get, list: if signedIn() &&
-        (resource.data.ownerUid == request.auth.uid || isAdmin());
-      allow create, update, delete: if false;
-    }
-
-    // Payment records are written only by trusted Cloud Functions and Paystack webhook.
-    match /campaignPayments/{paymentId} {
-      allow get, list: if signedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
-      allow create, update, delete: if false;
-    }
-
-    // Ad events are written only by trusted callable functions; owners/admins can read their campaign metrics.
-    match /promotionEvents/{eventId} {
-      allow read: if signedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
-      allow create, update, delete: if false;
-    }
-
-    // Orders and payment history are private to the signed-in account owner.
-    // Only trusted backend/payment integrations may create or change financial records.
-    match /orders/{orderId} {
-      allow get, list: if signedIn() && resource.data.ownerUid == request.auth.uid;
-      allow create, update, delete: if false;
-    }
-
-    match /userNotifications/{notificationId} {
-      allow get, list: if signedIn() && resource.data.ownerUid == request.auth.uid;
-      allow create, delete: if false;
-      allow update: if signedIn() &&
-        resource.data.ownerUid == request.auth.uid &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) &&
-        request.resource.data.read is bool;
-    }
-
-    match /promotionNotifications/{notificationId} {
-      allow get, list: if signedIn() &&
-        (resource.data.ownerUid == request.auth.uid || isAdmin());
-      allow create, delete: if false;
-      allow update: if signedIn() &&
-        resource.data.ownerUid == request.auth.uid &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) &&
-        request.resource.data.read is bool;
-    }
-
-    // Page social data is accessed through trusted callable functions only.
-    match /pagePosts/{postId} {
-      allow read, write: if false;
-      match /{subcollection}/{itemId} { allow read, write: if false; }
-    }
-    match /pageFollows/{followId} { allow read, write: if false; }
-
-    match /reports/{reportId} {
-      allow create: if signedIn();
-      allow read, update, delete: if isAdmin();
-    }
-    match /adminNotifications/{notificationId} {
-      allow read, write: if isAdmin();
-    }
-  }
-}) &&
         request.resource.data.category is string && request.resource.data.country is string &&
         request.resource.data.keys().hasOnly(['ownerUid','name','username','category','description','country','contact','website','profilePhoto','coverPhoto','status','followers','following','createdAt','updatedAt']);
       allow update: if request.auth != null && resource.data.ownerUid == request.auth.uid &&
@@ -240,7 +170,7 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if request.auth != null && resource.data.followerUid == request.auth.uid;
     }
-    // Page-authored community posts. A post must name a Page owned by its author.
+    // Page-authored community posts must identify a Page owned by the author.
     match /pagePosts/{postId} {
       allow read: if request.auth != null;
       allow create: if request.auth != null &&
@@ -269,7 +199,6 @@ service cloud.firestore {
       }
     }
 
-    // VoxChat professional pages: published pages are visible to signed-in users;
     // owners can read their own pending page. Writes go through authenticated Cloud Functions.
     match /businessPages/{pageId} {
       allow get, list: if signedIn() &&

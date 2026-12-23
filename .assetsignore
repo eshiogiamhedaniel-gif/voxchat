@@ -11,13 +11,15 @@
 /wrangler.jsonc
 
 # Environment files, credentials, private keys and local secrets
-/.env
-/.env.*
-/*.env
-/*.env.*
-/*service-account*.json
-/*firebase-adminsdk*.json
-/*.pem
-/*.key
-/*.p12
-/*.pfx
+.env
+.env.*
+*.env
+*.env.*
+**/.env
+**/.env.*
+**/*service-account*.json
+**/*firebase-adminsdk*.json
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx

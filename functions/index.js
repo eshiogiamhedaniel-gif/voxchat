@@ -981,3 +981,45 @@ exports.endVideoLiveRoom = onCall({
   return {ok:true};
 });
 
+
+exports.notifyVideoCreatorFollowed = onDocumentCreated({region:REGION, document:'videoFollows/{followId}'}, async (event) => {
+  const d = event.data && event.data.data();
+  if (!d || !d.creatorUid || !d.followerUid || d.creatorUid === d.followerUid) return;
+  const follower = await db.doc('users/' + d.followerUid).get();
+  const actorName = text(follower.exists && (follower.data().name || follower.data().displayName), 80) || 'A VoxChat member';
+  await db.collection('userNotifications').add({
+    ownerUid:d.creatorUid, actorUid:d.followerUid, type:'new_follower',
+    title:'New follower', body:actorName + ' started following you.',
+    read:false, createdAt:FieldValue.serverTimestamp()
+  });
+});
+
+exports.notifyFollowersOfNewVideo = onDocumentCreated({region:REGION, document:'videoPosts/{postId}'}, async (event) => {
+  const d = event.data && event.data.data();
+  if (!d || !d.ownerUid) return;
+  const followers = await db.collection('videoFollows').where('creatorUid','==',d.ownerUid).limit(450).get();
+  if (followers.empty) return;
+  const batch = db.batch();
+  followers.docs.forEach(f => {
+    const ref = db.collection('userNotifications').doc();
+    batch.set(ref,{ownerUid:f.data().followerUid,actorUid:d.ownerUid,type:'new_video',
+      title:'New video',body:text(d.authorName || 'A creator',80) + ' posted a new video.',
+      videoId:event.params.postId,read:false,createdAt:FieldValue.serverTimestamp()});
+  });
+  await batch.commit();
+});
+
+exports.notifyFollowersOfLiveStream = onDocumentCreated({region:REGION, document:'videoLives/{roomId}'}, async (event) => {
+  const d = event.data && event.data.data();
+  if (!d || !d.hostUid || d.status !== 'live') return;
+  const followers = await db.collection('videoFollows').where('creatorUid','==',d.hostUid).limit(450).get();
+  if (followers.empty) return;
+  const batch = db.batch();
+  followers.docs.forEach(f => {
+    const ref = db.collection('userNotifications').doc();
+    batch.set(ref,{ownerUid:f.data().followerUid,actorUid:d.hostUid,type:'creator_live',
+      title:'Creator is live',body:text(d.hostName || 'A creator',80) + ' is live now: ' + text(d.title,100),
+      liveRoomId:event.params.roomId,read:false,createdAt:FieldValue.serverTimestamp()});
+  });
+  await batch.commit();
+});

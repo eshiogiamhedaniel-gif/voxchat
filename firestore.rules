@@ -268,8 +268,9 @@ service cloud.firestore {
     // Promotion records are private to their owner and administrators.
     // Campaign creation, review and status transitions are server-controlled.
     match /promotions/{campaignId} {
-      allow get, list: if signedIn() &&
-        (resource.data.ownerUid == request.auth.uid || isAdmin());
+      // Feed reads are limited to paid and approved campaigns; owners/admins retain private access.
+      allow get, list: if signedIn() && ((resource.data.status == 'approved' && resource.data.paymentStatus == 'paid')
+        || resource.data.ownerUid == request.auth.uid || isAdmin());
       allow create, update, delete: if false;
     }
 
@@ -351,11 +352,15 @@ service cloud.firestore {
     }
     match /videoLives/{roomId} {
       allow read: if signedIn();
-      // Live room documents are created only by the trusted Cloudflare setup callable.
-      allow create: if false;
+      // Peer-to-peer room metadata is client-created by the authenticated host.
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['hostUid','hostName','title','status','viewerCount','provider','createdAt'])
+        && request.resource.data.hostUid == request.auth.uid && request.resource.data.status == 'live'
+        && request.resource.data.provider == 'firestore-webrtc-v1' && request.resource.data.title is string
+        && request.resource.data.title.size() <= 100 && request.resource.data.viewerCount == 0;
       allow update: if signedIn() && resource.data.hostUid == request.auth.uid
         && request.resource.data.hostUid == resource.data.hostUid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewerCount','status'])
+        && request.resource.data.viewerCount is int && request.resource.data.viewerCount >= 0
         && (request.resource.data.status == resource.data.status || request.resource.data.status == 'ended');
       allow delete: if false;
       match /viewers/{viewerUid} {
@@ -364,9 +369,13 @@ service cloud.firestore {
         }
         allow read: if signedIn();
         allow create: if signedIn() && viewerUid == request.auth.uid
-          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid','status','offer','createdAt'])
+          && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'joining'
+          && request.resource.data.offer.type == 'offer' && request.resource.data.offer.sdp is string
+          && request.resource.data.offer.sdp.size() <= 20000
           && get(/databases/$(database)/documents/videoLives/$(roomId)).data.status == 'live';
-        allow update: if liveHost() || (signedIn() && viewerUid == request.auth.uid);
+        allow update: if (liveHost() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer','status','updatedAt']))
+          || (signedIn() && viewerUid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']));
         allow delete: if signedIn() && (viewerUid == request.auth.uid || liveHost());
         match /viewerCandidates/{candidateId} {
           allow read: if liveHost() || (signedIn() && viewerUid == request.auth.uid);

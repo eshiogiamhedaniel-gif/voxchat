@@ -581,7 +581,8 @@ exports.startPromotionConversation = onCall({region: REGION, enforceAppCheck: fa
   const chatId = [senderNumber, ownerNumber].sort().join('_');
   const chatRef = db.doc('chats/' + chatId);
   const existing = await chatRef.get();
-  const participants = [senderNumber, ownerNumber];
+  const participants = existing.exists && Array.isArray(existing.data().participants)
+    ? existing.data().participants : [senderNumber, ownerNumber];
   await chatRef.set({
     participants,
     adLead: true,

@@ -38,7 +38,7 @@
 <div class="note">Your selected countries control where the advert can appear. Your total budget and duration set the campaign limit. Paid ads will only start after review and successful payment. Ads must stop when the approved budget is exhausted; automatic spend-based delivery needs the live ad-delivery service to be connected.</div>
 <h3 style="margin-top:20px">Your campaign drafts</h3><div id="drafts"><p class="muted">Sign in to load your campaigns.</p></div>
 <div id="campaignDetailPanel" class="draft" style="display:none;margin-top:16px"><div class="row" style="justify-content:space-between;align-items:center"><h3>Campaign details</h3><button type="button" class="btn alt" id="closeCampaignDetails">Close</button></div><div id="campaignDetailContent"></div></div>
-<div id="adminReviewPanel" style="display:none;margin-top:24px;border-top:1px solid #ffffff20;padding-top:16px"><h3 style="margin-top:22px">Admin approval queue</h3><p class="muted">Only administrators can approve or reject boosts and adverts after verified payment. Nothing appears publicly before approval.</p><button class="btn alt" id="refreshAdminQueue">Refresh approval queue</button><div id="adminQueue"><p class="muted">Checking administrator access…</p></div></div>
+<div id="adminReviewPanel" style="display:none;margin-top:24px;border-top:1px solid #ffffff20;padding-top:16px"><h3 style="margin-top:22px">Admin approval queue</h3><p class="muted">Only administrators can approve or reject boosts and adverts after verified payment. Nothing appears publicly before approval.</p><button class="btn alt" id="refreshAdminQueue">Refresh approval queue</button><div id="adminQueue"><p class="muted">Checking administrator access…</p></div><h3 style="margin-top:20px">Business page review queue</h3><button type="button" class="btn alt" id="refreshBusinessQueue">Refresh business pages</button><div id="adminBusinessQueue"><p class="muted">Checking business review access…</p></div></div>
 </section>
 <section id="insights" class="card pane" style="display:none"><h3>📊 Insights</h3><p class="muted">Your saved campaign workspace overview.</p><div class="grid"><div class="tile"><b id="draftCount">0</b><small>Campaigns</small></div><div class="tile"><b id="bizStatus">Not set up</b><small>Business page</small></div><div class="tile"><b id="totalImpressions">0</b><small>Total impressions</small></div><div class="tile"><b id="totalClicks">0</b><small>Total clicks</small></div></div><div class="note">Reach, impressions, clicks, follows and ad spend will appear here after a live advertising service is connected. Drafts are not counted as ad results.</div></section>
 <section id="notifications" class="card pane" style="display:none"><h3>🔔 Promotion notifications</h3><p class="muted">Choose whether VoxChat should alert you about promotion activity when the notification service is connected.</p><label style="display:flex;gap:10px;align-items:center"><input id="promoNotify" type="checkbox" style="width:auto"> Notify me about campaign reviews, results and billing</label><button class="btn" id="saveNotify" style="margin-top:12px">Save preference</button><div class="result" id="notifyResult"></div><div class="note">Review updates are loaded from your VoxChat account when the notification backend is deployed.</div><p id="promotionUnread" class="muted">Notifications will appear here.</p><div id="promotionNotificationList"></div><h3 style="margin-top:20px">Activity notifications</h3><div id="socialNotificationList"><p class="muted">Status reactions and replies will appear here.</p></div></section>
@@ -95,6 +95,7 @@ const initializeCampaignPayment=httpsCallable(functions,'initializeCampaignPayme
 const getPendingPromotions=httpsCallable(functions,'getPendingPromotions');
 document.querySelectorAll('[data-budget]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-budget]').forEach(x=>x.classList.toggle('active',x===button));$('adBudget').value=button.dataset.budget;}));
 const reviewPromotion=httpsCallable(functions,'reviewPromotion');
+const reviewBusinessPage=httpsCallable(functions,'reviewBusinessPage');
 function notice(id,msg){const el=$(id);if(el){el.textContent=msg;el.style.display='block'}}
 function safe(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
 function explainServiceError(error){const code=error?.code||'';if(['functions/unavailable','functions/not-found','functions/unknown','functions/internal'].includes(code))return 'VoxChat backend is unavailable. Promotions, secure payments and admin approval require deployed Firebase Cloud Functions, which need the Blaze billing plan. No campaign has been approved or published.';if(code==='storage/quota-exceeded')return 'Firebase Storage requires the Blaze plan. Promotion image uploads are blocked on Spark.';if(code==='storage/unknown'||code==='storage/bucket-not-found')return 'Firebase Storage bucket is unavailable. If this project is on Spark, link Blaze to restore Storage access; otherwise check the bucket configuration.';if(code==='storage/unauthorized')return 'Firebase Storage rules denied this image upload. Publish storage.rules and check your sign-in.';return error?.message||'Unable to save. Please try again.';}\nfunction fail(id,error){notice(id,explainServiceError(error))}
@@ -172,6 +173,24 @@ $('refreshAdminQueue')?.addEventListener('click',loadAdminQueue);
 document.querySelector('[data-tab="ads"]')?.addEventListener('click',()=>{if($('adminReviewPanel')?.style.display!=='none')loadAdminQueue()});
 $('saveNotify')?.addEventListener('click',()=>{try{localStorage.setItem('vox_promotion_notifications', $('promoNotify').checked?'1':'0');notice('notifyResult','Notification preference saved on this device.')}catch(e){fail('notifyResult',e)}});
 try{$('promoNotify').checked=localStorage.getItem('vox_promotion_notifications')!=='0'}catch(e){}
+async function loadAdminBusinessQueue(){
+ const box=$('adminBusinessQueue');if(!box)return;
+ box.innerHTML='<p class="muted">Loading business pages awaiting review…</p>';
+ try{
+  const snap=await getDocs(query(collection(db,'businessPages'),where('status','==','pending_review'),limit(100)));
+  const rows=snap.docs.map(x=>({id:x.id,...x.data()}));
+  box.innerHTML=rows.length?rows.map(p=>'<div class="draft"><b>'+safe(p.name)+'</b> <span class="pill">'+safe(p.category)+'</span><p class="muted">Owner: '+safe(p.ownerUid)+' · '+safe(p.country)+'</p><p>'+safe(p.about||'')+'</p>'+(p.profilePhoto?'<img src="'+safe(p.profilePhoto)+'" alt="Business profile" style="width:64px;height:64px;object-fit:cover;border-radius:50%">':'')+(p.coverPhoto?'<img src="'+safe(p.coverPhoto)+'" alt="Business cover" style="display:block;max-width:100%;max-height:130px;border-radius:10px;margin-top:8px">':'')+'<div class="row" style="margin-top:10px"><button type="button" class="btn" data-business-publish="'+safe(p.ownerUid)+'">Publish</button><button type="button" class="btn alt" data-business-reject="'+safe(p.ownerUid)+'">Reject</button></div></div>').join(''):'<p class="muted">No business pages are waiting for review.</p>';
+  box.querySelectorAll('[data-business-publish]').forEach(b=>b.onclick=()=>decideBusinessPage(b.dataset.businessPublish,'published'));
+  box.querySelectorAll('[data-business-reject]').forEach(b=>b.onclick=()=>decideBusinessPage(b.dataset.businessReject,'rejected'));
+ }catch(e){box.textContent=explainServiceError(e)}
+}
+async function decideBusinessPage(ownerUid,decision){
+ const reason=decision==='rejected'?(prompt('Reason for requesting business page changes (optional):')||''):'';
+ if(decision==='rejected'&&!confirm('Reject this business page?'))return;
+ try{await reviewBusinessPage({ownerUid,decision,reason});await loadAdminBusinessQueue();alert(decision==='published'?'Business page published and now visible in the directory.':'Business page rejected. The owner will be notified.')}
+ catch(e){alert(explainServiceError(e))}
+}
+$('refreshBusinessQueue')?.addEventListener('click',loadAdminBusinessQueue);
 async function decideCampaign(campaignId,decision){
  const reason=decision==='rejected'?(prompt('Reason for rejecting this advert (optional):')||''):'';
  if(decision==='rejected'&&!confirm('Reject this boost/ad?'))return;
@@ -186,7 +205,7 @@ onAuthStateChanged(auth,async user=>{
  currentUser=user;
  if(!user){if(stopNotifications)stopNotifications();if(stopSocialNotifications)stopSocialNotifications();stopNotifications=null;stopSocialNotifications=null;notice('bizResult','Sign in to your VoxChat account to save business pages, submit campaigns and receive review notifications.');notice('adResult','Please sign in first.');return;}
  if(user){
-  try{const roleSnap=await getDoc(doc(db,'users',user.uid));if(roleSnap.exists()&&roleSnap.data().role==='admin'){$('adminReviewPanel').style.display='block';loadAdminQueue();}}
+  try{const roleSnap=await getDoc(doc(db,'users',user.uid));if(roleSnap.exists()&&roleSnap.data().role==='admin'){$('adminReviewPanel').style.display='block';loadAdminQueue();loadAdminBusinessQueue();}}
   catch(e){console.warn('Admin role check failed',e)}
  }
  if(!user){notice('bizResult','Sign in to your VoxChat account to save business pages, submit campaigns and receive review notifications.');notice('adResult','Please sign in first.');return}

@@ -1,5 +1,5 @@
 // VoxChat service worker v77: network-first navigations; cache failures must never reject a navigation.
-const CACHE='voxchat-v77';
+const CACHE='voxchat-v78';
 const SHELL=['./','index.html','chats.html','nav.js','manifest.json'];
 
 self.addEventListener('install',event=>{
@@ -40,12 +40,7 @@ self.addEventListener('fetch',event=>{
   event.respondWith((async()=>{
    try{
     const response=await fetch(request,{cache:'no-store'});
-    if(response&&response.ok){
-     try{
-      const cache=await caches.open(CACHE);
-      await cache.put(request,response.clone());
-     }catch(error){}
-    }
+    // Never cache HTML navigations: prevent stale auth-sensitive documents after deploys.
     return response;
    }catch(error){
     try{

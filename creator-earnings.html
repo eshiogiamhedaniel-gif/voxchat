@@ -1,31 +1,78 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101b2b"><title>Creator earnings · VoxChat</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px/1.5 Arial,sans-serif}.wrap{max-width:720px;margin:auto;padding:18px 14px 100px}.top{display:flex;align-items:center;gap:12px;margin:10px 0 18px}.top a{color:#fff;text-decoration:none;font-size:25px}.top h1{font-size:23px;margin:0}.card{background:#202c33;border:1px solid #ffffff12;border-radius:15px;padding:15px;margin:12px 0}.muted{color:#9aabb4}.hero{background:linear-gradient(130deg,#153f3a,#172b4b);padding:19px;border-radius:16px}.hero h2{margin:0 0 5px}.count{font-size:29px;font-weight:700;margin:6px 0}.bar{height:9px;background:#0d171d;border-radius:8px;overflow:hidden;margin:12px 0}.bar span{display:block;height:100%;background:#00a884;width:0}.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #ffffff12}.row:last-child{border:0}.pill{font-size:12px;background:#34444d;padding:4px 8px;border-radius:20px}.warn{color:#ffd18a}.small{font-size:12px;line-height:1.5}
+*{box-sizing:border-box}body{margin:0;background:#f0f2f5;color:#1c1e21;font:15px/1.5 Arial,sans-serif}.wrap{max-width:720px;margin:auto;padding:14px 12px 80px}.top{display:flex;align-items:center;gap:12px;margin:6px 0 16px}.top a{color:#1877f2;text-decoration:none;font-size:26px}.top h1{font-size:22px;margin:0}.card{background:#fff;border:1px solid #e4e6eb;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 1px 2px #0000000a}.muted{color:#65676b}.hero{background:linear-gradient(130deg,#075e54,#1877f2);color:#fff;padding:20px;border-radius:16px}.hero .muted{color:#e6f0ff}.hero h2{margin:0 0 5px}.count{font-size:30px;font-weight:700;margin:6px 0}.bar{height:10px;background:#ffffff55;border-radius:8px;overflow:hidden;margin:12px 0}.bar span{display:block;height:100%;background:#fff;width:0;transition:width .25s}.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #edf0f2}.row:last-child{border:0}.pill{font-size:12px;background:#e7f3ff;color:#1877f2;padding:4px 9px;border-radius:20px}.warn{color:#8a4b00}.small{font-size:12px;line-height:1.5}.btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:9px;background:#1877f2;color:white;font-weight:700;padding:11px 16px;text-decoration:none;cursor:pointer}.error{background:#fff4e5;color:#7a3e00;padding:12px;border-radius:10px}.loading{padding:18px;text-align:center}.hidden{display:none!important}.brand{color:#1877f2;font-weight:700}
 </style></head><body><main class="wrap">
 <header class="top"><a href="page.html">‹</a><h1>Creator earnings</h1></header>
+<section id="authCard" class="card hidden"><h2>Sign in to VoxChat</h2><p class="muted">Sign in to securely view your creator followers, earnings and payment history.</p><a class="btn" href="index.html">Sign in to VoxChat</a></section>
+<div id="loading" class="card loading">Loading your creator dashboard…</div>
+<div id="dashboard" class="hidden">
 <section class="hero"><h2>VoxChat Creator Programme</h2><p>Grow your genuine audience and unlock two creator earning streams.</p><div class="count" id="followers">Loading…</div><div class="muted">Current followers</div><div class="bar"><span id="progress"></span></div><p id="eligibility" class="small">Checking eligibility…</p></section>
-<section class="card"><h3>Eligibility</h3><div class="row"><span>Required followers</span><b>100,000</b></div><div class="row"><span>Your follower count</span><b id="verifiedCount">—</b></div><p class="muted small">Only genuine followers count. VoxChat may review suspicious, purchased or automated followers before approving monetization.</p></section>
+<section class="card"><h3>Eligibility</h3><div class="row"><span>Required followers</span><b>10,000</b></div><div class="row"><span>Your follower count</span><b id="verifiedCount">—</b></div><p class="muted small">Only genuine followers count. VoxChat may review suspicious, purchased or automated followers before approving monetization.</p></section>
 <section class="card"><h3>1. Fixed creator rewards</h3><p>Qualifying creators may receive fixed rewards under the reward schedule approved and published by VoxChat.</p><div class="row"><span>Pending fixed rewards</span><b id="fixedPending">₦0.00</b></div><div class="row"><span>Fixed rewards paid</span><b id="fixedPaid">₦0.00</b></div></section>
 <section class="card"><h3>2. Advertising revenue sharing</h3><p>Eligible creators may receive an agreed share of qualifying advertising revenue attributed to their content or Page.</p><div class="row"><span>Pending ad revenue share</span><b id="adPending">₦0.00</b></div><div class="row"><span>Ad revenue share paid</span><b id="adPaid">₦0.00</b></div></section>
 <section class="card"><h3>Total creator payments</h3><div class="row"><span>Total pending</span><b id="totalPending">₦0.00</b></div><div class="row"><span>Total paid</span><b id="totalPaid">₦0.00</b></div><div class="row"><span>Payment status</span><span class="pill" id="paymentStatus">No payment recorded</span></div></section>
 <section class="card"><h3>Payment history</h3><div id="history" class="muted">No payment history available.</div></section>
-<section class="card"><p class="warn small">Important: Reaching 100,000 followers makes an account eligible for review; it does not guarantee automatic payment. Reward amounts, ad-share percentage, qualifying ad rules, payout dates, identity checks and bank-transfer arrangements must be published and configured by VoxChat before real payouts begin. This dashboard does not promise or initiate a payment.</p></section>
+<section class="card"><p class="warn small">Important: Reaching 10,000 followers makes an account eligible for review; it does not guarantee automatic payment. Reward amounts, ad-share percentage, qualifying ad rules, payout dates, identity checks and bank-transfer arrangements must be published and configured by VoxChat before real payouts begin. This dashboard does not promise or initiate a payment.</p></section>
 <div id="status" class="muted small" aria-live="polite"></div>
+</div>
 </main><script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js';
+import {getFirestore,collection,doc,getDoc,getDocs,query,where,getCountFromServer} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUP6GYDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),fn=getFunctions(app,'europe-west1'),call=httpsCallable(fn,'getCreatorMonetization');
+const auth=getAuth(app),db=getFirestore(app),GOAL=10000;
+const $=id=>document.getElementById(id);
 const money=n=>'₦'+Number(n||0).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
-onAuthStateChanged(auth,async user=>{if(!user){document.getElementById('status').textContent='Sign in to VoxChat to view creator earnings.';return}
-try{const r=(await call({})).data;const f=Number(r.followers||0),goal=100000,eligible=f>=goal,w=r.wallet||{};
-document.getElementById('followers').textContent=f.toLocaleString('en-NG');document.getElementById('verifiedCount').textContent=f.toLocaleString('en-NG');document.getElementById('progress').style.width=Math.min(100,f/goal*100)+'%';
-document.getElementById('eligibility').textContent=eligible?'You have reached the follower threshold. Your account is eligible for monetization review.':'You need '+(goal-f).toLocaleString('en-NG')+' more followers to reach the monetization threshold.';
-document.getElementById('fixedPending').textContent=money(w.fixedPending);document.getElementById('fixedPaid').textContent=money(w.fixedPaid);document.getElementById('adPending').textContent=money(w.adSharePending);document.getElementById('adPaid').textContent=money(w.adSharePaid);
-document.getElementById('totalPending').textContent=money(Number(w.fixedPending||0)+Number(w.adSharePending||0));document.getElementById('totalPaid').textContent=money(Number(w.fixedPaid||0)+Number(w.adSharePaid||0));
-document.getElementById('paymentStatus').textContent=w.paymentStatus||'No payment recorded';
-const history=Array.isArray(w.history)?w.history:[];document.getElementById('history').innerHTML=history.length?history.slice(0,30).map(x=>'<div class="row"><span>'+String(x.description||'Creator payment').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'<br><small class="muted">'+(x.date?new Date(x.date).toLocaleDateString():'Date unavailable')+'</small></span><b>'+money(x.amount)+'</b></div>').join(''):'No payment history available.';
-}catch(e){document.getElementById('status').textContent=e.message||'Could not load creator earnings.'}});
+let currentUser=null,authReady=false,loadToken=0;
+function showOnly(which){$('authCard').classList.toggle('hidden',which!=='auth');$('dashboard').classList.toggle('hidden',which!=='dashboard');$('loading').classList.toggle('hidden',which!=='loading');}
+function safeText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function errorMessage(e){
+ const code=String(e?.code||'unknown').replace(/^firestore\//,'');
+ console.error('[VoxChat creator earnings] Firestore/Auth load failed:',{code,message:e?.message,error:e});
+ if(code==='permission-denied')return 'VoxChat could not read your creator data because Firestore denied access. Please contact support and share error code: '+code+'.';
+ if(code==='failed-precondition')return 'A Firestore query/index is not ready. Please contact support and share error code: '+code+'.';
+ if(code==='unavailable'||code==='deadline-exceeded')return 'Your connection to VoxChat is unavailable or too slow. Check your internet connection and retry. ('+code+')';
+ return 'We could not load creator earnings. Please retry. Error code: '+code+'.';
+}
+function withTimeout(promise,ms,label){return Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>{const e=new Error(label+' timed out after '+ms+'ms');e.code='deadline-exceeded';reject(e);},ms))]);}
+async function loadDashboard(user){
+ const token=++loadToken;showOnly('loading');$('loading').textContent='Loading your creator dashboard…';$('status').textContent='';
+ try{
+  const work=(async()=>{
+   const videoCountPromise=getCountFromServer(query(collection(db,'videoFollows'),where('creatorUid','==',user.uid)));
+   const pagesSnap=await getDocs(query(collection(db,'pageAccounts'),where('ownerUid','==',user.uid)));
+   const pageCountPromises=pagesSnap.docs.map(p=>getCountFromServer(query(collection(db,'pageAccountFollows'),where('pageId','==',p.id))));
+   const [videoCount,...pageCounts]=await Promise.all([videoCountPromise,...pageCountPromises]);
+   const followers=Math.max(Number(videoCount.data().count||0),pageCounts.reduce((sum,c)=>sum+Number(c.data().count||0),0));
+   const walletSnap=await getDoc(doc(db,'creatorWallets',user.uid));
+   return {followers,wallet:walletSnap.exists()?(walletSnap.data()||{}):{}};
+  })();
+  const data=await withTimeout(work,15000,'Creator dashboard request');
+  if(token!==loadToken||!currentUser||currentUser.uid!==user.uid)return;
+  const f=data.followers,w=data.wallet,eligible=f>=GOAL;
+  $('followers').textContent=f.toLocaleString('en-NG');$('verifiedCount').textContent=f.toLocaleString('en-NG');
+  $('progress').style.width=Math.min(100,f/GOAL*100)+'%';
+  $('eligibility').textContent=eligible?'You have reached 10,000 followers. Your account is eligible for monetization review.':'You need '+(GOAL-f).toLocaleString('en-NG')+' more followers to reach the 10,000-follower eligibility threshold.';
+  $('fixedPending').textContent=money(w.fixedPending);$('fixedPaid').textContent=money(w.fixedPaid);
+  $('adPending').textContent=money(w.adSharePending);$('adPaid').textContent=money(w.adSharePaid);
+  $('totalPending').textContent=money(Number(w.fixedPending||0)+Number(w.adSharePending||0));
+  $('totalPaid').textContent=money(Number(w.fixedPaid||0)+Number(w.adSharePaid||0));
+  $('paymentStatus').textContent=w.paymentStatus||'No payment recorded';
+  const history=Array.isArray(w.history)?w.history:[];
+  $('history').innerHTML=history.length?history.slice(0,30).map(x=>'<div class="row"><span>'+safeText(x.description||'Creator payment')+'<br><small class="muted">'+(x.date?new Date(x.date.toMillis?x.date.toMillis():x.date).toLocaleDateString():'Date unavailable')+'</small></span><b>'+money(x.amount)+'</b></div>').join(''):'No payment history available.';
+  showOnly('dashboard');
+ }catch(e){if(token!==loadToken)return;showOnly('dashboard');$('status').innerHTML='<div class="error">'+safeText(errorMessage(e))+'</div><button class="btn" id="retry" type="button">Retry</button>'; $('retry').addEventListener('click',()=>loadDashboard(user));}
+}
+function authTimeout(){const e=new Error('Firebase Auth state did not resolve in time');e.code='auth-timeout';return e;}
+let authTimer=setTimeout(()=>{if(!authReady){showOnly('auth');$('status').textContent='VoxChat could not confirm your sign-in session. Refresh the page or sign in again.';console.error('[VoxChat creator earnings] Auth state timeout',authTimeout());}},12000);
+onAuthStateChanged(auth,user=>{
+ authReady=true;clearTimeout(authTimer);currentUser=user||null;loadToken++;
+ if(!user){showOnly('auth');$('status').textContent='';return;}
+ loadDashboard(user);
+},error=>{
+ authReady=true;clearTimeout(authTimer);console.error('[VoxChat creator earnings] Auth observer error:',error?.code,error);
+ showOnly('auth');$('status').textContent='Could not verify your VoxChat sign-in. Please refresh and try again. Error code: '+(error?.code||'auth/unknown');
+});
+
 </script><script src="nav.js"></script></body></html>

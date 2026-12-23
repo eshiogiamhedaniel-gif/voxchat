@@ -6,10 +6,10 @@
 <div class="top"><a class="back" href="chats.html" aria-label="Back to chats">‹</a><div><h1>Professional dashboard</h1><p class="sub">Build your presence. Reach more people.</p></div></div>
 <section class="hero"><h2>Make your voice known worldwide 🌍</h2><p>Create a public business presence, prepare promotions, understand your audience and manage your advertising plans from VoxChat.</p></section>
 <div class="grid">
-<div class="tile"><div class="ico">📣</div><b>Promote your profile</b><small>Prepare a campaign to grow your audience.</small></div>
-<div class="tile"><div class="ico">🏪</div><b>Business presence</b><small>Showcase your business and contact details.</small></div>
-<div class="tile"><div class="ico">🎯</div><b>Audience targeting</b><small>Choose countries, interests and goals.</small></div>
-<div class="tile"><div class="ico">📈</div><b>Campaign insights</b><small>Keep track of saved promotion plans.</small></div>
+<button type="button" class="tile" data-open-tab="ads" data-promotion-type="profile" style="text-align:left;color:inherit;font:inherit;cursor:pointer"><div class="ico">📣</div><b>Promote your profile</b><small>Prepare a campaign to grow your audience.</small></button>
+<button type="button" class="tile" data-open-tab="business" style="text-align:left;color:inherit;font:inherit;cursor:pointer"><div class="ico">🏪</div><b>Business presence</b><small>Showcase your business and contact details.</small></button>
+<button type="button" class="tile" data-open-tab="ads" style="text-align:left;color:inherit;font:inherit;cursor:pointer"><div class="ico">🎯</div><b>Audience targeting</b><small>Choose countries, interests and goals.</small></button>
+<button type="button" class="tile" data-open-tab="insights" style="text-align:left;color:inherit;font:inherit;cursor:pointer"><div class="ico">📈</div><b>Campaign insights</b><small>Keep track of saved promotion plans.</small></button>
 </div>
 <nav class="tabs"><button class="active" data-tab="business">Business page</button><button data-tab="ads">Boost & Ads</button><button data-tab="insights">Insights</button><button data-tab="notifications">Notifications</button></nav>
 <section id="business" class="card pane"><h3>🏪 Create your business page</h3><p class="muted">Set up a public-facing business identity for customers to recognise and contact you.</p>
@@ -20,7 +20,7 @@
 <div class="field"><label for="bizLogoFile">Business profile photo</label><input id="bizLogoFile" type="file" accept="image/jpeg,image/png,image/webp"><input id="bizLogo" type="url" placeholder="Or paste a public image URL (optional)" style="margin-top:7px"><small class="muted">Choose a photo from your phone or paste an HTTPS image link. Maximum 5 MB.</small><img id="bizLogoPreview" alt="Profile photo preview" style="display:none;width:76px;height:76px;object-fit:cover;border-radius:50%;margin-top:9px"></div>
 <div class="field"><label for="bizCoverFile">Business cover photo</label><input id="bizCoverFile" type="file" accept="image/jpeg,image/png,image/webp"><input id="bizCover" type="url" placeholder="Or paste a public image URL (optional)" style="margin-top:7px"><small class="muted">Choose a cover image from your phone. Maximum 5 MB.</small><img id="bizCoverPreview" alt="Cover photo preview" style="display:none;width:100%;max-height:130px;object-fit:cover;border-radius:10px;margin-top:9px"></div>
 <div class="field"><label for="bizOffers">Products and services (one item per line)</label><textarea id="bizOffers" placeholder="Product or service name — short description"></textarea></div>
-<button class="btn" id="saveBusiness">Submit business page for review</button><div class="result" id="bizResult"></div><h3 style="margin-top:20px">Discover businesses</h3><div id="businessDirectory"><p class="muted">Sign in to view published businesses.</p></div>
+<button class="btn" id="saveBusiness">Submit business page for review</button><div class="result" id="bizResult"></div><button type="button" class="btn alt" id="promoteBusinessNow" style="margin-top:10px">Promote this business</button><h3 style="margin-top:20px">Discover businesses</h3><div id="businessDirectory"><p class="muted">Sign in to view published businesses.</p></div>
 </section>
 <section id="ads" class="card pane" style="display:none"><h3>🚀 Boost a profile or advertise</h3><p class="muted">Prepare a campaign to introduce your profile, post, product or service to a selected audience.</p>
 <div class="field"><label for="adName">Campaign name</label><input id="adName" placeholder="My worldwide launch"></div>
@@ -44,13 +44,25 @@
 <section id="notifications" class="card pane" style="display:none"><h3>🔔 Promotion notifications</h3><p class="muted">Choose whether VoxChat should alert you about promotion activity when the notification service is connected.</p><label style="display:flex;gap:10px;align-items:center"><input id="promoNotify" type="checkbox" style="width:auto"> Notify me about campaign reviews, results and billing</label><button class="btn" id="saveNotify" style="margin-top:12px">Save preference</button><div class="result" id="notifyResult"></div><div class="note">Review updates are loaded from your VoxChat account when the notification backend is deployed.</div><p id="promotionUnread" class="muted">Notifications will appear here.</p><div id="promotionNotificationList"></div><h3 style="margin-top:20px">Activity notifications</h3><div id="socialNotificationList"><p class="muted">Status reactions and replies will appear here.</p></div></section>
 </main>
 <script>
-(()=>{const $=id=>document.getElementById(id),key='vox_professional_workspace';let data={business:null,drafts:[],notify:true};try{data={...data,...JSON.parse(localStorage.getItem(key)||'{}')}}catch(e){}const save=()=>localStorage.setItem(key,JSON.stringify(data));function show(id,msg){$(id).textContent=msg;$(id).style.display='block'}function render(){ $('draftCount').textContent=data.drafts.length;$('bizStatus').textContent=data.business?'Saved':'Not set up';$('drafts').innerHTML=data.drafts.length?data.drafts.map((d,i)=>'<div class="draft"><b>'+safe(d.name)+'</b> <span class="pill">Draft · not live</span><p class="muted">'+safe(d.goal)+' · '+safe(d.country)+' · '+safe(d.budget+' '+d.currency+'/day')+' · '+d.days+' days</p><button class="btn alt" data-remove="'+i+'">Delete draft</button></div>').join(''):'<p class="muted">No campaign drafts yet.</p>';document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{data.drafts.splice(Number(b.dataset.remove),1);save();render()})}function safe(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.pane').forEach(x=>x.style.display=x.id===b.dataset.tab?'block':'none');if(b.dataset.tab==='insights')render();if(b.dataset.tab==='ads'){render();if($('adminReviewPanel').style.display!=='none')loadAdminQueue()}});
-$('saveBusiness').onclick=()=>{const name=$('bizName').value.trim();if(!name)return alert('Enter your business or creator name.');data.business={name,category:$('bizCategory').value,country:$('bizCountry').value.trim(),about:$('bizAbout').value.trim(),contact:$('bizContact').value.trim()};save();show('bizResult','Business page details saved on this device.');render()};
-$('saveAd').onclick=()=>{const name=$('adName').value.trim(),content=$('adContent').value.trim(),budget=Number($('adBudget').value);if(!name||!content||!budget||budget<1)return alert('Enter a campaign name, what you are promoting and a valid daily budget.');data.drafts.unshift({name,content,goal:$('adGoal').value,country:$('adCountry').value.trim()||'Worldwide',age:$('adAge').value,interests:$('adInterests').value.trim(),budget,currency:$('adCurrency').value,days:Number($('adDays').value),createdAt:Date.now()});save();show('adResult','Campaign draft saved. It has not been paid for or published.');render()};
-$('promoNotify').checked=data.notify!==false;$('saveNotify').onclick=()=>{data.notify=$('promoNotify').checked;save();show('notifyResult','Your notification preference is saved on this device.')};
-if(data.business){$('bizName').value=data.business.name||'';$('bizCategory').value=data.business.category||'Other';$('bizCountry').value=data.business.country||'';$('bizAbout').value=data.business.about||'';$('bizContact').value=data.business.contact||''}render();if(location.hash==='#ads')document.querySelector('[data-tab="ads"]').click();
-$('refreshAdminQueue')?.addEventListener('click',loadAdminQueue);if(location.hash==='#insights')document.querySelector('[data-tab="insights"]').click();if(location.hash==='#business')document.querySelector('[data-tab="business"]').click();
+(()=>{
+ const tabs=[...document.querySelectorAll('[data-tab]')];
+ function openTab(id){
+  const target=document.getElementById(id);
+  if(!target)return;
+  tabs.forEach(button=>button.classList.toggle('active',button.dataset.tab===id));
+  document.querySelectorAll('.pane').forEach(pane=>pane.style.display=pane.id===id?'block':'none');
+  if(id==='insights')document.getElementById('insights')?.scrollIntoView({block:'start',behavior:'smooth'});
+  if(id==='ads')document.getElementById('ads')?.scrollIntoView({block:'start',behavior:'smooth'});
+ }
+ tabs.forEach(button=>button.addEventListener('click',()=>openTab(button.dataset.tab)));
+ document.querySelectorAll('[data-open-tab]').forEach(tile=>tile.addEventListener('click',()=>{
+  const id=tile.dataset.openTab;
+  openTab(id);
+  if(id==='ads'&&tile.dataset.promotionType)document.getElementById('adType').value=tile.dataset.promotionType;
+  document.querySelector('.tabs')?.scrollIntoView({block:'start',behavior:'smooth'});
+ }));
+ const hash=location.hash.replace(/^#/,'');
+ if(['business','ads','insights','notifications'].includes(hash))openTab(hash);
 })();
 </script><script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
@@ -62,6 +74,7 @@ const config={apiKey:'AIzaSyDrXDoTsRUP6GYDmAdUuVEWy2igDbcL29g',authDomain:'voxch
 const app=initializeApp(config),auth=getAuth(app),db=getFirestore(app),functions=getFunctions(app,'europe-west1'),storage=getStorage(app);
 const $=id=>document.getElementById(id);let currentUser=null,stopNotifications=null,stopSocialNotifications=null,promoUnreadCount=0,socialUnreadCount=0,firstSocialSnapshot=true;
 const saveBusinessPage=httpsCallable(functions,'saveBusinessPage');
+const savePromotionPreference=httpsCallable(functions,'savePromotionPreference');
 const countryCodes='AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
 const displayNames=new Intl.DisplayNames(['en'],{type:'region'});
 const countrySelect=$('adCountry');
@@ -142,6 +155,7 @@ function renderPromotions(rows){
    '</div></div>';
  }).join(''):'<p class="muted">No campaigns submitted yet.</p>';
  $('draftCount').textContent=rows.length;
+ if($('bizStatus')&&$('bizStatus').textContent==='Not set up')$('bizStatus').textContent='Not submitted';
  el.querySelectorAll('[data-details]').forEach(b=>b.onclick=()=>showCampaignDetails(rows.find(x=>x.id===b.dataset.details)));
  el.querySelectorAll('[data-promote]').forEach(b=>b.onclick=()=>prefillPromotion(rows.find(x=>x.id===b.dataset.promote)));
  el.querySelectorAll('[data-pay]').forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent='Opening secure checkout…';try{const result=await initializeCampaignPayment({campaignId:b.dataset.pay});if(!result.data?.authorizationUrl)throw new Error('Paystack did not return a checkout link.');location.href=result.data.authorizationUrl}catch(e){b.disabled=false;b.textContent='Try payment again';alert(explainServiceError(e))}});
@@ -167,6 +181,7 @@ function renderSocialNotifications(rows){const el=$('socialNotificationList');if
 function renderBusinessDirectory(rows){const el=$('businessDirectory');if(!el)return;el.innerHTML=rows.length?rows.map(d=>'<div class="draft">'+(d.profilePhoto?'<img src="'+safe(d.profilePhoto)+'" alt="" style="width:54px;height:54px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:9px">':'')+'<b>'+safe(d.name)+'</b> <span class="pill">'+safe(d.category)+'</span><p class="muted">'+safe(d.country)+' · '+safe(d.about)+'</p>'+(d.publicContact?'<p>'+safe(d.publicContact)+'</p>':'')+'<p><a style="color:#69d9c1" href="business.html?uid='+encodeURIComponent(d.ownerUid)+'">View public page</a></p></div>').join(''):'<p class="muted">No published business pages yet.</p>'}
 onAuthStateChanged(auth,async user=>{
  currentUser=user;
+ if(!user){if(stopNotifications)stopNotifications();if(stopSocialNotifications)stopSocialNotifications();stopNotifications=null;stopSocialNotifications=null;return;}
  if(user){
   try{const roleSnap=await getDoc(doc(db,'users',user.uid));if(roleSnap.exists()&&roleSnap.data().role==='admin'){$('adminReviewPanel').style.display='block';loadAdminQueue();}}
   catch(e){console.warn('Admin role check failed',e)}
@@ -197,8 +212,10 @@ onAuthStateChanged(auth,async user=>{
   },err=>{const el=$('socialNotificationList');if(el)el.textContent='Activity notifications unavailable: '+err.message});
  }catch(e){notice('bizResult','Could not load your professional account: '+e.message)}
 });
+$('promoteBusinessNow').onclick=()=>{ $('adType').value='business';$('adName').value=$('bizName').value.trim()?$('bizName').value.trim()+' promotion':'';$('adContent').value=$('bizAbout').value.trim();$('adDestination').value=$('bizContact').value.trim().startsWith('https://')?$('bizContact').value.trim():'';document.querySelector('[data-tab="ads"]').click();$('adName').scrollIntoView({behavior:'smooth',block:'center'});};
 $('saveBusiness').onclick=async()=>{
  if(!currentUser)return notice('bizResult','Sign in first to save your business page.');
+ if(!$('bizName').value.trim()||!$('bizCountry').value.trim())return notice('bizResult','Enter your business name and country before submitting.');
  const btn=$('saveBusiness');btn.disabled=true;
  try{notice('bizResult','Uploading photos…');const profilePhoto=await uploadBusinessPhoto('bizLogoFile','businessMedia/profile',$('bizLogo').value);const coverPhoto=await uploadBusinessPhoto('bizCoverFile','businessMedia/cover',$('bizCover').value);$('bizLogo').value=profilePhoto;$('bizCover').value=coverPhoto;const result=await saveBusinessPage({name:$('bizName').value,category:$('bizCategory').value,country:$('bizCountry').value,about:$('bizAbout').value,contact:$('bizContact').value,profilePhoto,coverPhoto,productsServices:$('bizOffers').value.split('\n').map(x=>x.trim()).filter(Boolean).slice(0,20)});$('bizLogoFile').value='';$('bizCoverFile').value='';notice('bizResult',result.data.message+' Status: '+result.data.status+'.');$('bizStatus').textContent=result.data.status}
  catch(e){fail('bizResult',e)}finally{btn.disabled=false}

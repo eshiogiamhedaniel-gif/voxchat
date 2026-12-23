@@ -464,8 +464,10 @@ service cloud.firestore {
         allow create: if signedIn() && viewerUid == request.auth.uid
           && request.resource.data.keys().hasOnly(['uid','status','offer','createdAt'])
           && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'joining'
+          && request.resource.data.createdAt is int
+          && request.resource.data.offer.keys().hasOnly(['type','sdp'])
           && request.resource.data.offer.type == 'offer' && request.resource.data.offer.sdp is string
-          && request.resource.data.offer.sdp.size() <= 20000
+          && request.resource.data.offer.sdp.size() > 0 && request.resource.data.offer.sdp.size() <= 20000
           && get(/databases/$(database)/documents/videoLives/$(roomId)).data.status == 'live';
         allow update: if liveHost()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer','status','updatedAt'])

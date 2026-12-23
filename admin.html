@@ -42,7 +42,7 @@ function render(){
  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=async()=>{tab=b.dataset.tab;if(tab==='audit')await loadAudit();render()});
  const input=$('search');if(input)input.oninput=()=>{search=input.value;render();const n=$('search');n.focus();n.setSelectionRange(search.length,search.length)};
  document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>perform(b.dataset.action,b.dataset.id));
- const refresh=$('refreshAudit');if(refresh)refresh.onclick=loadAudit;
+ const refresh=$('refreshAudit');if(refresh)refresh.onclick=async()=>{await loadAudit();render()};
 }
 async function loadAudit(){try{const r=await auditCall({});audit=r.data.events||[];}catch(e){console.error(e);alert('Could not load the admin audit log.');}}
 async function perform(action,id){

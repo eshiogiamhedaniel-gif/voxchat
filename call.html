@@ -418,13 +418,22 @@ async function start(user,version=callAuthVersion){
  }
 }
 async function finish(send=true,status='ended',redirect=true){
- if(ended)return;ended=true;stopCallListeners();
+ if(ended)return;
+ ended=true;
+ const finishingVersion=callAuthVersion,finishingUid=callUserUid;
+ const finishingRoom=room,finishingStream=localStream,finishingPc=pc;
+ stopCallListeners();
  stopRing();clearInterval(timer);clearTimeout(ringTimeout);muted=true;
- stopTranscription()
- if(send&&room&&callUserUid===auth.currentUser?.uid)try{await updateDoc(doc(db,'calls',room),{status})}catch(e){}
- localStream&&localStream.getTracks().forEach(t=>t.stop());
- pc&&pc.close();
- if(redirect)setTimeout(()=>location.href='calls.html',status=='missed'?1200:0);
+ stopTranscription();
+ if(send&&finishingRoom&&finishingUid&&auth.currentUser?.uid===finishingUid){
+  try{await updateDoc(doc(db,'calls',finishingRoom),{status})}catch(e){}
+ }
+ finishingStream?.getTracks().forEach(t=>t.stop());
+ finishingPc?.close();
+ if(localStream===finishingStream)localStream=null;
+ if(pc===finishingPc){pc=null;videoSender=null}
+ if(redirect&&callSessionCurrent(finishingVersion,finishingUid))
+  setTimeout(()=>{if(callSessionCurrent(finishingVersion,finishingUid))location.href='calls.html'},status=='missed'?1200:0);
 }
 $('end').onclick=()=>finish(true,'ended');
 $('mute').onclick=()=>{

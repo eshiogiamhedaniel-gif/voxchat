@@ -47,9 +47,11 @@ function unlockAudio(){
   if(audioCtx.state=='suspended')audioCtx.resume();
  }catch(e){}
 }
-window.testRing=()=>{unlockAudio();startRing();alert('Ringtone ready 🔊');setTimeout(stopRing,2500)};
+window.testRing=()=>{if(localStorage.getItem('vox_call_sound')==='off'){alert('Incoming call ringtone is turned off in Settings.');return;}unlockAudio();startRing();alert('Ringtone ready 🔊');setTimeout(stopRing,2500)};
 function startRing(){
- stopRing();unlockAudio();
+ stopRing();
+ if(localStorage.getItem('vox_call_sound')==='off'){document.title='VoxChat Calls';return;}
+ unlockAudio();
  try{
   osc=audioCtx.createOscillator();gain=audioCtx.createGain();
   osc.type='sine';osc.frequency.value=523.25;gain.gain.value=0;

@@ -138,6 +138,8 @@ service cloud.firestore {
       allow create: if request.auth != null &&
         request.resource.data.ownerUid == request.auth.uid &&
         request.resource.data.status == 'active' &&
+        getAfter(/databases/$(database)/documents/pageUsernames/$(request.resource.data.username)).data.pageId == pageId &&
+        getAfter(/databases/$(database)/documents/pageUsernames/$(request.resource.data.username)).data.ownerUid == request.auth.uid &&
         request.resource.data.followers == 0 &&
         request.resource.data.following == 0 &&
         request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80 &&
@@ -223,7 +225,9 @@ service cloud.firestore {
       allow get: if request.auth != null;
       allow list: if false;
       allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid &&
-        request.resource.data.username == username && request.resource.data.pageId is string;
+        request.resource.data.username == username && request.resource.data.pageId is string &&
+        getAfter(/databases/$(database)/documents/pageAccounts/$(request.resource.data.pageId)).data.ownerUid == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/pageAccounts/$(request.resource.data.pageId)).data.username == username;
       allow update, delete: if false;
     }
     match /pageAccountFollows/{followId} {
@@ -242,7 +246,9 @@ service cloud.firestore {
       allow create: if request.auth != null &&
         request.resource.data.pageOwnerUid == request.auth.uid &&
         get(/databases/$(database)/documents/pageAccounts/$(request.resource.data.pageId)).data.ownerUid == request.auth.uid &&
-        request.resource.data.authorName is string && request.resource.data.content is string &&
+        request.resource.data.authorName == get(/databases/$(database)/documents/pageAccounts/$(request.resource.data.pageId)).data.name &&
+        request.resource.data.pageUsername == get(/databases/$(database)/documents/pageAccounts/$(request.resource.data.pageId)).data.username &&
+        request.resource.data.content is string &&
         request.resource.data.content.size() <= 3000 &&
         request.resource.data.mediaItems is list && request.resource.data.mediaItems.size() <= 5;
       allow update: if request.auth != null && resource.data.pageOwnerUid == request.auth.uid &&

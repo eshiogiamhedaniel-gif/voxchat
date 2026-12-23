@@ -31,21 +31,36 @@ const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDo
 const auth=getAuth(app),db=getFirestore(app),storage=getStorage(app),functions=getFunctions(app,'europe-west1'),$=id=>document.getElementById(id);let current=null,profile={},phone='',avatarUrl='',confirmation=null,recaptcha=null;
 const clean=p=>{const digits=String(p||'').replace(/\D/g,'');return digits.startsWith('0')?'234'+digits.slice(1):digits};
 function showPhoto(url,name){if(url){$('avatar').src=url;$('avatar').style.background='transparent'}else{$('avatar').removeAttribute('src');$('avatar').style.background='linear-gradient(135deg,#7047ff,#00a884)';$('avatar').alt=(name||'V').charAt(0).toUpperCase()}}
+let profileAuthVersion=0;
 onAuthStateChanged(auth,async user=>{
- current=user;if(!user){$('name').textContent='Not signed in';$('status').innerHTML='<a href="index.html" style="color:#00a884">Sign in to VoxChat</a>';return;}
- try{
- const owner=user.uid==='YM1u3kd2duUpvyRFUAsZR4uk1Mi2';
- if(owner){try{await httpsCallable(functions,'claimInitialSuperAdmin')({});}catch(e){console.warn('Admin setup:',e.message)}}
- const s=await getDoc(doc(db,'users',user.uid));profile=s.exists()?s.data():{};
- if(!profile.number&&!profile.phone&&!profile.phoneNumber){const q=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));if(!q.empty)profile={...profile,...q.docs[0].data()};}
- phone=clean(profile.number||profile.phone||profile.phoneNumber||user.phoneNumber||(localStorage.getItem('voxuid')===user.uid?localStorage.getItem('voxnumber'):''));
- if(phone){const p=await getDoc(doc(db,'users',phone));if(p.exists())profile={...profile,...p.data()};}
- if(owner||profile.isAdmin===true||profile.isSuperAdmin===true||profile.role==='admin'||profile.role==='super_admin')$('adminAccessCard').style.display='block';
- const name=profile.name||user.displayName||'VoxChat user';avatarUrl=profile.photoURL||profile.avatarUrl||'';$('verifyPhone').textContent=profile.phoneVerified?'Phone number verified ✓':'Verify phone by SMS';$('verifyPhone').disabled=!!profile.phoneVerified;
- $('name').textContent=name;showPhoto(avatarUrl,name);$('status').textContent='Your VoxChat account';$('phone').textContent=phone?'+'+phone:'Not set';$('email').textContent=user.email||'Not available';$('accountStatus').textContent=profile.status||'active';
- $('newName').value=name;$('about').value=profile.about||'';localStorage.setItem('voxuid',user.uid);if(phone)localStorage.setItem('voxnumber',phone);localStorage.setItem('voxname',name);
- }catch(e){$('status').textContent='Could not load profile: '+e.message;}
-});
+  const version=++profileAuthVersion;
+  current=user;profile={};phone='';avatarUrl='';
+  $('adminAccessCard').style.display='none';
+  if(!user){$('name').textContent='Not signed in';$('status').innerHTML='<a href="index.html" style="color:#00a884">Sign in to VoxChat</a>';return;}
+  $('status').textContent='Loading your VoxChat profile…';
+  const stillCurrent=()=>version===profileAuthVersion&&auth.currentUser?.uid===user.uid;
+  try{
+   const owner=user.uid==='YM1u3kd2duUpvyRFUAsZR4uk1Mi2';
+   if(owner){try{await httpsCallable(functions,'claimInitialSuperAdmin')({});}catch(e){console.warn('Admin setup:',e.message)}}
+   if(!stillCurrent())return;
+   const snap=await getDoc(doc(db,'users',user.uid));
+   if(!stillCurrent())return;
+   profile=snap.exists()?snap.data():{};
+   if(!profile.number&&!profile.phone&&!profile.phoneNumber){
+    const q=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));
+    if(!stillCurrent())return;
+    if(!q.empty)profile={...profile,...q.docs[0].data()};
+   }
+   phone=clean(profile.number||profile.phone||profile.phoneNumber||user.phoneNumber||(localStorage.getItem('voxuid')===user.uid?localStorage.getItem('voxnumber'):''));
+   if(phone){const p=await getDoc(doc(db,'users',phone));if(!stillCurrent())return;if(p.exists())profile={...profile,...p.data()};}
+   if(!stillCurrent())return;
+   if(owner||profile.isAdmin===true||profile.isSuperAdmin===true||profile.role==='admin'||profile.role==='super_admin')$('adminAccessCard').style.display='block';
+   const name=profile.name||user.displayName||'VoxChat user';avatarUrl=profile.photoURL||profile.avatarUrl||'';
+   $('verifyPhone').textContent=profile.phoneVerified?'Phone number verified ✓':'Verify phone by SMS';$('verifyPhone').disabled=!!profile.phoneVerified;
+   $('name').textContent=name;showPhoto(avatarUrl,name);$('status').textContent='Your VoxChat account';$('phone').textContent=phone?'+'+phone:'Not set';$('email').textContent=user.email||'Not available';$('accountStatus').textContent=profile.status||'active';
+   $('newName').value=name;$('about').value=profile.about||'';localStorage.setItem('voxuid',user.uid);if(phone)localStorage.setItem('voxnumber',phone);localStorage.setItem('voxname',name);
+  }catch(e){if(stillCurrent())$('status').textContent='Could not load profile: '+e.message;}
+ });
 $('photoInput').onchange=async e=>{
  const file=e.target.files?.[0];if(!file)return;if(!current)return alert('Sign in first.');
  if(!['image/jpeg','image/png','image/webp'].includes(file.type))return alert('Choose a JPG, PNG or WebP image.');

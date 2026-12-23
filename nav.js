@@ -74,8 +74,13 @@ async function notify(title,body,url,kind='message'){
  if(localStorage.getItem(kind==='call'?'vox_call_notifications':'vox_message_notifications')==='off')return;
  if(kind==='call')voxTone('call');else voxTone('message');
  if(!('Notification' in window)||Notification.permission!=='granted')return;
- try{const reg=await navigator.serviceWorker.ready;await reg.showNotification(title,{body,tag:kind==='call'?'vox-call-'+Date.now():undefined,data:{url},vibrate:[200,100,200],renotify:true})}
- catch(e){try{new Notification(title,{body})}catch(_){}}
+ const options={body,tag:kind==='call'?'vox-call-'+Date.now():undefined,data:{url},vibrate:[200,100,200],renotify:true};
+ try{
+  // Do not wait on navigator.serviceWorker.ready: it can remain pending when the app worker is unregistered.
+  const reg='serviceWorker' in navigator?await navigator.serviceWorker.getRegistration():null;
+  if(reg?.active){await reg.showNotification(title,options);return;}
+ }catch(e){}
+ try{new Notification(title,{body})}catch(e){}
 }
 
 // Start background notifications after the page has rendered, so they do not delay opening VoxChat.

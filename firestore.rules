@@ -433,8 +433,7 @@ service cloud.firestore {
     }
     function validIceCandidate(candidateData) {
       return candidateData.keys().hasOnly(['candidate','sdpMid','sdpMLineIndex','usernameFragment']) &&
-        candidateData.candidate is string && candidateData.candidate.size() > 0 &&
-        candidateData.candidate.size() <= 4096 &&
+        candidateData.candidate is string && candidateData.candidate.size() <= 4096 &&
         (!('sdpMid' in candidateData) || candidateData.sdpMid == null ||
           (candidateData.sdpMid is string && candidateData.sdpMid.size() <= 128)) &&
         (!('sdpMLineIndex' in candidateData) || candidateData.sdpMLineIndex == null ||

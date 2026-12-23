@@ -142,7 +142,8 @@ function draw(){
  <p id="debug">${esc(debugMsg)}</p>
  <button class="btn" onclick="testRing()">🔊 Enable ringtone</button>
  <h3 id="fav">Favorites</h3>${fav}<h3>Recent</h3>${rec}`;}
-function showIncoming(found){
+function showIncoming(found,version=callsAuthVersion){
+ const isCurrent=()=>version===callsAuthVersion&&!!user&&auth.currentUser?.uid===user.uid;
  const box=$('incoming');
  if(currentCall==found.id&&box.style.display=='block')return;
  currentCall=found.id;
@@ -157,10 +158,10 @@ function showIncoming(found){
  <button class="btn danger" id="reject">❌ Reject</button>
  <button class="btn" id="accept">✅ Accept</button>`;
  startRing();
- $('accept').onclick=()=>{stopRing();currentCall=null;
+ $('accept').onclick=()=>{if(!isCurrent())return;stopRing();currentCall=null;
   location.href='call.html?from='+clean(found.caller)+'&type='+(found.type||'voice')};
- $('reject').onclick=async()=>{stopRing();currentCall=null;box.style.display='none';
-  try{await updateDoc(doc(db,'calls',found.id),{status:'ended'})}catch(e){}};
+ $('reject').onclick=async()=>{if(!isCurrent())return;stopRing();currentCall=null;box.style.display='none';
+  try{if(isCurrent())await updateDoc(doc(db,'calls',found.id),{status:'ended'})}catch(e){}};
 }
 function listen(version=callsAuthVersion){
  debugMsg='👂 Listening for incoming call to +'+myPhone;
@@ -175,7 +176,7 @@ function listen(version=callsAuthVersion){
   recent=[...recent.filter(c=>clean(c.caller)==myPhone),...mine]
    .sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));draw();
   if(!found){$('incoming').style.display='none';currentCall=null;stopRing();return;}
-  showIncoming(found);
+  showIncoming(found,version);
  },e=>{if(version!==callsAuthVersion)return;debugMsg='❌ Listener error: '+e.message;draw();alert(debugMsg)}));
  callsUnsubs.push(onSnapshot(query(collection(db,'calls'),where('caller','==',myPhone)),s=>{
   if(version!==callsAuthVersion)return;

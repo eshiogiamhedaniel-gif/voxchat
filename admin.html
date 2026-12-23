@@ -51,7 +51,7 @@ async function perform(action,id){
  try{await act({action,id});await refreshData();if(tab==='audit')await loadAudit();render();}
  catch(e){alert(e.message||'The admin action failed.');}
 }
-async function refreshData(){const r=await dashboard({});data=r.data;}
+async function refreshData(){const r=await dashboard({timezoneOffsetMinutes:new Date().getTimezoneOffset()});data=r.data;}
 onAuthStateChanged(auth,async user=>{
  if(!user){denied('You must sign in to VoxChat before opening the admin dashboard.');return;}
  try{

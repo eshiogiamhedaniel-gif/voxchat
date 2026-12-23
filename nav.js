@@ -24,7 +24,10 @@
  try{
   if('serviceWorker' in navigator){
    const registrations=await navigator.serviceWorker.getRegistrations();
-   await Promise.all(registrations.map(registration=>registration.unregister().catch(()=>false)));
+   await Promise.all(registrations.filter(registration=>{
+    const worker=registration.active||registration.waiting||registration.installing;
+    return !!worker&&new URL(worker.scriptURL).pathname.endsWith('/sw.js');
+   }).map(registration=>registration.unregister().catch(()=>false)));
   }
   if('caches' in window){
    const keys=await caches.keys();

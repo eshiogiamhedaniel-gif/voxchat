@@ -332,19 +332,19 @@ async function ask(question,file,box){
  throw new Error('VoxChat AI could not get a response. '+(lastError||'Check your internet connection and API key.'));
 }
 let isGenerating=false,activeController=null,userStopped=false;
-async function send(retryQuestion=null,retryFile=null){
+async function send(retryQuestion=null,retryFile=null,retrying=false){
  if(isGenerating)return;
  const file=retryQuestion!==null?retryFile:selected;let question=retryQuestion!==null?retryQuestion:q.value.trim();
  if(!question&&!file)return;
  if(!question)question='Explain this file with full details';
  isGenerating=true;userStopped=false;const sendBtn=document.getElementById('send');sendBtn.disabled=false;sendBtn.textContent='■';sendBtn.title='Stop generating';
  q.value='';selected=null;fileInput.value='';q.placeholder='Ask VoxChat AI...';
- add(question,'me',file);rememberMessage('user',question);
+ if(!retrying){add(question,'me',file);rememberMessage('user',question);}
  const box=add('⚡ Connecting to VoxChat AI…','ai');
  try{const a=await ask(question,file,box);renderMarkdown(box,a);rememberMessage('ai',a)}
  catch(e){
   box.textContent=(userStopped?'⏹ ':'❌ ')+e.message;
-  if(!userStopped){const retry=document.createElement('button');retry.type='button';retry.className='speak-btn';retry.textContent='↻ Try again';retry.onclick=()=>send(question,file);box.appendChild(retry);}
+  if(!userStopped){const retry=document.createElement('button');retry.type='button';retry.className='speak-btn';retry.textContent='↻ Try again';retry.onclick=()=>send(question,file,true);box.appendChild(retry);}
  }
  finally{isGenerating=false;activeController=null;userStopped=false;sendBtn.disabled=false;sendBtn.textContent='➤';sendBtn.title='Send message'}
  scrollTo(0,document.body.scrollHeight);

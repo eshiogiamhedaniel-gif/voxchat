@@ -268,9 +268,8 @@ service cloud.firestore {
     // Promotion records are private to their owner and administrators.
     // Campaign creation, review and status transitions are server-controlled.
     match /promotions/{campaignId} {
-      // Feed reads are limited to paid and approved campaigns; owners/admins retain private access.
-      allow get, list: if signedIn() && ((resource.data.status == 'approved' && resource.data.paymentStatus == 'paid')
-        || resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow get, list: if signedIn() &&
+        (resource.data.ownerUid == request.auth.uid || isAdmin());
       allow create, update, delete: if false;
     }
 

@@ -80,8 +80,9 @@ exports.adminDashboardData = onCall({region: REGION, enforceAppCheck: false}, as
     .filter(d => d.uid && d.id === d.uid);
   const toMillis = v => v && typeof v.toMillis === 'function' ? v.toMillis() :
     (typeof v === 'number' ? v : (typeof v === 'string' ? Date.parse(v) || 0 : 0));
-  const today = new Date();
-  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const offsetMinutes = Number(request.data && request.data.timezoneOffsetMinutes || 0);
+  const localNow = new Date(Date.now() - offsetMinutes * 60000);
+  const start = Date.UTC(localNow.getUTCFullYear(),localNow.getUTCMonth(),localNow.getUTCDate()) + offsetMinutes * 60000;
   const end = start + 86400000;
   const hasCreatedAt = users.some(u => u.createdAt !== undefined && u.createdAt !== null);
   const newUsersToday = hasCreatedAt ? users.filter(u => {

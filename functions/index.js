@@ -1169,7 +1169,6 @@ exports.notifyFollowersOfLiveStream = onDocumentCreated({region:REGION, document
 // Page tools: secure inbox, automatic replies, scheduled publishing, reviews and staff roles.
 const {onSchedule} = require('firebase-functions/v2/scheduler');
 
-exports.updatePageAccount = exports.updatePageAccount; // Preserve the existing callable export.
 exports.updatePageAccountDetails = onCall({region:REGION, enforceAppCheck:false}, async request => {
   const uid=signedIn(request), pageId=required(request.data?.pageId,'Page ID',140), d=request.data||{};
   const ref=db.doc('pageAccounts/'+pageId), snap=await ref.get();
@@ -1236,9 +1235,9 @@ exports.getPageInbox = onCall({region:REGION,enforceAppCheck:false}, async reque
     if(!p.exists) throw new HttpsError('not-found','Page not found.');
     if(p.data().ownerUid===uid) q=db.collection('pageConversations').where('pageId','==',pageId).limit(100);
     else q=db.collection('pageConversations').where('pageId','==',pageId).where('customerUid','==',uid).limit(100);
-  } else q=db.collection('pageConversations').where('customerUid','==',uid).limit(100);
+  } else q=db.collection('pageConversations').limit(100);
   const snap=await q.get();
-  const rows=snap.docs.map(d=>({id:d.id,...d.data(),lastMessageAt:d.data().lastMessageAt?.toMillis?.()||0}));
+  const rows=snap.docs.map(d=>({id:d.id,...d.data(),lastMessageAt:d.data().lastMessageAt?.toMillis?.()||0})).filter(c=>pageId ? (c.pageId===pageId && (c.ownerUid===uid || c.customerUid===uid)) : c.customerUid===uid);
   return {conversations:rows.sort((a,b)=>b.lastMessageAt-a.lastMessageAt)};
 });
 
@@ -1300,8 +1299,9 @@ exports.schedulePagePost = onCall({region:REGION,enforceAppCheck:false}, async r
 });
 
 exports.publishScheduledPagePosts = onSchedule({region:REGION,schedule:'every 1 minutes',timeZone:'UTC',maxInstances:1},async()=>{
-  const now=Timestamp.now(), snap=await db.collection('scheduledPagePosts').where('status','==','scheduled').where('scheduledAt','<=',now).limit(50).get();
+  const now=Timestamp.now(), snap=await db.collection('scheduledPagePosts').where('scheduledAt','<=',now).limit(100).get();
   for(const item of snap.docs){
+    if(item.data().status!=='scheduled') continue;
     const lock=await db.runTransaction(async tx=>{
       const fresh=await tx.get(item.ref);if(!fresh.exists||fresh.data().status!=='scheduled'||fresh.data().scheduledAt.toMillis()>Date.now())return null;
       tx.update(item.ref,{status:'publishing',publishingAt:FieldValue.serverTimestamp()});return fresh.data();

@@ -145,10 +145,10 @@ service cloud.firestore {
         request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80 &&
         request.resource.data.username is string && request.resource.data.username.matches('^[a-z0-9_]{3,30}$') &&
         request.resource.data.category is string && request.resource.data.country is string &&
-        request.resource.data.keys().hasOnly(['ownerUid','name','username','category','description','country','contact','website','profilePhoto','coverPhoto','status','followers','following','createdAt','updatedAt']);
+        request.resource.data.keys().hasOnly(['ownerUid','name','username','category','description','country','contact','address','phone','email','openingHours','cta','ctaUrl','website','profilePhoto','coverPhoto','status','followers','following','createdAt','updatedAt']);
       allow update: if request.auth != null && resource.data.ownerUid == request.auth.uid &&
         request.resource.data.ownerUid == resource.data.ownerUid &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','category','description','country','contact','website','profilePhoto','coverPhoto','updatedAt']);
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','category','description','country','contact','address','phone','email','openingHours','cta','ctaUrl','website','profilePhoto','coverPhoto','updatedAt']);
       allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
     }
     match /pageUsernames/{username} {
@@ -197,6 +197,64 @@ service cloud.firestore {
           request.resource.data.content is string && request.resource.data.content.size() > 0 && request.resource.data.content.size() <= 1000;
         allow update, delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
       }
+    }
+
+
+    // Page management content. Only the owning Page account can publish or remove
+    // catalogue, event, job, story-link and group-link records.
+    function ownsPage(pageId) {
+      return signedIn() &&
+        get(/databases/$(database)/documents/pageAccounts/$(pageId)).data.ownerUid == request.auth.uid;
+    }
+    match /pageServices/{itemId} {
+      allow read: if signedIn();
+      allow create: if ownsPage(request.resource.data.pageId) && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if ownsPage(resource.data.pageId) && resource.data.ownerUid == request.auth.uid;
+    }
+    match /pageProducts/{itemId} {
+      allow read: if signedIn();
+      allow create: if ownsPage(request.resource.data.pageId) && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if ownsPage(resource.data.pageId) && resource.data.ownerUid == request.auth.uid;
+    }
+    match /pageEvents/{itemId} {
+      allow read: if signedIn();
+      allow create: if ownsPage(request.resource.data.pageId) && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if ownsPage(resource.data.pageId) && resource.data.ownerUid == request.auth.uid;
+    }
+    match /pageJobs/{itemId} {
+      allow read: if signedIn();
+      allow create: if ownsPage(request.resource.data.pageId) && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if ownsPage(resource.data.pageId) && resource.data.ownerUid == request.auth.uid;
+    }
+    match /pageAppointments/{itemId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid &&
+        ownsPage(request.resource.data.pageId);
+      allow update: if signedIn() &&
+        (resource.data.ownerUid == request.auth.uid ||
+         (ownsPage(resource.data.pageId) && request.auth.uid == get(/databases/$(database)/documents/pageAccounts/$(resource.data.pageId)).data.ownerUid));
+      allow delete: if signedIn() && (resource.data.ownerUid == request.auth.uid || ownsPage(resource.data.pageId));
+    }
+    match /pageStories/{itemId} {
+      allow read: if signedIn();
+      allow create: if ownsPage(request.resource.data.pageId) && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if ownsPage(resource.data.pageId) && resource.data.ownerUid == request.auth.uid;
+    }
+    match /pageGroups/{itemId} {
+      allow read: if signedIn();
+      allow create: if ownsPage(request.resource.data.pageId) && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if ownsPage(resource.data.pageId) && resource.data.ownerUid == request.auth.uid;
+    }
+    match /pageReviews/{reviewId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.reviewerUid == request.auth.uid &&
+        request.resource.data.rating >= 1 && request.resource.data.rating <= 5 &&
+        request.resource.data.content is string && request.resource.data.content.size() <= 1200;
+      allow update, delete: if signedIn() && resource.data.reviewerUid == request.auth.uid;
+    }
+    match /pageRoles/{roleId} {
+      allow read: if signedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow write: if false;
     }
 
     // owners can read their own pending page. Writes go through authenticated Cloud Functions.

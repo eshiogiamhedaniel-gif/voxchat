@@ -551,6 +551,94 @@ exports.paystackWebhook = onRequest({region: REGION, secrets: [PAYSTACK_SECRET_K
 });
 
 
+// Public Page accounts: every authenticated VoxChat member may create and manage their own Page.
+exports.createPageAccount = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid = signedIn(request), d = request.data || {};
+  const name = required(d.name, 'Page name', 80);
+  const username = required(d.username, 'Username', 30).toLowerCase().replace(/^@/, '');
+  if (!/^[a-z0-9_]{3,30}$/.test(username)) throw new HttpsError('invalid-argument', 'Username must be 3–30 characters using letters, numbers or underscores.');
+  const category = required(d.category, 'Category', 60);
+  const description = text(d.description, 700);
+  const country = required(d.country, 'Country', 80);
+  const contact = text(d.contact, 160);
+  const website = text(d.website, 300);
+  if (website && !/^https:\/\//i.test(website)) throw new HttpsError('invalid-argument', 'Website must start with https://');
+  const profilePhoto = text(d.profilePhoto, 1000), coverPhoto = text(d.coverPhoto, 1000);
+  for (const [label, url] of [['Profile photo', profilePhoto], ['Cover photo', coverPhoto]]) {
+    if (url && !/^https:\/\//i.test(url)) throw new HttpsError('invalid-argument', label + ' must be a public HTTPS URL.');
+  }
+  const pageRef = db.collection('pageAccounts').doc();
+  const usernameRef = db.doc('pageUsernames/' + username);
+  await db.runTransaction(async tx => {
+    const [taken, owned] = await Promise.all([tx.get(usernameRef), tx.get(db.collection('pageAccounts').where('ownerUid','==',uid).limit(20))]);
+    if (taken.exists) throw new HttpsError('already-exists', 'That Page username is already taken.');
+    if (owned.docs.length >= 5) throw new HttpsError('resource-exhausted', 'You can create up to 5 Pages.');
+    tx.create(usernameRef, {pageId:pageRef.id, ownerUid:uid, createdAt:FieldValue.serverTimestamp()});
+    tx.create(pageRef, {ownerUid:uid, name, username, category, description, country, contact, website,
+      profilePhoto, coverPhoto, status:'active', followers:0, following:0, createdAt:FieldValue.serverTimestamp(), updatedAt:FieldValue.serverTimestamp()});
+  });
+  return {ok:true, pageId:pageRef.id, username, status:'active'};
+});
+
+exports.getMyPageAccounts = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid=signedIn(request);
+  const snap=await db.collection('pageAccounts').where('ownerUid','==',uid).limit(20).get();
+  return {pages:snap.docs.map(x=>({id:x.id,...x.data(),createdAt:x.data().createdAt?.toMillis?.()||0,updatedAt:x.data().updatedAt?.toMillis?.()||0}))};
+});
+
+exports.updatePageAccount = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid=signedIn(request), id=required(request.data?.pageId,'Page ID',140), d=request.data||{};
+  const ref=db.doc('pageAccounts/'+id), snap=await ref.get();
+  if(!snap.exists) throw new HttpsError('not-found','Page not found.');
+  if(snap.data().ownerUid!==uid) throw new HttpsError('permission-denied','You can only edit your own Page.');
+  const patch={updatedAt:FieldValue.serverTimestamp()};
+  for(const [field,max] of Object.entries({name:80,category:60,description:700,country:80,contact:160,website:300,profilePhoto:1000,coverPhoto:1000})) {
+    if(d[field]!==undefined) patch[field]=text(d[field],max);
+  }
+  if(!patch.name && d.name!==undefined) throw new HttpsError('invalid-argument','Page name cannot be empty.');
+  if(!patch.category && d.category!==undefined) throw new HttpsError('invalid-argument','Category cannot be empty.');
+  if(!patch.country && d.country!==undefined) throw new HttpsError('invalid-argument','Country cannot be empty.');
+  for(const field of ['website','profilePhoto','coverPhoto']) if(patch[field] && !/^https:\/\//i.test(patch[field])) throw new HttpsError('invalid-argument',field+' must use HTTPS.');
+  await ref.update(patch); return {ok:true};
+});
+
+exports.getPublicPageAccount = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  signedIn(request);
+  const id=text(request.data?.pageId,140), username=text(request.data?.username,30).toLowerCase().replace(/^@/,'');
+  let snap;
+  if(id) snap=await db.doc('pageAccounts/'+id).get();
+  else if(username) { const key=await db.doc('pageUsernames/'+username).get(); if(key.exists) snap=await db.doc('pageAccounts/'+key.data().pageId).get(); }
+  if(!snap?.exists || snap.data().status!=='active') throw new HttpsError('not-found','Page not found.');
+  const d=snap.data();
+  const followers=await db.collection('pageAccountFollows').where('pageId','==',snap.id).count().get();
+  const mine=await db.doc('pageAccountFollows/'+snap.id+'_'+request.auth.uid).get();
+  return {page:{id:snap.id,name:d.name,username:d.username,category:d.category,description:d.description,country:d.country,contact:d.contact,website:d.website,profilePhoto:d.profilePhoto,coverPhoto:d.coverPhoto,followers:followers.data().count,following:mine.exists,ownerUid:d.ownerUid}};
+});
+
+exports.followPageAccount = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid=signedIn(request), pageId=required(request.data?.pageId,'Page ID',140);
+  const page=await db.doc('pageAccounts/'+pageId).get();
+  if(!page.exists || page.data().status!=='active') throw new HttpsError('not-found','Page not found.');
+  if(page.data().ownerUid===uid) throw new HttpsError('failed-precondition','You cannot follow your own Page.');
+  const ref=db.doc('pageAccountFollows/'+pageId+'_'+uid), old=await ref.get();
+  if(old.exists){await ref.delete();return {following:false};}
+  await ref.create({pageId,followerUid:uid,ownerUid:page.data().ownerUid,createdAt:FieldValue.serverTimestamp()});
+  await db.collection('userNotifications').add({ownerUid:page.data().ownerUid,type:'page_account_follow',title:'Your Page has a new follower',body:'A VoxChat member followed '+text(page.data().name,80)+'.',read:false,createdAt:FieldValue.serverTimestamp()});
+  return {following:true};
+});
+
+exports.discoverPageAccounts = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const uid=signedIn(request), term=text(request.data?.search,80).toLowerCase();
+  const snap=await db.collection('pageAccounts').where('status','==','active').limit(100).get();
+  const pages=[];
+  for(const doc of snap.docs){const d=doc.data();if(term && !(text(d.name,80)+' '+text(d.username,30)+' '+text(d.category,60)).toLowerCase().includes(term))continue;
+    const follow=await db.doc('pageAccountFollows/'+doc.id+'_'+uid).get();
+    const count=await db.collection('pageAccountFollows').where('pageId','==',doc.id).count().get();
+    pages.push({id:doc.id,name:d.name,username:d.username,category:d.category,country:d.country,profilePhoto:d.profilePhoto,followers:count.data().count,following:follow.exists});
+  }
+  return {pages};
+});
+
 // Page social feed: authenticated publishing, discovery, following, reactions and comments.
 exports.createPagePost = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
   const uid = signedIn(request), d = request.data || {};

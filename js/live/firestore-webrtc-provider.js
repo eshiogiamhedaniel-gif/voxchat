@@ -62,9 +62,12 @@ export function createFirestoreLiveProvider({ db }) {
     };
   }
 
-  async function joinViewer({ roomId, uid, stream }) {
+  async function joinViewer({ roomId, uid, stream, onConnectionState = () => {} }) {
     const viewerRef = doc(db, 'videoLives', roomId, 'viewers', uid);
     const pc = new RTCPeerConnection({ iceServers: ICE });
+    pc.oniceconnectionstatechange = () => onConnectionState(pc.iceConnectionState);
+    pc.onconnectionstatechange = () => onConnectionState(pc.connectionState);
+    onConnectionState('connecting');
     let answerUnsub = null, hostCandidatesUnsub = null, closed = false;
     const pendingCandidates = [];
     pc.ontrack = event => {

@@ -25,7 +25,8 @@ input{width:100%;border:0;border-radius:12px;background:#0b141a;color:#fff;paddi
 #vfoot .liked{background:#e91e63}
 </style></head><body><div class="app">
 <h1>Updates</h1>
-<section id="sponsoredAds" class="card" style="display:none"><b>📣 Sponsored for you</b><div id="sponsoredList"></div></section>\n<h3>Status</h3>
+<section id="sponsoredAds" class="card" style="display:none"><b>📣 Sponsored for you</b><div id="sponsoredList"></div></section>
+<h3>Status</h3>
 <div id="row"><p class="muted">Loading status...</p></div>
 <div class="card">
 <b>➕ Add status</b>
@@ -50,9 +51,11 @@ input{width:100%;border:0;border-radius:12px;background:#0b141a;color:#fff;paddi
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,collection,doc,setDoc,addDoc,deleteDoc,onSnapshot,query,orderBy,serverTimestamp,getDoc,getDocs,where}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';\nimport{getFunctions,httpsCallable}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js';
+import{getFirestore,collection,doc,setDoc,addDoc,deleteDoc,onSnapshot,query,orderBy,serverTimestamp,getDoc,getDocs,where}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getFunctions,httpsCallable}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js';
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),db=getFirestore(app),functions=getFunctions(app,'europe-west1'),$=i=>document.getElementById(i);\nconst getSponsoredCampaigns=httpsCallable(functions,'getSponsoredCampaigns'),recordPromotionEvent=httpsCallable(functions,'recordPromotionEvent'),startPromotionConversation=httpsCallable(functions,'startPromotionConversation');
+const auth=getAuth(app),db=getFirestore(app),functions=getFunctions(app,'europe-west1'),$=i=>document.getElementById(i);
+const getSponsoredCampaigns=httpsCallable(functions,'getSponsoredCampaigns'),recordPromotionEvent=httpsCallable(functions,'recordPromotionEvent'),startPromotionConversation=httpsCallable(functions,'startPromotionConversation');
 let me='',contacts=[],statuses=[],current=null,unsubReact=null;
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
@@ -97,7 +100,8 @@ async function loadSponsored(country=''){
   list.querySelectorAll('[data-message-ad]').forEach(b=>b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Opening chat…';try{const r=await startPromotionConversation({campaignId:b.dataset.messageAd});location.href='chats.html?open='+encodeURIComponent(r.data.chatId)}catch(e){b.disabled=false;b.textContent='Message advertiser';alert(e.message||'Could not start this conversation.')}}));
  }catch(e){console.warn('Sponsored campaigns are unavailable:',e.message);}
 }
-\nfunction draw(){
+
+function draw(){
  const allowed=new Set([me,...contacts.map(c=>clean(c.phone))]);
  const mine=statuses.filter(s=>allowed.has(clean(s.owner||s.phone)));
  const latest={};

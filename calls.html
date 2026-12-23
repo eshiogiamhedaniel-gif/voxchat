@@ -197,6 +197,7 @@ onAuthStateChanged(auth,async u=>{
    const phoneSnap=await getDoc(doc(db,'users',myPhone));
    if(phoneSnap.exists())profile={...profile,...phoneSnap.data()};
   }
+  silenceUnknownCallers=!!profile.privacy?.silenceUnknownCallers;
   myPhone=clean(myPhone);
   if(!myPhone)throw new Error('Your phone number is missing. Sign out and sign in again.');
   localStorage.setItem('voxnumber',myPhone);localStorage.setItem('voxuid',u.uid);

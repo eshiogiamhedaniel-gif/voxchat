@@ -51,7 +51,7 @@ $('photoInput').onchange=async e=>{
  if(!['image/jpeg','image/png','image/webp'].includes(file.type))return alert('Choose a JPG, PNG or WebP image.');
  if(file.size>5*1024*1024)return alert('Profile photo must be 5MB or smaller.');
  try{$('message').textContent='Uploading profile photo…';const path=ref(storage,'profilePhotos/'+current.uid+'/avatar');await uploadBytes(path,file,{contentType:file.type});avatarUrl=await getDownloadURL(path);showPhoto(avatarUrl,$('newName').value);await setDoc(doc(db,'users',current.uid),{photoURL:avatarUrl,avatarUrl},{merge:true});if(phone)await setDoc(doc(db,'users',phone),{photoURL:avatarUrl,avatarUrl},{merge:true});$('message').textContent='Profile photo updated.';}
- catch(err){$('message').textContent='Photo upload failed: '+err.message;}
+ catch(err){const code=err.code||'';const reason=code==='storage/quota-exceeded'?'Firebase Storage requires the Blaze plan; profile photo uploads are unavailable on Spark.':(code==='storage/unknown'||code==='storage/bucket-not-found'?'Storage bucket unavailable. If this project is on Spark, link Blaze to restore Storage access; otherwise check the bucket configuration.':code==='storage/unauthorized'?'Storage rules denied this photo. Publish storage.rules and check your sign-in.':err.message);$('message').textContent='Photo upload failed: '+reason;}
 };
 $('save').onclick=async()=>{
  if(!current)return alert('Sign in again to update your profile');const name=$('newName').value.trim(),about=$('about').value.trim();if(!name)return alert('Enter your display name');

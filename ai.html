@@ -1,1 +1,341 @@
-<!-- update -->
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoxChat AI</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial}
+header{position:fixed;top:0;left:0;right:0;background:#202c33;padding:14px 16px;z-index:5;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:19px}header small{display:block;color:#8696a0;margin-top:2px}.head-actions{display:flex;gap:5px;align-items:center}.head-actions button{border:0;border-radius:18px;padding:9px 10px;background:#31434c;color:#fff;font-weight:700;font-size:12px}#historyModal{display:none;position:fixed;inset:0;z-index:1100;background:#000b;align-items:center;justify-content:center;padding:18px}#historyModal.open{display:flex}.history-card{width:100%;max-width:430px;max-height:75vh;overflow:auto;background:#202c33;border-radius:16px;padding:16px}.history-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.history-top button{background:#31434c;color:white;border:0;border-radius:20px;padding:8px 12px}.history-item{width:100%;display:flex;flex-direction:column;gap:5px;text-align:left;background:#0b141a;color:#fff;border:1px solid #ffffff18;border-radius:10px;padding:12px;margin:5px 0}.history-item small{color:#9aabb4}.history-row{display:flex;gap:7px;align-items:stretch}.history-row .history-item{flex:1;min-width:0}.delete-chat{align-self:center;border:0;border-radius:10px;background:#512b32;color:#ffdce0;padding:10px;font-size:12px}
+#keyBtn{border:0;background:#00a884;color:#fff;border-radius:20px;padding:11px 14px;font-weight:700}
+#chat{max-width:700px;margin:auto;padding:88px 12px 220px;display:flex;flex-direction:column;gap:9px}
+.msg{max-width:88%;padding:11px 14px;border-radius:14px;line-height:1.6;white-space:pre-wrap;word-wrap:break-word}
+.me{align-self:flex-end;background:#005c4b}.ai{align-self:flex-start;background:#202c33}
+.msg img{max-width:100%;border-radius:10px;display:block;margin-bottom:7px}
+.msg.ai{white-space:normal;overflow-wrap:anywhere}
+.msg.ai h1,.msg.ai h2,.msg.ai h3{line-height:1.3;margin:12px 0 7px;color:#fff}
+.msg.ai h1{font-size:1.3em}.msg.ai h2{font-size:1.18em}.msg.ai h3{font-size:1.08em}
+.msg.ai p{margin:0 0 10px}.msg.ai p:last-child{margin-bottom:0}
+.msg.ai ul,.msg.ai ol{margin:5px 0 12px;padding-left:23px}
+.msg.ai li{margin:4px 0}
+.msg.ai pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b141a;padding:12px;border-radius:9px;overflow-x:auto}
+.msg.ai code{font-family:monospace;background:#0b141a;padding:2px 5px;border-radius:4px}
+.msg.ai pre code{padding:0;background:transparent}
+.msg.ai blockquote{border-left:3px solid #00a884;margin:8px 0;padding:4px 0 4px 12px;color:#cbd5da}
+#bar{position:fixed;left:0;right:0;bottom:72px;background:#0b141a;padding:10px;display:flex;gap:8px;max-width:700px;margin:auto;z-index:120;align-items:center}
+#voice{width:auto;min-width:62px;height:52px;padding:0 10px;border-radius:26px;background:#263943;color:#fff;font-size:14px;font-weight:700;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:4px}
+#voice.listening{background:#b3261e;color:#fff}
+#bar .round{flex-shrink:0}
+#q{flex:1;border:0;border-radius:26px;background:#202c33;color:#fff;padding:15px;font-size:15px;outline:0;min-width:0}
+.round{width:52px;height:52px;border:0;border-radius:50%;background:#202c33;color:#fff;font-size:22px;flex:none}
+#send{background:#00a884}#send:disabled{opacity:.55;cursor:wait}#voice{background:#263943}#voice.listening{background:#b3261e;color:#fff}.speak-btn{display:inline-flex;margin-top:10px;border:0;border-radius:18px;padding:7px 11px;background:#31434c;color:#e9edef;font-size:13px;cursor:pointer}
+#keyBtn{position:relative;z-index:10;cursor:pointer;touch-action:manipulation}
+#keyModal{display:none;position:fixed;inset:0;z-index:10020;pointer-events:auto;background:#000b;align-items:center;justify-content:center;padding:20px}
+#keyModal.open{display:flex}
+.key-card{width:100%;max-width:420px;background:#202c33;border:1px solid #ffffff22;border-radius:18px;padding:20px;box-shadow:0 15px 50px #0009}
+.key-card h2{margin:0 0 8px;font-size:20px}.key-card p{color:#aebac1;line-height:1.5;font-size:13px}
+#apiKeyInput{width:100%;padding:14px;border:1px solid #52616b;border-radius:10px;background:#0b141a;color:#fff;font-size:15px;box-sizing:border-box}
+.key-actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}.key-actions button{flex:1 1 42%;padding:12px;border:0;border-radius:10px;font-weight:700}
+#saveKey{background:#00a884;color:white}#clearKey{background:#34434c;color:white}#closeKey{background:transparent;color:#cbd5da;border:1px solid #52616b}
+#keyStatus{font-size:12px;color:#00c897;margin-top:10px}
+</style></head><body>
+<header><div><b>🤖 VoxChat AI</b><small>AI Engine: Fast Gemini · History-aware answers</small></div>
+<div class="head-actions"><button id="historyBtn" type="button">🕘 History</button><button id="newChatBtn" type="button">＋ New</button><button id="keyBtn" type="button">🔑 AI Key</button></div></header>
+<div id="historyModal" role="dialog" aria-modal="true"><div class="history-card"><div class="history-top"><b>🕘 Your conversations</b><div><button id="clearHistory" type="button">Clear all</button> <button id="closeHistory" type="button">✕</button></div></div><div id="historyList"></div></div></div>
+<div id="keyModal" role="dialog" aria-modal="true" aria-labelledby="keyTitle">
+ <div class="key-card">
+  <h2 id="keyTitle">🔑 Connect VoxChat AI</h2>
+  <p>Paste your Google Gemini API key. It is saved only in this browser on this device. Never share your key with anyone.</p>
+  <input id="apiKeyInput" type="password" autocomplete="off" placeholder="Paste Gemini API key" />
+  <div id="keyStatus"></div>
+  <div class="key-actions">
+   <button id="testKey" type="button">Test connection</button>
+   <button id="saveKey" type="button">Save key</button>
+   <button id="clearKey" type="button">Clear</button>
+   <button id="closeKey" type="button">Close</button>
+  </div>
+ </div>
+</div>
+<div id="chat"><div class="msg ai">Ask me anything. If one AI model busy, I go try backup automatically.</div></div>
+<div id="bar">
+<button class="round" id="attach">📎</button>
+<button class="round" id="voice" type="button" title="Speak your question" aria-label="Speak your question">🎙️ Speak</button>
+<button class="round" id="record" type="button" title="Record a voice message" aria-label="Record a voice message" style="width:66px;font-size:12px">⏺ Record</button>
+<input id="file" type="file" accept="image/*,video/*,audio/*,application/pdf,.pdf,.txt,.md,.csv,.json,.html,.css,.js,.py,.xml,.log" hidden>
+<input id="q" placeholder="Ask VoxChat AI...">
+<button class="round" id="send">➤</button></div>
+<script>
+const chat=document.getElementById('chat'),q=document.getElementById('q'),fileInput=document.getElementById('file');
+let selected=null,history=[];
+const MEMORY_KEY='voxchat_ai_chats_v2';
+let conversations=[],currentChatId=null,savedConversation=[];
+try{conversations=JSON.parse(localStorage.getItem(MEMORY_KEY)||'[]');if(!Array.isArray(conversations))conversations=[];}catch(e){conversations=[];}
+if(!conversations.length){
+ try{const old=JSON.parse(localStorage.getItem('voxchat_ai_conversation_v1')||'[]');if(Array.isArray(old)&&old.length)conversations=[{id:String(Date.now()),title:String(old.find(x=>x.role==='user')?.text||'Previous conversation').slice(0,48),messages:old,updated:Date.now()}];}catch(e){}
+}
+if(conversations.length){conversations.sort((a,b)=>(b.updated||0)-(a.updated||0));currentChatId=conversations[0].id;savedConversation=conversations[0].messages||[];}
+function persistChats(){try{localStorage.setItem(MEMORY_KEY,JSON.stringify(conversations.slice(0,30)));}catch(e){}}
+function saveConversation(){
+ let c=conversations.find(x=>x.id===currentChatId);
+ if(!c){c={id:currentChatId||String(Date.now()),title:'New conversation',messages:[],updated:Date.now()};currentChatId=c.id;conversations.unshift(c);}
+ c.messages=savedConversation.slice();c.updated=Date.now();
+ const first=savedConversation.find(x=>x.role==='user');if(first&&c.title==='New conversation')c.title=first.text.slice(0,48);
+ conversations=[c,...conversations.filter(x=>x.id!==c.id)].slice(0,30);persistChats();
+}
+function rememberMessage(role,text){savedConversation.push({role,text,at:Date.now()});history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text);saveConversation();}
+// API keys are stored only in this browser; never commit a private key to GitHub.
+const keyModal=document.getElementById('keyModal');
+const apiKeyInput=document.getElementById('apiKeyInput');
+const keyStatus=document.getElementById('keyStatus');
+function openKeyModal(){
+ apiKeyInput.value=localStorage.getItem('vox_gemini_key')||'';
+ keyStatus.textContent=apiKeyInput.value?'A key is saved on this device.':'No AI key saved yet.';
+ keyModal.classList.add('open');
+ setTimeout(()=>apiKeyInput.focus(),80);
+}
+document.getElementById('keyBtn').addEventListener('click',openKeyModal);
+document.getElementById('closeKey').addEventListener('click',()=>keyModal.classList.remove('open'));
+keyModal.addEventListener('click',e=>{if(e.target===keyModal)keyModal.classList.remove('open')});
+document.getElementById('testKey').addEventListener('click',async()=>{
+ const key=apiKeyInput.value.trim();
+ if(!key){keyStatus.textContent='Paste your Gemini API key first.';return;}
+ const testBtn=document.getElementById('testKey');testBtn.disabled=true;testBtn.textContent='Testing…';
+ keyStatus.textContent='Checking your API key and Gemini access…';
+ let last='';
+ try{
+  for(const model of ['gemini-2.5-flash-lite','gemini-2.5-flash']){
+   const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
+    method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+    body:JSON.stringify({contents:[{parts:[{text:'Reply with the single word OK.'}]}],generationConfig:{maxOutputTokens:8}})
+   });
+   if(res.ok){const data=await res.json();const answer=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'connected';keyStatus.textContent='Connection successful using '+model+'. Save the key to start chatting.';return;}
+   let data={};try{data=await res.json()}catch(e){}last=data.error?.message||('Gemini error '+res.status);
+   if(res.status===404||res.status===408||res.status===429||res.status===500||res.status===502||res.status===503||res.status===504)continue;
+   throw new Error('Gemini rejected the key ('+res.status+'): '+last);
+  }
+  throw new Error(last||'No available Gemini model responded.');
+ }catch(e){keyStatus.textContent='Connection failed: '+e.message;}
+ finally{testBtn.disabled=false;testBtn.textContent='Test connection';}
+});
+document.getElementById('saveKey').addEventListener('click',()=>{
+ const key=apiKeyInput.value.trim();
+ if(!key){keyStatus.textContent='Paste your Gemini API key before saving.';return;}
+ localStorage.setItem('vox_gemini_key',key);
+ keyStatus.textContent='AI key saved on this device. You can now ask VoxChat AI.';
+});
+document.getElementById('clearKey').addEventListener('click',()=>{
+ localStorage.removeItem('vox_gemini_key');apiKeyInput.value='';
+ keyStatus.textContent='Saved AI key cleared from this device.';
+});
+document.getElementById('attach').onclick=()=>fileInput.click();
+function restoreConversation(){
+ const welcome=document.createElement('div');welcome.className='msg ai';welcome.textContent='Ask me anything. Your conversations are saved on this device.';
+ chat.replaceChildren(welcome);
+ for(const item of savedConversation){
+  const d=add(item.text,item.role==='user'?'me':'ai');
+  if(item.role==='ai')renderMarkdown(d,item.text);
+ }
+ history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text);
+}
+function startNewChat(){
+ if(isGenerating)return;
+ currentChatId=String(Date.now());savedConversation=[];history=[];restoreConversation();closeHistory();
+}
+function openHistory(){renderHistory();document.getElementById('historyModal').classList.add('open');}
+function closeHistory(){document.getElementById('historyModal').classList.remove('open');}
+function renderHistory(){
+ const list=document.getElementById('historyList');list.replaceChildren();
+ if(!conversations.length){const p=document.createElement('p');p.textContent='No saved conversations yet.';list.appendChild(p);return;}
+ conversations.forEach(c=>{
+  const row=document.createElement('div');row.className='history-row';
+  const item=document.createElement('button');item.type='button';item.className='history-item';
+  const title=document.createElement('b');title.textContent=c.title||'Conversation';
+  const meta=document.createElement('small');meta.textContent=new Date(c.updated||Date.now()).toLocaleString();
+  item.append(title,meta);item.onclick=()=>{currentChatId=c.id;savedConversation=c.messages||[];history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).slice(-12);restoreConversation();closeHistory();};
+  const del=document.createElement('button');del.type='button';del.className='delete-chat';del.textContent='Delete';del.setAttribute('aria-label','Delete '+(c.title||'conversation'));
+  del.onclick=()=>{if(!confirm('Delete this conversation permanently from this device?'))return;conversations=conversations.filter(x=>x.id!==c.id);if(currentChatId===c.id){currentChatId=conversations[0]?.id||null;savedConversation=conversations[0]?.messages||[];history=savedConversation.map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).slice(-12);restoreConversation();}persistChats();renderHistory();};
+  row.append(item,del);list.appendChild(row);
+ });
+}
+document.getElementById('historyBtn').onclick=openHistory;
+document.getElementById('newChatBtn').onclick=startNewChat;
+document.getElementById('closeHistory').onclick=closeHistory;
+document.getElementById('clearHistory').onclick=()=>{if(!conversations.length)return;if(!confirm('Delete all saved AI conversations from this device? This cannot be undone.'))return;conversations=[];savedConversation=[];history=[];currentChatId=null;persistChats();restoreConversation();renderHistory();};
+document.getElementById('historyModal').addEventListener('click',e=>{if(e.target.id==='historyModal')closeHistory();});
+restoreConversation();
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+const recordBtn=document.getElementById('record');
+let mediaRecorder=null,recordedChunks=[];
+recordBtn.onclick=async()=>{
+ if(mediaRecorder&&mediaRecorder.state==='recording'){mediaRecorder.stop();recordBtn.textContent='⏺ Record';recordBtn.style.background='#202c33';return;}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){alert('Voice recording is not supported here. Open VoxChat using HTTPS in the latest Chrome browser.');return;}
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});recordedChunks=[];
+  const mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'audio/webm';
+  mediaRecorder=new MediaRecorder(stream,{mimeType:mime});
+  mediaRecorder.ondataavailable=e=>{if(e.data&&e.data.size)recordedChunks.push(e.data)};
+  mediaRecorder.onstop=()=>{const blob=new Blob(recordedChunks,{type:mediaRecorder.mimeType||'audio/webm'});selected=new File([blob],'voxchat-voice-'+Date.now()+'.webm',{type:blob.type});q.placeholder='Voice recording ready — add a question or tap send';stream.getTracks().forEach(track=>track.stop());recordBtn.textContent='⏺ Record';recordBtn.style.background='#202c33';};
+  mediaRecorder.start();recordBtn.textContent='■ Stop';recordBtn.style.background='#b3261e';
+ }catch(e){alert('Microphone access failed: '+(e.message||'Allow microphone permission in browser settings.'));}
+};
+const voiceBtn=document.getElementById('voice');
+async function captureMicForAI(){
+ if(mediaRecorder&&mediaRecorder.state==='recording'){mediaRecorder.stop();voiceBtn.textContent='🎙️ Speak';return;}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){alert('Microphone is unavailable. Allow microphone permission for VoxChat and try again in Chrome.');return;}
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});recordedChunks=[];
+  const mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'audio/webm';
+  mediaRecorder=new MediaRecorder(stream,{mimeType:mime});
+  mediaRecorder.ondataavailable=e=>{if(e.data&&e.data.size)recordedChunks.push(e.data)};
+  mediaRecorder.onstop=()=>{
+   const blob=new Blob(recordedChunks,{type:mediaRecorder.mimeType||'audio/webm'});
+   selected=new File([blob],'voxchat-mic-'+Date.now()+'.webm',{type:blob.type});
+   q.value='Transcribe this audio accurately, then answer any question spoken in it.';
+   q.placeholder='Voice ready — tap send to process';
+   stream.getTracks().forEach(t=>t.stop());voiceBtn.textContent='🎙️ Speak';voiceBtn.classList.remove('listening');
+  };
+  mediaRecorder.start();voiceBtn.textContent='■ Stop';voiceBtn.classList.add('listening');
+ }catch(e){alert('Microphone access failed: '+(e.message||'Allow microphone permission in browser settings.'));}
+}
+if(SpeechRecognition){
+ const recognition=new SpeechRecognition();recognition.lang='en-NG';recognition.interimResults=false;recognition.maxAlternatives=1;
+ recognition.onstart=()=>voiceBtn.classList.add('listening');
+ recognition.onend=()=>voiceBtn.classList.remove('listening');
+ recognition.onerror=()=>{voiceBtn.classList.remove('listening');captureMicForAI();};
+ recognition.onresult=e=>{const spoken=e.results[0][0].transcript;q.value=(q.value+' '+spoken).trim();q.focus();};
+ voiceBtn.onclick=()=>{try{recognition.start();}catch(e){recognition.stop();}};
+}else{
+ voiceBtn.onclick=captureMicForAI;
+}
+function speakText(text){
+ if(!('speechSynthesis' in window)){alert('Read aloud is not supported in this browser.');return;}
+ window.speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(text);
+ utterance.lang='en-NG';utterance.rate=1;window.speechSynthesis.speak(utterance);
+}
+fileInput.onchange=()=>{selected=fileInput.files[0]||null;if(selected)q.placeholder='File ready: '+selected.name};
+function add(text,who,file){
+ const d=document.createElement('div');d.className='msg '+who;
+ if(file&&file.type.startsWith('image/')){const i=document.createElement('img');i.src=URL.createObjectURL(file);d.appendChild(i)}
+ const s=document.createElement('span');s.textContent=text;d.appendChild(s);
+ chat.appendChild(d);scrollTo(0,document.body.scrollHeight);return d;
+}
+function renderInline(parent,text){
+ const pattern=/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|__[^_]+__|_[^_]+_)/g;
+ let last=0,match;
+ while((match=pattern.exec(text))){
+  if(match.index>last)parent.appendChild(document.createTextNode(text.slice(last,match.index)));
+  const token=match[0],el=document.createElement(token.startsWith('`')?'code':(token.startsWith('**')||token.startsWith('__')?'strong':'em'));
+  el.textContent=token.startsWith('`')?token.slice(1,-1):token.slice(2*(token.startsWith('**')||token.startsWith('__')?1:0),-2*(token.startsWith('**')||token.startsWith('__')?1:0));
+  parent.appendChild(el);last=pattern.lastIndex;
+ }
+ if(last<text.length)parent.appendChild(document.createTextNode(text.slice(last)));
+}
+function renderMarkdown(container,source){
+ container.replaceChildren();
+ const lines=String(source).replace(/\r/g,'').split('\n');
+ let i=0,paragraph=[];
+ const flush=()=>{
+  if(!paragraph.length)return;
+  const p=document.createElement('p');renderInline(p,paragraph.join(' '));container.appendChild(p);paragraph=[];
+ };
+ while(i<lines.length){
+  const line=lines[i],trim=line.trim();
+  if(!trim){flush();i++;continue;}
+  if(trim.startsWith('```')){
+   flush();i++;const code=[];
+   while(i<lines.length&&!lines[i].trim().startsWith('```'))code.push(lines[i++]);
+   if(i<lines.length)i++;
+   const pre=document.createElement('pre'),c=document.createElement('code');c.textContent=code.join('\n');pre.appendChild(c);container.appendChild(pre);continue;
+  }
+  const heading=trim.match(/^(#{1,3})\s+(.+)$/);
+  if(heading){flush();const h=document.createElement('h'+heading[1].length);renderInline(h,heading[2]);container.appendChild(h);i++;continue;}
+  if(/^[-*+]\s+/.test(trim)){
+   flush();const list=document.createElement('ul');
+   while(i<lines.length&&/^\s*[-*+]\s+/.test(lines[i])){const li=document.createElement('li');renderInline(li,lines[i].trim().replace(/^[-*+]\s+/,''));list.appendChild(li);i++;}
+   container.appendChild(list);continue;
+  }
+  if(/^\d+[.)]\s+/.test(trim)){
+   flush();const list=document.createElement('ol');
+   while(i<lines.length&&/^\s*\d+[.)]\s+/.test(lines[i])){const li=document.createElement('li');renderInline(li,lines[i].trim().replace(/^\d+[.)]\s+/,''));list.appendChild(li);i++;}
+   container.appendChild(list);continue;
+  }
+  if(trim.startsWith('>')){
+   flush();const b=document.createElement('blockquote');renderInline(b,trim.replace(/^>\s?/,''));container.appendChild(b);i++;continue;
+  }
+  paragraph.push(trim);i++;
+ }
+ flush();
+ const speak=document.createElement('button');speak.type='button';speak.className='speak-btn';speak.textContent='🔊 Read aloud';speak.onclick=()=>speakText(String(source));container.appendChild(speak);
+}
+function readFile(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)})}
+function fileAsInline(f){return readFile(f).then(result=>({mimeType:f.type||'application/octet-stream',data:result.substring(result.indexOf(',')+1)}))}
+async function ask(question,file,box){
+ if(!navigator.onLine)throw new Error('No internet connection. Connect to the internet before using VoxChat AI.');
+ const key=localStorage.getItem('vox_gemini_key');
+ if(!key)throw new Error('Tap 🔑 AI Key first and paste your Gemini API key.');
+ let extra='',parts=[];
+ if(file){
+  const type=file.type||'';
+  if(type.startsWith('image/')||type.startsWith('video/')||type.startsWith('audio/')||type==='application/pdf'){
+   if(file.size>15*1024*1024)throw new Error('This attachment is over 15 MB. Please choose a smaller file.');
+   parts.push({inlineData:await fileAsInline(file)});
+   extra='The user attached a '+(type==='application/pdf'?'PDF document':type.startsWith('image/')?'picture':type.startsWith('video/')?'video':'audio recording')+'. Inspect it and answer the user\\'s question.';
+  }else if(type.startsWith('text/')||/\\.(txt|md|csv|json|html|css|js|py|xml|log)$/i.test(file.name)){
+   extra='Attached file: '+file.name+'\\n'+(await file.text()).slice(0,30000);
+  }else throw new Error('This file format is not supported yet. Upload a picture, video, audio recording, PDF, or text file.');
+ }
+ const context=savedConversation.slice(-6).map(x=>(x.role==='user'?'User: ':'AI: ')+x.text).join('\\n').slice(-6000);
+ const wantsDepth=/\\b(deep|deeply|detailed|in detail|step by step|comprehensive|full details|explain|teach me|analyse|analyze|compare|why|how does|how do)\\b/i.test(question)||question.length>500;
+ const outputLimit=wantsDepth?4096:1024;
+ parts.unshift({text:'You are VoxChat AI. Answer the latest question directly and quickly. Use the recent conversation below only when relevant. For simple questions, answer briefly. For complex questions or when depth is requested, give a thorough, well-organized explanation with examples or steps. Do not invent facts.\\n'+(context?'Relevant recent conversation history:\\n'+context+'\\n':'')+(extra?extra+'\\n':'')+'Latest question: '+question});
+ const models=['gemini-2.5-flash','gemini-2.5-flash-lite'];let lastError='';
+ for(let m=0;m<models.length;m++){
+  box.textContent='⚡ '+(m===0?'Connecting to Gemini':'Trying backup model')+'…';
+  let timer;
+  try{
+   const controller=new AbortController();activeController=controller;
+   timer=setTimeout(()=>controller.abort(),30000);
+   const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+models[m]+':generateContent',{
+    method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:controller.signal,
+    body:JSON.stringify({contents:[{parts}],generationConfig:{maxOutputTokens:outputLimit,temperature:0.2,topP:0.8}})
+   });
+   clearTimeout(timer);
+   let data={};try{data=await res.json()}catch(e){}
+   if(!res.ok){
+    lastError=data.error?.message||('Gemini error '+res.status);
+    if([404,408,429,500,502,503,504].includes(res.status))continue;
+    if([400,401,403].includes(res.status))throw new Error('Gemini rejected this request ('+res.status+'): '+lastError+'. Check your API key and Gemini API access.');
+    throw new Error(lastError);
+   }
+   const answer=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';
+   if(answer.trim()){activeController=null;return answer.trim();}
+   const reason=data.candidates?.[0]?.finishReason||data.promptFeedback?.blockReason||'empty response';
+   lastError='Gemini returned no text ('+reason+').';
+  }catch(e){
+   clearTimeout(timer);activeController=null;
+   if(userStopped)throw new Error('Generation stopped.');
+   if(/API key|permission|PERMISSION_DENIED|unauthorized|invalid argument/i.test(e.message))throw e;
+   lastError=e.name==='AbortError'?'Gemini request timed out after 30 seconds.':e.message;
+  }
+ }
+ throw new Error('VoxChat AI could not get a response. '+(lastError||'Check your internet connection and API key.'));
+}
+let isGenerating=false,activeController=null,userStopped=false;
+async function send(retryQuestion=null,retryFile=null){
+ if(isGenerating)return;
+ const file=retryQuestion!==null?retryFile:selected;let question=retryQuestion!==null?retryQuestion:q.value.trim();
+ if(!question&&!file)return;
+ if(!question)question='Explain this file with full details';
+ isGenerating=true;userStopped=false;const sendBtn=document.getElementById('send');sendBtn.disabled=false;sendBtn.textContent='■';sendBtn.title='Stop generating';
+ q.value='';selected=null;fileInput.value='';q.placeholder='Ask VoxChat AI...';
+ add(question,'me',file);rememberMessage('user',question);
+ const box=add('⚡ Connecting to VoxChat AI…','ai');
+ try{const a=await ask(question,file,box);renderMarkdown(box,a);rememberMessage('ai',a)}
+ catch(e){
+  box.textContent=(userStopped?'⏹ ':'❌ ')+e.message;
+  if(!userStopped){const retry=document.createElement('button');retry.type='button';retry.className='speak-btn';retry.textContent='↻ Try again';retry.onclick=()=>send(question,file);box.appendChild(retry);}
+ }
+ finally{isGenerating=false;activeController=null;userStopped=false;sendBtn.disabled=false;sendBtn.textContent='➤';sendBtn.title='Send message'}
+ scrollTo(0,document.body.scrollHeight);
+}
+document.getElementById('send').onclick=()=>{if(isGenerating){userStopped=true;activeController?.abort();document.getElementById('send').textContent='…';}else send();};
+q.onkeydown=e=>{if(e.key=='Enter')send()};
+</script><script src="nav.js"></script></body></html>

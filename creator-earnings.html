@@ -4,7 +4,7 @@
 *{box-sizing:border-box}body{margin:0;background:#f0f2f5;color:#1c1e21;font:15px/1.5 Arial,sans-serif}.wrap{max-width:720px;margin:auto;padding:14px 12px 80px}.top{display:flex;align-items:center;gap:12px;margin:6px 0 16px}.top a{color:#1877f2;text-decoration:none;font-size:26px}.top h1{font-size:22px;margin:0}.card{background:#fff;border:1px solid #e4e6eb;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 1px 2px #0000000a}.muted{color:#65676b}.hero{background:linear-gradient(130deg,#075e54,#1877f2);color:#fff;padding:20px;border-radius:16px}.hero .muted{color:#e6f0ff}.hero h2{margin:0 0 5px}.count{font-size:30px;font-weight:700;margin:6px 0}.bar{height:10px;background:#ffffff55;border-radius:8px;overflow:hidden;margin:12px 0}.bar span{display:block;height:100%;background:#fff;width:0;transition:width .25s}.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #edf0f2}.row:last-child{border:0}.pill{font-size:12px;background:#e7f3ff;color:#1877f2;padding:4px 9px;border-radius:20px}.warn{color:#8a4b00}.small{font-size:12px;line-height:1.5}.btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:9px;background:#1877f2;color:white;font-weight:700;padding:11px 16px;text-decoration:none;cursor:pointer}.error{background:#fff4e5;color:#7a3e00;padding:12px;border-radius:10px}.loading{padding:18px;text-align:center}.hidden{display:none!important}.brand{color:#1877f2;font-weight:700}
 </style></head><body><main class="wrap">
 <header class="top"><a href="page.html">‹</a><h1>Creator earnings</h1></header>
-<section id="authCard" class="card hidden"><h2>Sign in to VoxChat</h2><p class="muted">Sign in to securely view your creator followers, earnings and payment history.</p><a class="btn" href="index.html">Sign in to VoxChat</a></section>
+<section id="authCard" class="card hidden"><h2>Sign in to VoxChat</h2><p class="muted">Sign in to securely view your creator followers, earnings and payment history.</p><a class="btn" href="index.html">Sign in to VoxChat</a><p id="authStatus" class="muted small" aria-live="polite"></p></section>
 <div id="loading" class="card loading">Loading your creator dashboard…</div>
 <section id="errorCard" class="card hidden"><h2>We could not load your earnings</h2><p id="errorText" class="error" role="alert"></p><button class="btn" id="retry" type="button">Retry</button></section>
 <div id="dashboard" class="hidden">
@@ -67,14 +67,14 @@ async function loadDashboard(user){
 }
 $('retry').addEventListener('click',()=>{if(currentUser)loadDashboard(currentUser);});
 function authTimeout(){const e=new Error('Firebase Auth state did not resolve in time');e.code='auth-timeout';return e;}
-let authTimer=setTimeout(()=>{if(!authReady){showOnly('auth');$('status').textContent='VoxChat could not confirm your sign-in session. Refresh the page or sign in again.';console.error('[VoxChat creator earnings] Auth state timeout',authTimeout());}},12000);
+let authTimer=setTimeout(()=>{if(!authReady){showOnly('auth');$('authStatus').textContent='VoxChat could not confirm your sign-in session. Refresh the page or sign in again.';console.error('[VoxChat creator earnings] Auth state timeout',authTimeout());}},12000);
 onAuthStateChanged(auth,user=>{
  authReady=true;clearTimeout(authTimer);currentUser=user||null;loadToken++;
  if(!user){showOnly('auth');$('status').textContent='';return;}
  loadDashboard(user);
 },error=>{
  authReady=true;clearTimeout(authTimer);console.error('[VoxChat creator earnings] Auth observer error:',error?.code,error);
- showOnly('auth');$('status').textContent='Could not verify your VoxChat sign-in. Please refresh and try again. Error code: '+(error?.code||'auth/unknown');
+ showOnly('auth');$('authStatus').textContent='Could not verify your VoxChat sign-in. Please refresh and try again. Error code: '+(error?.code||'auth/unknown');
 });
 
 </script><script src="nav.js"></script></body></html>

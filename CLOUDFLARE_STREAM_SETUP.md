@@ -21,11 +21,11 @@ Cloudflare's current documentation says Stream WebRTC supports sub-second broadc
    ```
 5. Deploy the new callable functions and security rules:
    ```bash
-   firebase deploy --only functions:createVideoLiveRoom,functions:endVideoLiveRoom,firestore:rules,storage
+   firebase deploy --only functions,firestore,storage
    ```
    Or deploy all functions and both rulesets:
    ```bash
-   firebase deploy --only functions,firestore:rules,storage
+   firebase deploy --only functions,firestore,storage
    ```
 6. Confirm that the app is served over HTTPS and that the Firebase Functions region `europe-west1` is enabled for the project.
 7. Test with two signed-in accounts on separate devices: one starts a live broadcast; the other joins, watches, sends chat messages, and leaves; the creator ends the broadcast.

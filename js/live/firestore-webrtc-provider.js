@@ -26,6 +26,7 @@ export function createFirestoreLiveProvider({ db }) {
         const viewerUid = viewerDoc.id, data = viewerDoc.data();
         if (data.status !== 'joining' || peers.has(viewerUid) || closed) return;
         const pc = new RTCPeerConnection({ iceServers: ICE });
+        let remoteReady = false; const pendingRemoteCandidates = [];
         peers.set(viewerUid, pc);
         stream.getTracks().forEach(track => pc.addTrack(track, stream));
         pc.onicecandidate = e => {
@@ -33,11 +34,12 @@ export function createFirestoreLiveProvider({ db }) {
         };
         candidateUnsubs.set(viewerUid, onSnapshot(collection(viewersRef, viewerUid, 'viewerCandidates'), s => {
           s.docChanges().forEach(change => {
-            if (change.type === 'added') pc.addIceCandidate(change.doc.data()).catch(() => {});
+            if (change.type === 'added') { const candidate = new RTCIceCandidate(change.doc.data()); if (remoteReady) pc.addIceCandidate(candidate).catch(() => {}); else pendingRemoteCandidates.push(candidate); }
           });
         }));
         try {
           await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
+          remoteReady = true; while (pendingRemoteCandidates.length) await pc.addIceCandidate(pendingRemoteCandidates.shift());
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
           await updateDoc(doc(viewersRef, viewerUid), { answer: { type: answer.type, sdp: answer.sdp }, status: 'connected' });

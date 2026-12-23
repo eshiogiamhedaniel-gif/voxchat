@@ -572,7 +572,7 @@ exports.startPromotionConversation = onCall({region: REGION, enforceAppCheck: fa
   ]);
   const sender = senderSnap.exists ? senderSnap.data() : {};
   const owner = ownerSnap.exists ? ownerSnap.data() : {};
-  const phone = v => String(v || '').replace(/\\D/g, '').replace(/^0/, '234');
+  const phone = v => String(v || '').replace(/\D/g, '').replace(/^0/, '234');
   const senderNumber = phone(sender.number || sender.phone || sender.phoneNumber || request.auth.token.phone_number);
   const ownerNumber = phone(owner.number || owner.phone || owner.phoneNumber);
   if (senderNumber.length < 8 || ownerNumber.length < 8)

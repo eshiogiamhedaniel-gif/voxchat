@@ -206,6 +206,8 @@ service cloud.firestore {
     match /pageAccountFollows/{followId} {
       allow read: if signedIn();
       allow create: if signedIn() &&
+        request.resource.data.keys().hasOnly(['pageId','followerUid','createdAt']) &&
+        request.resource.data.pageId is string &&
         followId == request.resource.data.pageId + '_' + request.auth.uid &&
         request.resource.data.followerUid == request.auth.uid &&
         get(/databases/$(database)/documents/pageAccounts/$(request.resource.data.pageId)).data.ownerUid != request.auth.uid &&
@@ -299,7 +301,7 @@ service cloud.firestore {
          request.resource.data.pageId == resource.data.pageId &&
          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','ownerNote','updatedAt']) &&
          request.resource.data.status in ['confirmed','rejected','completed','cancelled']) ||
-        (resource.data.customerUid == request.auth.uid && resource.data.status == 'requested' &&
+        (resource.data.customerUid == request.auth.uid && resource.data.status in ['requested','confirmed'] &&
          request.resource.data.customerUid == resource.data.customerUid &&
          request.resource.data.pageId == resource.data.pageId &&
          request.resource.data.status == 'cancelled' &&

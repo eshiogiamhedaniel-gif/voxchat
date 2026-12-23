@@ -59,6 +59,9 @@ const clean=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.s
 const peer=clean(q.get('to')||q.get('from')||q.get('phone')||'');
 const incoming=q.get('incoming')=='1'||!!q.get('from');
 let my='',myName='You',peerName=q.get('name')||peer,room='',pc,localStream,remoteStream=new MediaStream(),videoSender=null;
+let callAuthVersion=0,callUserUid='',callUnsubs=[];
+const callSessionCurrent=(version,uid)=>version===callAuthVersion&&!!auth.currentUser&&auth.currentUser.uid===uid&&callUserUid===uid;
+function stopCallListeners(){callUnsubs.splice(0).forEach(stop=>{try{stop()}catch(e){}})}
 let connected=false,seconds=0,timer,speakerOn=true,facing='user',muted=false,ended=false,ringTimeout=null,peerOnline=false;
 let pendingIceCandidates=[];
 let videoOn=q.get('type')=='video'||q.get('video')=='1';
@@ -191,20 +194,22 @@ async function cleanOld(){
    for(const d of snap.docs)await deleteDoc(d.ref);}catch(e){}
  }
 }
-async function start(user){
+async function start(user,version=callAuthVersion){
+ const uid=user.uid,isCurrent=()=>callSessionCurrent(version,uid);
+ if(!isCurrent())return;
  if(!navigator.onLine){$('status').textContent='No internet connection. Voice and video calls require internet.';return;}
- const profileSnap=await getDoc(doc(db,'users',user.uid));
+ const profileSnap=await getDoc(doc(db,'users',user.uid));if(!isCurrent())return;
  let profile=profileSnap.exists()?profileSnap.data():{};
  if(!profile.number&&!profile.phone&&!profile.phoneNumber){
-  const matches=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));
+  const matches=await getDocs(query(collection(db,'users'),where('uid','==',user.uid)));if(!isCurrent())return;
   if(!matches.empty)profile={...profile,...matches.docs[0].data()};
  }
  my=clean(profile.number||profile.phone||profile.phoneNumber||user.phoneNumber||(localStorage.getItem('voxuid')===user.uid?localStorage.getItem('voxnumber'):'')||'');
  if(my&&!profile.number){
-  await setDoc(doc(db,'users',user.uid),{uid:user.uid,number:my},{merge:true});
+  await setDoc(doc(db,'users',user.uid),{uid:user.uid,number:my},{merge:true});if(!isCurrent())return;
  }
  if(my){
-  const phoneSnap=await getDoc(doc(db,'users',my));
+  const phoneSnap=await getDoc(doc(db,'users',my));if(!isCurrent())return;
   if(phoneSnap.exists())profile={...profile,...phoneSnap.data()};
  }
  if(!my){toast('Your phone number is missing. Please sign in again.');location.href='index.html';return}
@@ -221,7 +226,7 @@ async function start(user){
   try{const contacts=JSON.parse(localStorage.getItem('voxcontacts_'+my)||'[]');known=Array.isArray(contacts)&&contacts.some(c=>clean(c.phone||c.number)===peer)}catch(e){}
   if(!known){
    $('status').textContent='Unknown caller silenced';
-   try{await setDoc(doc(db,'calls',room),{status:'missed',missedReason:'unknown-caller-silenced',missedAt:serverTimestamp()},{merge:true})}catch(e){console.warn('Could not mark silenced call:',e)}
+   try{if(!isCurrent())return;await setDoc(doc(db,'calls',room),{status:'missed',missedReason:'unknown-caller-silenced',missedAt:serverTimestamp()},{merge:true});if(!isCurrent())return}catch(e){if(isCurrent())console.warn('Could not mark silenced call:',e)}
    toast('Call silenced: this number is not in your VoxChat contacts.');
    setTimeout(()=>location.href='calls.html',1800);
    return;
@@ -230,10 +235,10 @@ async function start(user){
  /* Show incoming call to receiver immediately */
  if(!incoming){
   peerOnline=false;
-  try{const recipient=await getDoc(doc(db,'users',peer));const rp=recipient.exists()?recipient.data():{};peerOnline=rp.online===true&&rp.lastSeen?.toDate&&(Date.now()-rp.lastSeen.toDate().getTime())<45000;}catch(e){}
+  try{const recipient=await getDoc(doc(db,'users',peer));if(!isCurrent())return;const rp=recipient.exists()?recipient.data():{};peerOnline=rp.online===true&&rp.lastSeen?.toDate&&(Date.now()-rp.lastSeen.toDate().getTime())<45000;}catch(e){if(!isCurrent())return}
   const callState=peerOnline?'ringing':'calling';
   $('status').textContent=peerOnline?'Ringing…':'Calling…';
-  try{await setDoc(doc(db,'calls',room),{caller:my,callee:peer,callerName:myName,status:callState,type:videoOn?'video':'voice',video:videoOn,createdAt:serverTimestamp()},{merge:true});}catch(error){$('status').textContent='Call could not be sent';toast('Call setup failed: '+(error.message||'Check Firestore permissions'));return;}
+  try{if(!isCurrent())return;await setDoc(doc(db,'calls',room),{caller:my,callee:peer,callerName:myName,status:callState,type:videoOn?'video':'voice',video:videoOn,createdAt:serverTimestamp()},{merge:true});if(!isCurrent())return}catch(error){if(isCurrent()){$('status').textContent='Call could not be sent';toast('Call setup failed: '+(error.message||'Check Firestore permissions'))}return;}
  }
  // Ask the browser's audio processor to suppress echo and steady background noise. A light client-side gate below suppresses low-level room noise before Scribe receives it.
  // Keep a plain-audio fallback for phones that do not support every constraint.
@@ -244,17 +249,17 @@ async function start(user){
  try{
   localStream=await navigator.mediaDevices.getUserMedia({
    audio:audioOptions,video:videoOn?{facingMode:facing}:false
-  });
+  });if(!isCurrent()){localStream.getTracks().forEach(t=>t.stop());return}
  }catch(firstError){
   if(videoOn){
    toast('Camera unavailable. Starting voice-only call.');
    videoOn=false;
   }
   try{
-   localStream=await navigator.mediaDevices.getUserMedia({audio:audioOptions});
+   localStream=await navigator.mediaDevices.getUserMedia({audio:audioOptions});if(!isCurrent()){localStream.getTracks().forEach(t=>t.stop());return}
   }catch(audioError){
    try{
-    localStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    localStream=await navigator.mediaDevices.getUserMedia({audio:true});if(!isCurrent()){localStream.getTracks().forEach(t=>t.stop());return}
     toast('Using basic microphone mode on this device.');
    }catch(permissionError){
     toast('Microphone unavailable. Allow microphone access and try again.');
@@ -283,12 +288,12 @@ async function start(user){
  ];
  if(TURN_CREDENTIALS_URL){
   try{
-   const idToken=await auth.currentUser?.getIdToken();
+   const idToken=await auth.currentUser?.getIdToken();if(!isCurrent())return;
    if(!idToken)throw new Error('Sign in required for TURN credentials');
    const turnResponse=await fetch(TURN_CREDENTIALS_URL,{
     cache:'no-store',headers:{Authorization:'Bearer '+idToken}
    });
-   const turnData=await turnResponse.json();
+   const turnData=await turnResponse.json();if(!isCurrent())return;
    if(turnResponse.ok&&Array.isArray(turnData.iceServers)&&turnData.iceServers.length){
     iceServers.push(...turnData.iceServers);
    }else toast('TURN relay unavailable. Trying direct connection.');
@@ -351,48 +356,48 @@ async function start(user){
   }
  }
  pc.onicecandidate=e=>{if(e.candidate)addDoc(myCand,e.candidate.toJSON()).catch(err=>console.warn('ICE candidate save failed',err))};
- onSnapshot(otherCand,s=>s.docChanges().forEach(async change=>{
+ callUnsubs.push(onSnapshot(otherCand,s=>{if(!isCurrent())return;s.docChanges().forEach(async change=>{
   if(change.type!=='added')return;
   const candidate=change.doc.data();
   if(!pc.remoteDescription){pendingIceCandidates.push(candidate);return}
-  try{await pc.addIceCandidate(candidate)}catch(error){console.warn('ICE candidate failed',error)}
- }));
- onSnapshot(collection(db,'calls',room,'captions'),s=>{
-  s.docChanges().forEach(c=>{
+  try{if(isCurrent()&&pc)await pc.addIceCandidate(candidate)}catch(error){if(isCurrent())console.warn('ICE candidate failed',error)}
+ })}));
+ callUnsubs.push(onSnapshot(collection(db,'calls',room,'captions'),s=>{
+  if(!isCurrent())return;s.docChanges().forEach(c=>{
    if(c.type=='removed')lines.delete(c.doc.id);
    else if(c.doc.data().from!=my)lines.set(c.doc.id,c.doc.data())});
   drawLines();drawTranscript();
- },e=>{ccStatus='❌ Caption listen error: '+e.message;drawLines();drawTranscript()});
+ },e=>{if(!isCurrent())return;ccStatus='❌ Caption listen error: '+e.message;drawLines();drawTranscript()}));
  drawLines();startTranscription();
  if(!incoming){
   $('status').textContent=peerOnline?'Calling…':'Ringing…';startRing(false);startRingTimeout();
-  await cleanOld();
-  const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+  await cleanOld();if(!isCurrent())return;
+  const offer=await pc.createOffer();if(!isCurrent())return;await pc.setLocalDescription(offer);if(!isCurrent())return;
   await setDoc(callRef,{caller:my,callee:peer,callerName:myName,
    offer:{type:offer.type,sdp:offer.sdp},answer:null,
    status:peerOnline?'ringing':'calling',type:videoOn?'video':'voice',video:videoOn,
    createdAt:serverTimestamp()},{merge:true});
-  onSnapshot(callRef,async s=>{const d=s.data();if(!d)return;
+  callUnsubs.push(onSnapshot(callRef,async s=>{if(!isCurrent())return;const d=s.data();if(!d)return;
    if(d.answer&&!pc.currentRemoteDescription){
-    await setRemoteAndFlush(d.answer);setConnected()}
-   if(['ended','missed'].includes(d.status)&&!connected)finish(false)});
+    await setRemoteAndFlush(d.answer);if(!isCurrent())return;setConnected()}
+   if(['ended','missed'].includes(d.status)&&!connected)finish(false)}));
  }else{
   $('status').textContent='Ringing…';startRing(true);startRingTimeout();
-  onSnapshot(callRef,async s=>{const d=s.data();if(!d)return;
+  callUnsubs.push(onSnapshot(callRef,async s=>{if(!isCurrent())return;const d=s.data();if(!d)return;
    if(['ended','missed'].includes(d.status)){finish(false);return}
    if(d.offer&&!pc.currentRemoteDescription){
-    await setRemoteAndFlush(d.offer);
-    const answer=await pc.createAnswer();
-    await pc.setLocalDescription(answer);
+    await setRemoteAndFlush(d.offer);if(!isCurrent())return;
+    const answer=await pc.createAnswer();if(!isCurrent())return;
+    await pc.setLocalDescription(answer);if(!isCurrent())return;
     await updateDoc(callRef,{answer:{type:answer.type,sdp:answer.sdp},
-     status:'connected',answered:true});setConnected()}});
+     status:'connected',answered:true});if(!isCurrent())return;setConnected()}}));
  }
 }
 async function finish(send=true,status='ended'){
- if(ended)return;ended=true;
+ if(ended)return;ended=true;stopCallListeners();
  stopRing();clearInterval(timer);clearTimeout(ringTimeout);muted=true;
  stopTranscription()
- if(send&&room)try{await updateDoc(doc(db,'calls',room),{status})}catch(e){}
+ if(send&&room&&callUserUid===auth.currentUser?.uid)try{await updateDoc(doc(db,'calls',room),{status})}catch(e){}
  localStream&&localStream.getTracks().forEach(t=>t.stop());
  pc&&pc.close();
  setTimeout(()=>location.href='calls.html',status=='missed'?1200:0);
@@ -454,5 +459,5 @@ $('screenBtn').onclick=async()=>{try{
  $('local').srcObject=s;$('local').style.display='block';
  $('menu').style.display='none';toast('Sharing screen');
 }catch(e){toast('Screen share no work for this phone')}};
-onAuthStateChanged(auth,u=>{if(u)start(u);else location.href='index.html'});
+onAuthStateChanged(auth,u=>{const version=++callAuthVersion;callUserUid=u?.uid||'';stopCallListeners();if(ended===false&&(my||pc||localStream)){finish(false); }if(!u){location.href='index.html';return;}ended=false;start(u,version).catch(e=>{if(callSessionCurrent(version,u.uid)){toast('Could not start call: '+(e.message||'Please try again'));finish(false)}})});
 </script></body></html>

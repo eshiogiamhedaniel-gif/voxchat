@@ -20,7 +20,7 @@ export function createFirestoreLiveProvider({ db }) {
     };
 
     const viewersUnsub = onSnapshot(viewersRef, snap => {
-      const connected = snap.docs.filter(d => ['joining','connected'].includes(d.data().status)).length;
+      const connected = snap.docs.filter(d => d.data().status === 'connected').length;
       onViewerCount(connected);
       snap.docs.forEach(async viewerDoc => {
         const viewerUid = viewerDoc.id, data = viewerDoc.data();

@@ -309,8 +309,8 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   const destinationUrl = text(d.destinationUrl, 1000);
   if (destinationUrl && !/^https:\/\//i.test(destinationUrl))
     throw new HttpsError('invalid-argument', 'Promotion link must use HTTPS.');
-  const targetCountries = Array.isArray(d.targetCountries) ? d.targetCountries.map(v => text(v, 100)).filter(Boolean).slice(0, 250) : [text(d.country || 'Worldwide', 100)];
-  const country = targetCountries.includes('Worldwide') ? 'Worldwide' : (targetCountries.length === 1 ? targetCountries[0] : 'Selected countries');
+  const targetCountries = (Array.isArray(d.targetCountries) ? d.targetCountries : (d.country && d.country !== 'Worldwide' && d.country !== 'Selected countries' ? [d.country] : [])).map(v => text(v, 100)).filter(v => v && v !== 'Worldwide').slice(0, 250);
+  const country = targetCountries.length === 0 ? 'Worldwide' : (targetCountries.length === 1 ? targetCountries[0] : 'Selected countries');
   const ageMin = Number(d.ageMin ?? 18), ageMax = Number(d.ageMax ?? 65);
   const age = ageMin + '-' + ageMax;
   const interests = text(d.interests, 250);
@@ -325,8 +325,6 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
     throw new HttpsError('invalid-argument', 'This currency is not currently supported for checkout. Choose NGN, USD, GHS, ZAR, KES or XOF.');
   if (!Number.isInteger(ageMin) || !Number.isInteger(ageMax) || ageMin < 18 || ageMax > 65 || ageMax < ageMin)
     throw new HttpsError('invalid-argument', 'Choose an audience age between 18 and 65.');
-  if (!targetCountries.length || (targetCountries.length > 1 && targetCountries.includes('Worldwide')))
-    throw new HttpsError('invalid-argument', 'Choose Worldwide or specific countries, not both.');
   if (!Number.isInteger(days) || days < 1 || days > 5)
     throw new HttpsError('invalid-argument', 'Choose a duration between 1 and 5 days.');
   if (mediaUrl && !/^https:\/\//i.test(mediaUrl))
@@ -405,7 +403,7 @@ exports.getSponsoredCampaigns = onCall({region: REGION, enforceAppCheck: false},
       const startsAt = c.startsAt && c.startsAt.toMillis ? c.startsAt.toMillis() : paidAt;
       const endsAt = c.endsAt && c.endsAt.toMillis ? c.endsAt.toMillis() : (startsAt + Number(c.durationDays || 0) * 86400000);
       const targets = Array.isArray(c.targetCountries) ? c.targetCountries.map(v => String(v).toLowerCase()) : [target];
-      const countryMatch = !country || targets.includes('worldwide') || targets.includes(country);
+      const countryMatch = !country || !targets.length || targets.includes('worldwide') || targets.includes(country);
       const typeMatch = !campaignType || (c.campaignType || 'business') === campaignType;
       const ownerMatch = !ownerUid || c.ownerUid === ownerUid;
       return countryMatch && typeMatch && ownerMatch && startsAt <= now && endsAt > now && c.deliveryStatus !== 'paused';

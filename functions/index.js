@@ -566,6 +566,11 @@ exports.startPromotionConversation = onCall({region: REGION, enforceAppCheck: fa
   const campaign = campaignSnap.data();
   if (campaign.status !== 'approved' || (campaign.paymentStatus !== 'paid' && !campaign.adminComped))
     throw new HttpsError('failed-precondition', 'You can message only an approved promotion.');
+  const now = Date.now();
+  const startsAt = campaign.startsAt && campaign.startsAt.toMillis ? campaign.startsAt.toMillis() : 0;
+  const endsAt = campaign.endsAt && campaign.endsAt.toMillis ? campaign.endsAt.toMillis() : 0;
+  if ((startsAt && startsAt > now) || (endsAt && endsAt <= now) || campaign.deliveryStatus === 'paused')
+    throw new HttpsError('failed-precondition', 'This promotion is not currently active.');
   if (campaign.ownerUid === uid) throw new HttpsError('failed-precondition', 'You cannot message your own promotion.');
   const [senderSnap, ownerSnap] = await Promise.all([
     db.doc('users/' + uid).get(), db.doc('users/' + campaign.ownerUid).get()

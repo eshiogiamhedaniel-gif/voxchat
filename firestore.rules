@@ -486,7 +486,9 @@ service cloud.firestore {
         }
       }
       match /messages/{messageId} {
-        allow read: if signedIn();
+        allow read: if signedIn() &&
+          (get(/databases/$(database)/documents/videoLives/$(roomId)).data.hostUid == request.auth.uid ||
+           exists(/databases/$(database)/documents/videoLives/$(roomId)/viewers/$(request.auth.uid)));
         allow create: if signedIn()
           && request.resource.data.keys().hasOnly(['uid','name','text','createdAt'])
           && request.resource.data.uid == request.auth.uid

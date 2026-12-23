@@ -1,206 +1,67 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VoxChat Admin</title><style>
-*{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial}
-.top{background:#1f2c34;padding:16px;position:sticky;top:0;z-index:5}.top h1{margin:0;font-size:20px}
-.tabs{display:flex;gap:8px;padding:12px;overflow:auto}.tabs button{background:#1f2c34;color:#fff;border:0;border-radius:20px;padding:10px 16px;white-space:nowrap}
-.tabs button.on{background:#00a884;font-weight:700}
-.search{margin:0 14px 10px;background:#1f2c34;border:0;border-radius:24px;padding:14px;color:#fff;width:calc(100% - 28px)}
-.card{background:#1f2c34;margin:10px 14px;padding:14px;border-radius:14px}
-.card h3{margin:0 0 5px}.muted{color:#8696a0;font-size:13px}.badge{background:#005c4b;padding:3px 9px;border-radius:12px;font-size:12px}
-.badge.red{background:#c0392b}.badge.grey{background:#37474f}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
-.row button{border:0;border-radius:9px;padding:10px 13px;color:#fff;background:#37474f;font-weight:700}
-.row .green{background:#00a884}.row .red{background:#c0392b}.row .orange{background:#e67e22}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 14px 0}
-.stat{background:#1f2c34;border-radius:14px;padding:16px}.stat b{font-size:26px;display:block}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b141a"><title>VoxChat Admin Control Centre</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px/1.5 Arial,sans-serif}.top{position:sticky;top:0;z-index:5;background:#1f2c34;padding:16px}.top h1{margin:0;font-size:21px}.muted{color:#9aaab3}.wrap{max-width:1100px;margin:auto;padding:14px}.gate,.panel,.stat{background:#1f2c34;border-radius:14px;padding:16px;margin:12px 0}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.stat{margin:0}.stat strong{display:block;font-size:27px}.tabs{display:flex;gap:8px;overflow:auto;padding:10px 0}.tabs button,.btn{border:0;border-radius:9px;padding:10px 13px;background:#37474f;color:#fff;font-weight:700;white-space:nowrap}.tabs button.active,.btn.green{background:#00a884}.btn.red{background:#c0392b}.btn.orange{background:#b66b19}.btn:disabled{opacity:.5}.search{width:100%;padding:13px;border:1px solid #40515b;border-radius:10px;background:#14212a;color:#fff;font-size:16px}.item{border-top:1px solid #ffffff18;padding:14px 0;overflow-wrap:anywhere}.item:first-child{border:0}.item h3{margin:0 0 5px;font-size:16px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.pill{display:inline-block;background:#075b4c;padding:2px 9px;border-radius:20px;font-size:12px}.pill.gray{background:#45545d}.pill.red{background:#8f3037}.empty{padding:20px;text-align:center;color:#9aaab3}.error{color:#ff9b9b}.ok{color:#91e5c8}a{color:#62d9bd}@media(min-width:700px){.wrap{padding:22px}.top{padding:18px calc((100% - 1060px)/2)}}
 </style></head><body>
-<div class="top"><h1>🛡️ VoxChat Admin Control Centre</h1><div class="muted" id="who">Checking admin access...</div></div>
-<main id="main"><p class="muted" style="padding:16px">Loading...</p></main>
+<header class="top"><h1>🛡️ VoxChat Admin Control Centre</h1><div class="muted" id="identity">Checking administrator access…</div></header>
+<main class="wrap" id="main"><section class="gate">Verifying administrator access…</section></main>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,collection,doc,getDoc,getDocs,query,where,setDoc,deleteDoc,onSnapshot,serverTimestamp,addDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getFirestore,doc,getDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import{getFunctions,httpsCallable}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js';
-const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),db=getFirestore(app),functions=getFunctions(app,'europe-west1'),adminFindUser=httpsCallable(functions,'adminFindUser'),adminSetUserStatus=httpsCallable(functions,'adminSetUserStatus'),adminDeleteUser=httpsCallable(functions,'adminDeleteUser'),adminSetRole=httpsCallable(functions,'adminSetRole'),getPendingPromotions=httpsCallable(functions,'getPendingPromotions'),reviewPromotion=httpsCallable(functions,'reviewPromotion'),adminGetActivity=httpsCallable(functions,'adminGetActivity'),main=document.getElementById('main');
-const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const when=t=>t?.toDate?t.toDate().toLocaleString():'—';
-const norm=p=>{let d=String(p||'').replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
-let me='',users=[],reports=[],campaigns=[],activity=[],tab='users',search='',isSuper=false,activityTimer=null,activityBusy=false;
-async function checkAdmin(u){
- const who=document.getElementById('who');
- who.textContent='Verifying your administrator account…';
- // Bootstrap the one configured owner before reading protected profile documents.
- if(String(u.email||'').trim().toLowerCase()==='eshiogiamhedaniel@gmail.com'&&u.emailVerified){
-  try{
-   await httpsCallable(functions,'claimInitialSuperAdmin')({});
-  }catch(bootstrapError){
-   // A failed one-time bootstrap must not block an account that already has an admin role.
-   console.warn('Super Admin bootstrap check:',bootstrapError.code||'',bootstrapError.message||bootstrapError);
-  }
- }
- const uidSnap=await getDoc(doc(db,'users',u.uid));
- const uidData=uidSnap.exists()?uidSnap.data():{};
- let phoneProfile={},phoneSnap=null;
- me=norm(localStorage.getItem('voxnumber')||localStorage.getItem('voxNumber')||u.phoneNumber||(u.email||'').split('@')[0]);
- if(me){
-  localStorage.setItem('voxnumber',me);
-  try{phoneSnap=await getDoc(doc(db,'users',me));if(phoneSnap.exists())phoneProfile=phoneSnap.data()||{};}catch(e){console.warn('Optional phone profile lookup:',e.message)}
- }
- const profiles=[uidData,phoneProfile];
- isSuper=profiles.some(d=>d.role==='super_admin'||d.isSuperAdmin===true);
- const adminAllowed=isSuper||profiles.some(d=>d.isAdmin===true||d.role==='admin');
- if(!adminAllowed){
-  who.textContent='Administrator access required';
-  main.innerHTML='<div class="card"><h3>⛔ Access denied</h3><p class="muted">This signed-in account is not authorised to open the VoxChat Admin Control Centre.</p><p><a href="index.html" style="color:#00a884">Return to VoxChat</a></p></div>';
-  return;
- }
- who.textContent=(isSuper?'Super Admin':'Administrator')+(me?' · +'+me:'');
- start();
- await loadActivity();
- if(activityTimer)clearInterval(activityTimer);
- activityTimer=setInterval(()=>{if(document.visibilityState==='visible')loadActivity()},20000);
+const OWNER_UID='YM1u3kd2duUpvyRFUAsZR4uk1Mi2';
+const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c'});
+const auth=getAuth(app),db=getFirestore(app),functions=getFunctions(app,'europe-west1');
+const dashboard=httpsCallable(functions,'adminDashboardData'),act=httpsCallable(functions,'adminDashboardAction'),auditCall=httpsCallable(functions,'adminDashboardAudit');
+const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let data=null,tab='overview',search='',audit=[];
+const date=v=>v?new Date(v).toLocaleString():'—';
+function denied(message='This signed-in account is not authorised to use the admin dashboard.'){
+ $('identity').textContent='Access denied';$('main').innerHTML='<section class="gate"><h2>⛔ Access Denied</h2><p class="muted">'+esc(message)+'</p><a href="index.html">Return to VoxChat</a></section>';
 }
-function start(){
- onSnapshot(collection(db,'users'),s=>{users=[];
-  s.forEach(d=>{const id=norm(d.id);
-   if(id.length>=10&&id.length<=13&&!users.find(u=>u.id==id))users.push({id,...d.data()})});
-  render()});
- onSnapshot(collection(db,'reports'),s=>{reports=[];
-  s.forEach(d=>reports.push({id:d.id,...d.data()}));render()},e=>console.log(e.message));
-}
-async function loadActivity(){
- if(activityBusy)return;activityBusy=true;
- try{const result=await adminGetActivity({});activity=result.data.events||[];if(tab==='activity')render()}
- catch(e){if(tab==='activity')main.innerHTML='<div class="card"><h3>Activity feed unavailable</h3><p class="muted">'+esc(e.message)+'</p></div>'}
- finally{activityBusy=false}
-}
-function activityTime(ms){return ms?new Date(ms).toLocaleString():'Time unavailable'}
-function isOnline(u){return u.online&&u.lastSeen?.toDate&&(Date.now()-u.lastSeen.toDate())<45000}
-async function findTargetAccount(u){const lookup=await adminFindUser({query:u.uid||u.id});return lookup.data}
-async function setStatus(u,status){if(!u)return;const reason=prompt('Enter policy violation/reason for '+status+' on +'+u.id+':');if(reason===null)return;if(!reason.trim())return alert('A policy reason is required.');try{const target=await findTargetAccount(u);const result=await adminSetUserStatus({uid:target.uid,status:status==='active'?'active':'suspended',reason:reason.trim()});await setDoc(doc(db,'users',u.id),{status:status==='banned'?'banned':result.data.status,suspensionMessage:reason,statusBy:me,statusAt:serverTimestamp()},{merge:true});alert('Account updated: '+status)}catch(e){alert(e.message||'Unable to update account.')}}
-async function deleteAccount(u){if(!u)return;const reason=prompt('Reason for permanently deleting +'+u.id+':');if(reason===null)return;if(!reason.trim())return alert('A policy reason is required.');if(!confirm('Permanently delete this account? This cannot be undone.'))return;try{const target=await findTargetAccount(u);await adminDeleteUser({uid:target.uid,reason:reason.trim()});alert('Account permanently deleted.')}catch(e){alert(e.message||'Unable to delete account.')}}
-async function sendNotice(u){
- const msg=prompt('Send admin message to +'+u.id+':');if(!msg)return;
- await setDoc(doc(db,'users',u.id),{adminMessage:msg,adminMessageAt:serverTimestamp()},{merge:true});
- alert('✅ Message saved');
-}
-function userCard(u){
- const st=u.status||'active',on=isOnline(u);
- return `<div class="card"><h3>${esc(u.name||'VoxChat User')}
- <span class="badge ${st=='active'?'':st=='banned'?'red':'grey'}">${st}</span>
- ${u.isAdmin?'<span class="badge">ADMIN</span>':''}</h3>
- <div class="muted">📱 +${esc(u.id)}<br>${on?'🟢 Online now':'⚪ Offline'} · Last seen: ${when(u.lastSeen)}
- ${u.suspensionMessage?'<br>⚠️ '+esc(u.suspensionMessage):''}</div>
- <div class="row"><button class="orange" onclick="adminAct('${u.id}','suspended')">Suspend</button>
- <button class="red" onclick="adminAct('${u.id}','banned')">Ban</button>
- <button class="green" onclick="adminAct('${u.id}','active')">Reactivate</button>
- <button class="red" onclick="adminDelete('${u.id}')">Delete account</button>
- <button onclick="adminNotice('${u.id}')">✉️ Message</button></div></div>`;
-}
-window.adminAct=(id,st)=>setStatus(users.find(u=>u.id==id)||{id},st);
-window.adminNotice=id=>sendNotice(users.find(u=>u.id==id)||{id});
-window.adminDelete=id=>deleteAccount(users.find(u=>u.id==id)||{id});
-window.delReport=async id=>{if(confirm('Delete this report?'))await deleteDoc(doc(db,'reports',id))};
-window.banReported=id=>setStatus(users.find(x=>x.id==id)||{id},'banned');
-async function loadCampaigns(){
- try{const r=await getPendingPromotions({});campaigns=r.data.campaigns||[];render()}
- catch(e){main.innerHTML='<div class="card">Could not load paid campaigns: '+esc(e.message)+'</div>'}
-}
-async function decideCampaign(id,decision){
- const c=campaigns.find(x=>x.id===id);if(!c)return;
- const reason=prompt((decision==='approved'?'Approval':'Rejection')+' note for '+c.name+':');if(reason===null)return;
- if(decision==='rejected'&&!reason.trim())return alert('A reason is required when rejecting a paid campaign.');
- if(!confirm((decision==='approved'?'Approve':'Reject')+' this paid campaign?'))return;
- try{await reviewPromotion({campaignId:id,decision,reason:reason.trim()});alert('Campaign '+decision+'.');await loadCampaigns()}
- catch(e){alert(e.message||'Campaign review failed.')}
-}
-window.reviewCampaign=(id,d)=>decideCampaign(id,d);
-async function manageAdmin(){
- if(!isSuper)return alert('Only the Super Admin can appoint or remove administrators.');
- const queryText=prompt('Enter the exact VoxChat phone number or Firebase UID of the person:');if(!queryText||!queryText.trim())return;
- try{
-  const found=await adminFindUser({query:queryText.trim()}),target=found.data;if(!target||!target.uid)return alert('Could not identify that account.');
-  const action=prompt('Account: '+(target.name||target.uid)+'\nUID: '+target.uid+'\nType ADMIN to appoint, or USER to remove administrator access.');if(!action)return;
-  const role=action.trim().toLowerCase()==='admin'?'admin':action.trim().toLowerCase()==='user'?'user':'';if(!role)return alert('Enter ADMIN or USER.');
-  const reason=prompt('Reason for this role change:');if(!reason||!reason.trim())return;
-  if(!confirm((role==='admin'?'Appoint':'Remove')+' administrator access for '+(target.name||target.uid)+'?'))return;
-  await adminSetRole({uid:target.uid,role,reason:reason.trim()});alert(role==='admin'?'Administrator appointed.':'Administrator access removed.');
- }catch(e){alert(e.message||'Could not update administrator role.')}
-}
+function fail(e){console.error('Admin dashboard:',e);denied(e?.code==='functions/permission-denied'?'Your account does not have administrator access.':'Administrator verification failed. Please sign in again and retry.');}
 function render(){
- const online=users.filter(isOnline).length;
- const suspended=users.filter(u=>u.status&&u.status!='active').length;
+ if(!data)return;
+ const s=data.stats;
+ const stats='<div class="stats">'+[
+ ['Total users',s.totalUsers],['New users today',s.createdAtTracked? s.newUsersToday:'Not tracked'],['Total Pages',s.totalPages],['Page posts',s.totalPagePosts],['Open reports',s.openReports]
+ ].map(([k,v])=>'<section class="stat"><span class="muted">'+k+'</span><strong>'+esc(v??'—')+'</strong></section>').join('')+'</div>';
  let body='';
- if(tab=='users'||tab=='suspension'){
-  let list=users.filter(u=>(u.id+' '+(u.name||'')).toLowerCase().includes(search));
-  if(tab=='suspension')list=list.filter(u=>(u.status&&u.status!='active')||(u.accountStatus&&u.accountStatus!='active'));
-  body=`<input class="search" id="search" placeholder="🔍 Search name or number" value="${esc(search)}">
-  ${list.length?list.map(userCard).join(''):'<p class="muted" style="padding:16px">No user found.</p>'}`;
+ if(tab==='overview')body='<section class="panel"><h2>Phase 1 overview</h2><p class="muted">Manage VoxChat accounts, Pages, Page posts and reports. Private chats and message contents are not part of this dashboard.</p><p class="muted">Recent lists are limited to the latest 100 records. All privileged data and actions are checked by the backend.</p></section>';
+ if(tab==='users'){
+  const q=search.toLowerCase();
+  const rows=data.users.filter(u=>(u.name+' '+u.username+' '+u.phone+' '+u.uid).toLowerCase().includes(q));
+  body='<section class="panel"><h2>Recent users</h2><input class="search" id="search" type="search" placeholder="Search name, username, phone or UID" value="'+esc(search)+'">'+(rows.length?rows.map(u=>'<article class="item"><h3>'+esc(u.name)+' <span class="pill gray">'+esc(u.status)+'</span></h3><div class="muted">'+esc(u.username?'@'+u.username+' · ':'')+esc(u.phone||'No phone')+'<br>UID: '+esc(u.uid)+'<br>Created: '+esc(date(u.createdAt))+'</div></article>').join(''):'<div class="empty">No matching users.</div>')+'</section>';
  }
- if(tab==='activity'){
-  body='<div class="card"><h3>📡 App-wide activity</h3><p class="muted">Recent activity across user accounts, statuses, calls, chats, reports, Page posts, promotions and admin actions. Refreshes automatically.</p><div class="row"><button class="green" id="refreshActivity">↻ Refresh activity</button></div></div>'+
-   (activity.length?activity.map(e=>'<div class="card"><h3>'+esc(e.title)+'</h3><div class="muted">'+esc(e.type.toUpperCase())+' · '+esc(activityTime(e.at))+(e.actor?' · By: '+esc(e.actor):'')+'</div><p>'+esc(e.detail)+'</p></div>').join(''):'<p class="muted" style="padding:16px">No activity records found yet.</p>');
- }
- if(tab=='reports'){
-  body=reports.length?reports.map(r=>`<div class="card"><h3>🚩 ${esc(r.reason||'Report')}</h3>
-  <div class="muted">Reported: +${esc(r.reported)}<br>By: +${esc(r.from)}<br>${when(r.time)}${r.contentType==='video'&&r.contentId?'<br><a href="page-videos.html?video='+encodeURIComponent(r.contentId)+'">Open reported video</a>':''}</div>
-  <div class="row"><button class="red" onclick="banReported('${r.reported}')">Ban reported</button>
-  <button onclick="delReport('${r.id}')">Dismiss</button></div></div>`).join('')
-  :'<p class="muted" style="padding:16px">No report yet ✅</p>';
- }
- if(tab==='ads'){
-  body='<div class="card"><h3>📢 Ads & Boosts approval queue</h3><p class="muted">Only campaigns with verified payment are shown here. Campaigns stay hidden until an administrator approves them.</p><div class="row"><button class="green" id="refreshCampaigns">Refresh queue</button></div></div>'+
-   (campaigns.length?campaigns.map(c=>'<div class="card"><h3>'+esc(c.name)+'</h3><div class="muted">'+esc(c.campaignType)+' · '+esc(c.country)+' · '+esc(c.durationDays)+' day(s)<br>Budget: '+esc(c.totalBudget)+' '+esc(c.currency)+'<br>Payment: '+esc(c.paymentStatus)+'</div><p>'+esc(c.content)+'</p><p class="muted">Goal: '+esc(c.goal)+'</p><div class="row"><button class="green" onclick="reviewCampaign(\''+c.id+'\',\'approved\')">Approve</button><button class="red" onclick="reviewCampaign(\''+c.id+'\',\'rejected\')">Reject</button></div></div>').join(''):'<p class="muted" style="padding:16px">No paid campaigns are awaiting approval.</p>');
- }
- if(tab==='admins'){
-  body=isSuper ? '<div class="card"><h3>👑 Super Admin controls</h3><p class="muted">You have full control. Appoint administrators using an exact phone number or Firebase UID. You can remove administrator access. Super Admin privileges cannot be changed here.</p><div class="row"><button class="green" id="manageAdminBtn">＋ Appoint / remove administrator</button></div></div><div class="card"><h3>Current administrators</h3>'+ (users.filter(u=>u.role==='admin'||u.isAdmin===true).map(u=>'<p>'+esc(u.name||'VoxChat user')+' · +'+esc(u.id)+'</p>').join('')||'<p class="muted">No administrator profiles are visible.</p>')+'</div>' : '<div class="card"><h3>Administrator access</h3><p class="muted">Only the Super Admin can appoint or remove administrators.</p></div>';
- }
- if(tab=='security'){
-  const counts=reports.reduce((a,r)=>{a[r.reported]=(a[r.reported]||0)+1;return a},{});
-  const list=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
-  body=`<div class="card"><h3>🔐 Security Centre</h3>
-  <p class="muted">Accounts with many reports need attention.</p></div>
-  ${list.length?list.map(([n,c])=>`<div class="card"><h3>+${esc(n)}
-  <span class="badge red">${c} reports</span></h3>
-  <div class="row"><button class="orange" onclick="adminAct('${n}','suspended')">Suspend</button>
-  <button class="red" onclick="banReported('${n}')">Ban</button></div></div>`).join('')
-  :'<p class="muted" style="padding:16px">No suspicious account ✅</p>'}`;
- }
- main.innerHTML=`<div class="stats">
- <div class="stat"><b>${users.length}</b>Total users</div>
- <div class="stat"><b>${online}</b>Online now</div>
- <div class="stat"><b>${suspended}</b>Suspended / banned</div>
- <div class="stat"><b>${reports.length}</b>Reports</div></div>
- <div class="tabs">${[['users','👥 Users'],['activity','📡 Activity'],['suspension','⛔ Suspension'],['reports','🚩 Reports'],['security','🔐 Security'],['ads','📢 Ads & Boosts'],['admins','👑 Admins']]
- .map(([k,label])=>`<button class="${tab==k?'on':''}" onclick="setTab('${k}')">${label}</button>`).join('')}</div>${body}`;
- const refresh=document.getElementById('refreshCampaigns');if(refresh)refresh.onclick=loadCampaigns;
- const activityRefresh=document.getElementById('refreshActivity');if(activityRefresh)activityRefresh.onclick=loadActivity;
- const manage=document.getElementById('manageAdminBtn');if(manage)manage.onclick=manageAdmin;
- const s=document.getElementById('search');
- if(s)s.oninput=()=>{search=s.value.toLowerCase();const pos=s.selectionStart;render();
-  const n=document.getElementById('search');n.focus();n.setSelectionRange(pos,pos)};
+ if(tab==='pages')body='<section class="panel"><h2>Pages</h2>'+(data.pages.length?data.pages.map(p=>'<article class="item"><h3>'+esc(p.name)+' <span class="pill '+(p.verified?'':'gray')+'">'+(p.verified?'Verified':'Unverified')+'</span></h3><div class="muted">@'+esc(p.username)+' · '+esc(p.country)+' · Status: '+esc(p.status)+'<br>Owner UID: '+esc(p.ownerUid)+'<br>Created: '+esc(date(p.createdAt))+'</div><div class="actions"><button class="btn green" data-action="'+(p.verified?'unverify_page':'verify_page')+'" data-id="'+esc(p.id)+'">'+(p.verified?'Unverify':'Verify')+'</button><button class="btn red" data-action="delete_page" data-id="'+esc(p.id)+'">Delete Page</button></div></article>').join(''):'<div class="empty">No Pages found.</div>')+'</section>';
+ if(tab==='posts')body='<section class="panel"><h2>Recent Page posts</h2>'+(data.posts.length?data.posts.map(p=>'<article class="item"><h3>'+esc(p.authorName)+'</h3><p>'+esc(p.content||'(No text content)')+'</p><div class="muted">Page: '+esc(p.pageId)+' · '+esc(date(p.createdAt))+'</div><div class="actions"><button class="btn red" data-action="delete_post" data-id="'+esc(p.id)+'">Delete post</button></div></article>').join(''):'<div class="empty">No Page posts found.</div>')+'</section>';
+ if(tab==='reports')body='<section class="panel"><h2>Open reports</h2>'+(data.reports.length?data.reports.map(r=>'<article class="item"><h3>'+esc(r.reason||'Report')+'</h3><div class="muted">Reported account: '+esc(r.reported||'—')+'<br>Submitted by: '+esc(r.from||'—')+'<br>'+esc(date(r.time))+'</div><div class="actions"><button class="btn green" data-action="resolve_report" data-id="'+esc(r.id)+'">Mark resolved</button></div></article>').join(''):'<div class="empty">No open reports.</div>')+'</section>';
+ if(tab==='audit')body='<section class="panel"><h2>Admin audit log</h2><button class="btn" id="refreshAudit">Refresh log</button>'+(audit.length?audit.map(a=>'<article class="item"><h3>'+esc(a.action.replaceAll('_',' '))+'</h3><div class="muted">Target: '+esc(a.targetType)+' · '+esc(a.targetId)+'<br>Admin UID: '+esc(a.actorUid)+'<br>'+esc(date(a.createdAt))+'</div></article>').join(''):'<div class="empty">No admin actions recorded yet.</div>')+'</section>';
+ $('main').innerHTML=stats+'<nav class="tabs">'+[['overview','Overview'],['users','Users'],['pages','Pages'],['posts','Page posts'],['reports','Reports'],['audit','Audit log']].map(([k,l])=>'<button class="'+(tab===k?'active':'')+'" data-tab="'+k+'">'+l+'</button>').join('')+'</nav>'+body;
+ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=async()=>{tab=b.dataset.tab;if(tab==='audit')await loadAudit();render()});
+ const input=$('search');if(input)input.oninput=()=>{search=input.value;render();const n=$('search');n.focus();n.setSelectionRange(search.length,search.length)};
+ document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>perform(b.dataset.action,b.dataset.id));
+ const refresh=$('refreshAudit');if(refresh)refresh.onclick=loadAudit;
 }
-window.setTab=t=>{tab=t;render();if(t==='ads')loadCampaigns();if(t==='activity')loadActivity()};
-let authCheckFinished=false;
-const authTimeout=setTimeout(()=>{
- if(!authCheckFinished){
-  document.getElementById('who').textContent='Sign-in check is taking too long';
-  main.innerHTML='<div class="card"><h3>Unable to verify sign-in</h3><p class="muted">VoxChat did not receive an authentication response. Check your connection and sign in again.</p><div class="row"><button class="green" onclick="location.reload()">Retry</button><a href="index.html" style="color:#00a884;padding:10px">Sign in</a></div></div>';
- }
-},12000);
-onAuthStateChanged(auth,u=>{
- authCheckFinished=true;clearTimeout(authTimeout);
- if(!u){document.getElementById('who').textContent='Sign-in required';main.innerHTML='<div class="card"><h3>Login first</h3><p class="muted"><a href="index.html" style="color:#00a884">Go login</a></p></div>';return}
- checkAdmin(u).catch(e=>{
-  document.getElementById('who').textContent='Admin verification failed';
-  console.error('VoxChat admin verification failed:',e);
-  const detail=[e.code,e.message].filter(Boolean).join(' · ')||'Please try again.';
-  main.innerHTML='<div class="card"><h3>Could not verify administrator access</h3><p class="muted">'+esc(detail)+'</p><div class="row"><button class="green" onclick="location.reload()">Retry</button><a href="index.html" style="color:#00a884;padding:10px">Return to VoxChat</a></div></div>';
- });
-},e=>{
- authCheckFinished=true;clearTimeout(authTimeout);
- document.getElementById('who').textContent='Sign-in error';
- main.innerHTML='<div class="card"><h3>Sign-in error</h3><p class="muted">'+esc(e.message)+'</p></div>';
-});
+async function loadAudit(){try{const r=await auditCall({});audit=r.data.events||[];}catch(e){console.error(e);alert('Could not load the admin audit log.');}}
+async function perform(action,id){
+ const labels={verify_page:'Verify this Page?',unverify_page:'Remove verification from this Page?',delete_page:'Permanently delete this Page?',delete_post:'Permanently delete this Page post?',resolve_report:'Mark this report as resolved?'};
+ if(!confirm(labels[action]||'Confirm this admin action?'))return;
+ try{await act({action,id});await refreshData();if(tab==='audit')await loadAudit();render();}
+ catch(e){alert(e.message||'The admin action failed.');}
+}
+async function refreshData(){const r=await dashboard({});data=r.data;}
+onAuthStateChanged(auth,async user=>{
+ if(!user){denied('You must sign in to VoxChat before opening the admin dashboard.');return;}
+ try{
+  if(user.uid===OWNER_UID){try{await httpsCallable(functions,'claimInitialSuperAdmin')({});}catch(e){console.warn('Owner bootstrap:',e.code||e.message);}}
+  const profile=await getDoc(doc(db,'users',user.uid)),p=profile.exists()?profile.data():{};
+  const allowed=p.role==='admin'||p.role==='super_admin'||p.isAdmin===true||p.isSuperAdmin===true;
+  if(!allowed){denied();return;}
+  await refreshData();
+  $('identity').textContent=(p.role==='super_admin'||p.isSuperAdmin===true?'Super Admin':'Administrator')+' · '+(user.email||user.uid);
+  render();
+ }catch(e){fail(e);}
+},()=>denied('Could not verify your sign-in. Refresh and try again.'));
 </script></body></html>

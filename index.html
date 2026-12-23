@@ -88,17 +88,20 @@
       <div class="form-wrap">
         <div class="brand mobile-brand"><div class="mark" aria-hidden="true">V</div><div><div class="brand-name">VoxChat</div><div class="brand-tag">Your voice. Your words. Your connection.</div></div></div>
         <div class="form-heading"><h2 id="heading">Welcome back</h2><p id="subheading">Sign in to your account to continue.</p></div>
+        <div style="display:flex;gap:8px;margin:0 0 14px"><button type="button" id="emailMethod" class="primary" style="height:40px;box-shadow:none">Email</button><button type="button" id="phoneMethod" class="primary" style="height:40px;background:#263451;box-shadow:none">Phone number</button></div>
         <div class="switcher" role="tablist" aria-label="Account access">
           <button type="button" class="active" id="loginTab" role="tab" aria-selected="true">Sign in</button>
           <button type="button" id="signupTab" role="tab" aria-selected="false">Create account</button>
         </div>
         <form id="authForm" novalidate>
           <div class="field hidden" id="nameField"><label for="name">Your name</label><input id="name" name="name" type="text" autocomplete="name" placeholder="How should we call you?"></div>
-          <div class="field hidden" id="phoneField"><label for="phone">Phone number</label><div class="phone-row"><input id="dialCode" aria-label="Country calling code" type="text" inputmode="tel" value="+234" maxlength="6"><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="801 234 5678"></div></div>
-          <div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required></div>
-          <div class="field"><label for="password">Password</label><div class="input-wrap"><input class="password-input" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required><button class="show-pass" id="showPassword" type="button">SHOW</button></div></div>
+          <div class="field hidden" id="phoneField"><label for="phone">Phone number</label><div class="phone-row"><input id="dialCode" aria-label="Country calling code" type="text" inputmode="tel" value="+234" maxlength="6"><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="801 234 5678"></div><p style="color:#9ba9c2;font-size:11px;margin:6px 0">Use your country calling code and enter the number without its first zero.</p></div>
+          <div class="field" id="emailField"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required></div>
+          <div class="field" id="passwordField"><label for="password">Password</label><div class="input-wrap"><input class="password-input" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required><button class="show-pass" id="showPassword" type="button">SHOW</button></div></div>
+          <div class="field hidden" id="otpField"><label for="otpCode">SMS verification code</label><input id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Enter the code sent to your phone"></div>
           <div class="forgot-row" id="forgotRow"><a href="#" id="forgot">Forgot password?</a></div>
           <button class="primary" id="submitButton" type="submit">Sign in</button>
+          <div id="phoneRecaptcha" class="hidden"></div>
           <p class="message" id="message" role="status" aria-live="polite"></p>
           <p id="networkNotice" class="message" role="status" aria-live="polite"></p>
           <div id="mfaLoginRecaptcha"></div>
@@ -117,7 +120,7 @@
 
   <script type="module">
     import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-    import {getAuth,setPersistence,browserLocalPersistence,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut,getMultiFactorResolver,PhoneAuthProvider,PhoneMultiFactorGenerator,RecaptchaVerifier} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+    import {getAuth,setPersistence,browserLocalPersistence,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut,getMultiFactorResolver,PhoneAuthProvider,PhoneMultiFactorGenerator,RecaptchaVerifier,signInWithPhoneNumber} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
     import {getFirestore,doc,setDoc,getDoc,getDocs,query,collection,where} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
     const firebaseConfig = {
@@ -130,7 +133,7 @@
     };
     const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
     const $=id=>document.getElementById(id);
-    let mode='login',busy=false;
+    let mode='login',busy=false,authMethod='email',phoneConfirmation=null,phoneRecaptcha=null,phoneOtpSent=false,phoneFlowActive=false;
     const setMessage=(text,type='')=>{$('message').textContent=text;$('message').className='message'+(type?' '+type:'')};
     function updateNetwork(){const online=navigator.onLine;$('networkNotice').textContent=online?'Internet connection available.':'You are offline. Sign in and account creation need internet; messages and calls are unavailable offline.';$('networkNotice').className='message'+(online?' success':' error');$('submitButton').disabled=!online||busy;}
     window.addEventListener('online',updateNetwork);window.addEventListener('offline',updateNetwork);
@@ -147,11 +150,16 @@
       const signup=mode==='signup';
       $('heading').textContent=signup?'Create your account':'Welcome back';
       $('subheading').textContent=signup?'A few details and you are ready to connect.':'Sign in to your account to continue.';
-      $('nameField').classList.toggle('hidden',!signup);
-      $('phoneField').classList.toggle('hidden',!signup);
-      $('forgotRow').classList.toggle('hidden',signup);
+      $('nameField').classList.toggle('hidden',!signup||authMethod==='email');
+      $('phoneField').classList.toggle('hidden',authMethod!=='phone');
+      $('emailField').classList.toggle('hidden',authMethod!=='email');
+      $('passwordField').classList.toggle('hidden',authMethod!=='email');
+      $('forgotRow').classList.toggle('hidden',signup||authMethod!=='email');
+      $('otpField').classList.toggle('hidden',!phoneOtpSent||authMethod!=='phone');
       $('password').autocomplete=signup?'new-password':'current-password';
-      $('submitButton').textContent=signup?'Create account':'Sign in';
+      $('submitButton').textContent=authMethod==='phone'?(phoneOtpSent?'Verify code':'Send SMS code'):(signup?'Create account':'Sign in');
+      $('emailMethod').style.opacity=authMethod==='email'?'1':'.65';
+      $('phoneMethod').style.opacity=authMethod==='phone'?'1':'.65';
       $('loginTab').classList.toggle('active',!signup);
       $('signupTab').classList.toggle('active',signup);
       $('loginTab').setAttribute('aria-selected',String(!signup));
@@ -235,8 +243,10 @@
       }catch(error){setMessage(error.message,'error');}
       finally{setBusy(false);}
     });
-    $('loginTab').addEventListener('click',()=>setMode('login'));
-    $('signupTab').addEventListener('click',()=>setMode('signup'));
+    $('loginTab').addEventListener('click',()=>{phoneOtpSent=false;phoneConfirmation=null;setMode('login');});
+    $('signupTab').addEventListener('click',()=>{phoneOtpSent=false;phoneConfirmation=null;setMode('signup');});
+    $('emailMethod').addEventListener('click',()=>{authMethod='email';phoneOtpSent=false;phoneConfirmation=null;setMode(mode);});
+    $('phoneMethod').addEventListener('click',()=>{authMethod='phone';phoneOtpSent=false;phoneConfirmation=null;setMode(mode);});
     $('showPassword').addEventListener('click',()=>{
       const field=$('password'),visible=field.type==='password';
       field.type=visible?'text':'password';$('showPassword').textContent=visible?'HIDE':'SHOW';
@@ -246,6 +256,27 @@
       const email=$('email').value.trim(),password=$('password').value;
       try{
         if(!navigator.onLine)throw new Error('Internet connection required. Connect to the internet to create an account or sign in.');
+        if(authMethod==='phone'){
+          if(mode==='signup'&&!$('name').value.trim())throw new Error('Enter your name before creating your account.');
+          const phone=getPhone();
+          setBusy(true,phoneOtpSent?'Verifying code…':'Sending SMS code…');setMessage('');
+          if(!phoneOtpSent){
+            if(!phoneRecaptcha)phoneRecaptcha=new RecaptchaVerifier(auth,'phoneRecaptcha',{size:'invisible'});
+            phoneConfirmation=await signInWithPhoneNumber(auth,'+'+phone,phoneRecaptcha);
+            phoneOtpSent=true;$('otpField').classList.remove('hidden');$('submitButton').textContent='Verify code';
+            setMessage('Verification code sent to +'+phone+'. Enter the SMS code to continue.','success');return;
+          }
+          if(!phoneConfirmation)throw new Error('Request a new SMS code first.');
+          const code=$('otpCode').value.trim();if(!/^\\d{4,8}$/.test(code))throw new Error('Enter the verification code from your SMS.');
+          phoneFlowActive=true;
+          const result=await phoneConfirmation.confirm(code);
+          const phoneDoc=await getDoc(doc(db,'users',phone));
+          if(mode==='login'&&!phoneDoc.exists()){await signOut(auth);phoneFlowActive=false;throw new Error('No VoxChat account is registered with this number yet. Choose Create account to join.');}
+          if(phoneDoc.exists()&&phoneDoc.data().uid&&phoneDoc.data().uid!==result.user.uid){await signOut(auth);phoneFlowActive=false;throw new Error('This number belongs to an existing VoxChat account using another sign-in method. Sign in with that method first; account linking must be completed securely.');}
+          if(mode==='signup')await saveProfile(result.user);
+          else {const ready=await checkAccount(result.user);if(!ready){phoneFlowActive=false;return;}}
+          phoneFlowActive=false;location.replace('chats.html');return;
+        }
         if(!email)throw new Error('Enter your email address.');
         if(password.length<6)throw new Error('Your password must contain at least 6 characters.');
         setBusy(true,mode==='signup'?'Creating account…':'Signing in…');setMessage('');
@@ -312,6 +343,13 @@
     await setPersistence(auth,browserLocalPersistence);
     onAuthStateChanged(auth,async user=>{
       if(!user){document.body.classList.remove('auth-checking');return;}
+      if(phoneFlowActive)return;
+      if(user.providerData.some(provider=>provider.providerId==='phone')){
+        document.body.classList.remove('auth-checking');
+        if(!navigator.onLine){setMessage('Connect to the internet to finish opening your phone account.','error');return;}
+        try{const ready=await checkAccount(user);if(ready)location.replace('chats.html');}catch(error){setMessage(error.message,'error');}
+        return;
+      }
       try{await user.reload();}catch(error){document.body.classList.remove('auth-checking');setMessage('Could not refresh your sign-in status. Check your internet connection and try again.','error');return;}
       if(!auth.currentUser||!auth.currentUser.emailVerified){document.body.classList.remove('auth-checking');setMessage('Your email is not verified yet. Open the verification link in your inbox, then return here and sign in again.');return;}
       user=auth.currentUser;

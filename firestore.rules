@@ -354,7 +354,8 @@ service cloud.firestore {
       // Live room documents are created only by the trusted Cloudflare setup callable.
       allow create: if false;
       allow update: if signedIn() && resource.data.hostUid == request.auth.uid
-        && request.resource.data.hostUid == resource.data.hostUid;
+        && request.resource.data.hostUid == resource.data.hostUid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewerCount']);
       allow delete: if false;
       match /viewers/{viewerUid} {
         function liveHost() {

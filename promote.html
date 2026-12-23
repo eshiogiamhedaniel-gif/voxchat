@@ -267,4 +267,14 @@ $('saveAd').onclick=async()=>{
   }else{notice('adResult','Admin campaign submitted. Payment is waived; it is awaiting review.');}
  }catch(e){fail('adResult',e)}finally{btn.disabled=false}
 };
-</script><script src="nav.js"></script></body></html>
+</script><script src="nav.js">
+const videoToBoost=new URLSearchParams(location.search).get('videoId');
+if(videoToBoost){
+ $('adType').value='post';
+ $('adName').value='Boost my VoxChat video';
+ $('adGoal').value='Promote a post or status';
+ $('adDestination').value=location.origin+location.pathname.replace(/promote\\.html$/,'page-videos.html')+'?video='+encodeURIComponent(videoToBoost);
+ $('adContent').value='Promote my public VoxChat video: '+$('adDestination').value;
+ document.querySelector('[data-tab="ads"]')?.click();
+}
+</script></body></html>

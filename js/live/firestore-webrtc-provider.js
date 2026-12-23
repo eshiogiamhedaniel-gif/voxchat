@@ -85,35 +85,43 @@ export function createFirestoreLiveProvider({ db }) {
     pc.onicecandidate = event => {
       if (event.candidate) addDoc(collection(db, 'videoLives', roomId, 'viewers', uid, 'viewerCandidates'), event.candidate.toJSON()).catch(() => {});
     };
-    pc.addTransceiver('video', { direction: 'recvonly' });
-    pc.addTransceiver('audio', { direction: 'recvonly' });
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    await setDoc(viewerRef, { uid, status: 'joining', offer: { type: offer.type, sdp: offer.sdp }, createdAt: Date.now() });
-    answerUnsub = onSnapshot(viewerRef, async snap => {
-      const data = snap.data();
-      if (!data || !data.answer || pc.currentRemoteDescription || closed) return;
-      try {
-        await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
-        while (pendingCandidates.length) await pc.addIceCandidate(pendingCandidates.shift());
-      } catch (e) { console.warn('Could not apply host answer', e); }
-    });
-    hostCandidatesUnsub = onSnapshot(collection(db, 'videoLives', roomId, 'viewers', uid, 'hostCandidates'), snap => {
-      snap.docChanges().forEach(change => {
-        if (change.type !== 'added') return;
-        const candidate = new RTCIceCandidate(change.doc.data());
-        if (pc.remoteDescription) pc.addIceCandidate(candidate).catch(() => {});
-        else pendingCandidates.push(candidate);
+    try {
+      pc.addTransceiver('video', { direction: 'recvonly' });
+      pc.addTransceiver('audio', { direction: 'recvonly' });
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await setDoc(viewerRef, { uid, status: 'joining', offer: { type: offer.type, sdp: offer.sdp }, createdAt: Date.now() });
+      answerUnsub = onSnapshot(viewerRef, async snap => {
+        const data = snap.data();
+        if (!data || !data.answer || pc.currentRemoteDescription || closed) return;
+        try {
+          await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+          while (pendingCandidates.length) await pc.addIceCandidate(pendingCandidates.shift());
+        } catch (e) { console.warn('Could not apply host answer', e); }
       });
-    });
-    return {
-      close: async () => {
-        closed = true;
-        answerUnsub?.(); hostCandidatesUnsub?.();
-        pc.close();
-        await deleteDoc(viewerRef).catch(() => {});
-      }
-    };
+      hostCandidatesUnsub = onSnapshot(collection(db, 'videoLives', roomId, 'viewers', uid, 'hostCandidates'), snap => {
+        snap.docChanges().forEach(change => {
+          if (change.type !== 'added') return;
+          const candidate = new RTCIceCandidate(change.doc.data());
+          if (pc.remoteDescription) pc.addIceCandidate(candidate).catch(() => {});
+          else pendingCandidates.push(candidate);
+        });
+      });
+      return {
+        close: async () => {
+          closed = true;
+          answerUnsub?.(); hostCandidatesUnsub?.();
+          pc.close();
+          await deleteDoc(viewerRef).catch(() => {});
+        }
+      };
+    } catch (error) {
+      closed = true;
+      answerUnsub?.(); hostCandidatesUnsub?.();
+      pc.close();
+      await deleteDoc(viewerRef).catch(() => {});
+      throw error;
+    }
   }
   return { startHost, joinViewer };
 }

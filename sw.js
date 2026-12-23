@@ -1,14 +1,16 @@
-const CACHE='voxchat-v72';
-const FILES=['./','index.html','chats.html','calls.html','call.html','community.html','communities.html','status.html','updates.html','events.html','ai.html','profile.html','admin.html','verify.html','manifest.json','settings.html','promote.html','business.html','public-profile.html','page.html','page-feed.html','creator-earnings.html','menu.html','orders.html','saved.html','marketplace.html','birthdays.html','nav.js'];
+const CACHE='voxchat-v73';
+const SHELL=['./','index.html','chats.html','nav.js','manifest.json'];
+
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
-  await Promise.all(FILES.map(async file=>{
+  await Promise.all(SHELL.map(async file=>{
    try{await cache.add(new Request(file,{cache:'reload'}));}catch(error){}
   }));
   await self.skipWaiting();
  })());
 });
+
 self.addEventListener('activate',event=>{
  event.waitUntil((async()=>{
   const keys=await caches.keys();
@@ -16,21 +18,25 @@ self.addEventListener('activate',event=>{
   await self.clients.claim();
  })());
 });
+
 self.addEventListener('fetch',event=>{
  const request=event.request;
  if(request.method!=='GET'||new URL(request.url).origin!==self.location.origin)return;
  event.respondWith((async()=>{
   const cache=await caches.open(CACHE);
-  // Prefer the newest deployed app page. Use the cached copy only when offline.
-  try{
-   const response=await fetch(request,{cache:'no-store'});
+  const cached=await cache.match(request);
+  const refresh=fetch(request,{cache:'no-cache'}).then(response=>{
    if(response&&response.ok)cache.put(request,response.clone()).catch(()=>{});
    return response;
-  }catch(error){
-   const cached=await caches.match(request);
-   if(cached)return cached;
+  });
+  if(cached){
+   event.waitUntil(refresh.then(()=>{}).catch(()=>{}));
+   return cached;
+  }
+  try{return await refresh;}
+  catch(error){
    if(request.mode==='navigate'){
-    const fallback=await caches.match('./');
+    const fallback=await cache.match('chats.html')||await cache.match('./');
     if(fallback)return fallback;
    }
    return new Response('VoxChat is offline. Check your internet connection and reload.',{status:503,headers:{'Content-Type':'text/plain;charset=UTF-8'}});

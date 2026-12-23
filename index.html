@@ -322,12 +322,17 @@
             return;
           }catch(mfaError){setMessage('Two-step verification failed: '+mfaError.message,'error');return;}
         }
+        if(error.code==='auth/billing-not-enabled'){
+          if(phoneRecaptcha){try{phoneRecaptcha.clear();}catch(resetError){}phoneRecaptcha=null;}
+          phoneConfirmation=null;phoneOtpSent=false;$('otpField').classList.add('hidden');
+        }
         const messages={
           'auth/invalid-credential':'Email or password is incorrect. Check your details or reset your password.',
           'auth/email-already-in-use':'An account already uses this email. Sign in instead.',
           'auth/invalid-email':'Enter a valid email address.',
           'auth/weak-password':'Choose a stronger password with at least 6 characters.',
-          'auth/network-request-failed':'Network error. Check your internet connection and try again.'
+          'auth/network-request-failed':'Network error. Check your internet connection and try again.',
+          'auth/billing-not-enabled':'SMS verification is unavailable because billing is not enabled for this Firebase project. Use email sign-in for now; your account has not been deleted.'
         };
         setMessage(messages[error.code]||error.message,'error');
       }finally{setBusy(false);}

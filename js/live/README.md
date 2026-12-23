@@ -34,4 +34,4 @@ Keep the page contract, room/chat schema, and blur processor unchanged. Add a se
 
 - Viewer count is the count of current Firestore viewer documents. A force-closed browser may leave a stale document until it is cleaned up.
 - Video view counts and sponsored impression/click counts are intentionally not incremented by untrusted clients. Those metrics are unavailable/limited until a trusted backend or anti-abuse design is added.
-- Sponsored video delivery reads only approved, paid campaigns from Firestore. Do not expose financial campaign fields in a separate public client collection; if that collection is introduced, publish only a curated public projection.
+- Sponsored video delivery still uses the existing `getSponsoredCampaigns` callable so private campaign budget/payment fields are not exposed to every signed-in client. That existing ad-delivery callable remains a Functions/Blaze dependency; the live transport itself does not call Functions. Sponsored impression/click analytics and video view counts are disabled/limited in the client.

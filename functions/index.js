@@ -341,7 +341,7 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   });
   // Notify administrators only when the campaign is already paid or admin-comped.
   if (adminFree) {
-    const admins = await db.collection('users').where('role', '==', 'admin').get();
+    const admins = await db.collection('users').where('role', 'in', ['admin', 'super_admin']).get();
     await Promise.all(admins.docs.map(admin => db.collection('userNotifications').add({
       ownerUid: admin.id, type: 'promotion_review_required', campaignId: ref.id,
       title: 'New boost/ad awaiting approval',
@@ -664,7 +664,7 @@ exports.paystackWebhook = onRequest({region: REGION, secrets: [PAYSTACK_SECRET_K
   const reference = String(event.data.reference);
   const paymentRef = db.doc('campaignPayments/' + reference);
   try {
-    const admins = await db.collection('users').where('role', '==', 'admin').get();
+    const admins = await db.collection('users').where('role', 'in', ['admin', 'super_admin']).get();
     const adminNotificationRefs = admins.docs.map(admin => ({
       ownerUid: admin.id, ref: db.collection('userNotifications').doc()
     }));

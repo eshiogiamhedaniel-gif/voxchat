@@ -4,6 +4,14 @@
 *{box-sizing:border-box}body{margin:0;background:#f0f2f5;color:#17212b;font:15px/1.5 Arial,sans-serif}.wrap{max-width:760px;margin:auto;padding:12px 12px 100px}.top{display:flex;align-items:center;gap:12px;margin:8px 0 16px}.top a{color:#1877f2;text-decoration:none;font-size:25px}h1{font-size:25px;margin:0}.hero,.card{border-radius:15px;padding:16px;margin:10px 0;background:#fff;border:1px solid #e1e5ea;box-shadow:0 1px 2px #0000000b}.hero{background:linear-gradient(130deg,#e8f2ff,#f4f7fb 65%,#edf5ff);color:#17212b}.hero p,.muted{color:#66717d}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.tile{display:block;color:#17212b;text-decoration:none;background:#fff;border:1px solid #e1e5ea;border-radius:13px;padding:13px;min-height:98px;box-shadow:0 1px 2px #0000000b}.tile b{display:block;margin:6px 0 2px}.tile small{color:#66717d}.field{margin:10px 0}.field label{display:block;font-size:13px;color:#66717d;margin-bottom:5px}.field input,.field textarea,.field select{width:100%;padding:12px;border-radius:10px;border:1px solid #d5dae0;background:#f5f6f7;color:#17212b;font:inherit}.field textarea{min-height:78px}.btn{border:0;border-radius:10px;background:#1877f2;color:white;font-weight:bold;padding:11px 15px}.btn.secondary{background:#e4e6eb;color:#25313d}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pageitem{padding:12px 0;border-bottom:1px solid #e7e9ed}.pageitem:last-child{border:0}.status{font-size:13px;color:#66717d}.error{color:#b42318}.hidden{display:none!important}a{color:#1877f2}@media(max-width:430px){.grid{grid-template-columns:1fr 1fr;gap:7px}.tile{padding:11px}}
 </style></head><body><main class="wrap">
 <header class="top"><a href="chats.html">‹</a><h1>Page</h1></header>
+<section class="card" id="authDebug" style="border:2px solid #d97706;background:#fff7ed;color:#431407;overflow-wrap:anywhere;font:12px/1.5 monospace">
+<strong>Temporary Auth Debug</strong>
+<div id="authDebugUid">auth.currentUser.uid: checking…</div>
+<div id="authDebugProject">Firebase projectId: checking…</div>
+<div id="authDebugApi">Firebase apiKey: checking…</div>
+<div id="authDebugDomain">Firebase authDomain: checking…</div>
+<div id="authDebugError">Auth error: none reported</div>
+</section>
 <section class="hero"><h2>Create your own VoxChat Page</h2><p>Every registered VoxChat member can create a public Page for a business, creator, community, organisation or personal brand. Manage your Page and grow your followers here.</p></section>
 <section class="card"><h2 style="font-size:19px;margin:0 0 4px">Your Pages</h2><p class="muted" style="margin:0 0 10px">Create and manage up to five Pages with your VoxChat account.</p><div id="myPages" class="status">Loading your Pages…</div><button class="btn" id="showCreate" style="margin-top:12px">＋ Create Page account</button></section>
 <section class="card hidden" id="createPanel"><h2 style="font-size:19px;margin:0 0 8px">Page details</h2>
@@ -44,6 +52,14 @@ import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,limit,runTransaction,serverTimestamp,updateDoc,setDoc,deleteDoc} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const config={apiKey:'AIzaSyDrXDoTsRUP6GYDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',storageBucket:'voxchat-813d2.firebasestorage.app',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'};
 const app=initializeApp(config),auth=getAuth(app),db=getFirestore(app),$=id=>document.getElementById(id);
+function renderAuthDebug(error){
+ const current=auth.currentUser;
+ $('authDebugUid').textContent='auth.currentUser.uid: '+(current?.uid||'null');
+ $('authDebugProject').textContent='Firebase projectId: '+(config.projectId||'missing');
+ $('authDebugApi').textContent='Firebase apiKey: '+(config.apiKey||'missing');
+ $('authDebugDomain').textContent='Firebase authDomain: '+(config.authDomain||'missing');
+ $('authDebugError').textContent='Auth error: '+(error?(error.code||'')+' '+(error.message||String(error)):'none reported');
+}
 let user=null;
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function message(el,s,error=false){el.textContent=s;el.className=error?'status error':'status'}
@@ -59,6 +75,7 @@ message($('myPages'),'Checking your VoxChat sign-in…');
 // Firebase Auth is the only source of truth; cached VoxChat profile keys are not login credentials.
 onAuthStateChanged(auth,async u=>{
  user=u||null;
+ renderAuthDebug();
  if(!user){
   message($('myPages'),'Please sign in with your VoxChat account to create or access a Page.',true);
   message($('discoverPages'),'Sign in to discover Pages.',true);
@@ -78,6 +95,7 @@ onAuthStateChanged(auth,async u=>{
  }
 },error=>{
  console.error('[VoxChat Page] Auth observer failed:',error);
+ renderAuthDebug(error);
  message($('myPages'),'Could not verify your VoxChat sign-in. Refresh and try again.',true);
  message($('discoverPages'),'Could not verify your VoxChat sign-in. Refresh and try again.',true);
  $('showCreate').disabled=true;

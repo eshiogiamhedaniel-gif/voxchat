@@ -254,6 +254,7 @@ async function start(user,version=callAuthVersion){
    audio:audioOptions,video:videoOn?{facingMode:facing}:false
   });if(!isCurrent()){localStream.getTracks().forEach(t=>t.stop());return}
  }catch(firstError){
+  if(!isCurrent())return;
   if(videoOn){
    toast('Camera unavailable. Starting voice-only call.');
    videoOn=false;
@@ -261,10 +262,12 @@ async function start(user,version=callAuthVersion){
   try{
    localStream=await navigator.mediaDevices.getUserMedia({audio:audioOptions});if(!isCurrent()){localStream.getTracks().forEach(t=>t.stop());return}
   }catch(audioError){
+   if(!isCurrent())return;
    try{
     localStream=await navigator.mediaDevices.getUserMedia({audio:true});if(!isCurrent()){localStream.getTracks().forEach(t=>t.stop());return}
     toast('Using basic microphone mode on this device.');
    }catch(permissionError){
+    if(!isCurrent())return;
     toast('Microphone unavailable. Allow microphone access and try again.');
     throw permissionError;
    }
@@ -273,6 +276,7 @@ async function start(user,version=callAuthVersion){
  const micTrack=localStream.getAudioTracks()[0];
  if(micTrack){
   try{await micTrack.applyConstraints(audioOptions)}catch(e){}
+  if(!isCurrent()){localStream.getTracks().forEach(t=>t.stop());return}
   const micSettings=micTrack.getSettings?micTrack.getSettings():{};
   if(micSettings.noiseSuppression===false||micSettings.echoCancellation===false){
    console.info('This device does not support all requested microphone processing settings.',micSettings);
@@ -413,10 +417,14 @@ $('mute').onclick=()=>{
  if(muted){stopTranscription()}else startTranscription();
  toast(muted?'Muted':'Microphone on')};
 $('video').onclick=async()=>{
+ const version=callAuthVersion,uid=callUserUid;
+ const current=()=>callSessionCurrent(version,uid)&&!ended;
+ if(!current())return;
  try{
   let t=localStream.getVideoTracks()[0];
   if(!t){
    const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}});
+   if(!current()){s.getTracks().forEach(track=>track.stop());return}
    t=s.getVideoTracks()[0];
    if(!t)throw new Error('No camera track was created.');
    localStream.addTrack(t);
@@ -425,6 +433,7 @@ $('video').onclick=async()=>{
   videoOn=!videoOn;
   t.enabled=videoOn;
   await videoSender.replaceTrack(videoOn?t:null);
+  if(!current())return;
   $('local').style.display=videoOn?'block':'none';
   if(videoOn)$('local').play().catch(()=>{});
   $('video').classList.toggle('on',videoOn);
@@ -455,10 +464,12 @@ $('switchBtn').onclick=async()=>{
  if(old){localStream.removeTrack(old);old.stop()}
  localStream.addTrack(nt);$('local').srcObject=localStream;
  $('menu').style.display='none';toast('Camera switched')};
-$('screenBtn').onclick=async()=>{try{
+$('screenBtn').onclick=async()=>{const version=callAuthVersion,uid=callUserUid;const current=()=>callSessionCurrent(version,uid)&&!ended;if(!current())return;try{
  const s=await navigator.mediaDevices.getDisplayMedia({video:true});
+ if(!current()){s.getTracks().forEach(track=>track.stop());return}
  const nt=s.getVideoTracks()[0];
  if(videoSender)await videoSender.replaceTrack(nt);
+ if(!current()){s.getTracks().forEach(track=>track.stop());return}
  $('local').srcObject=s;$('local').style.display='block';
  $('menu').style.display='none';toast('Sharing screen');
 }catch(e){toast('Screen share no work for this phone')}};

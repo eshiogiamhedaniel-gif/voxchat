@@ -455,8 +455,10 @@ service cloud.firestore {
           && request.resource.data.offer.type == 'offer' && request.resource.data.offer.sdp is string
           && request.resource.data.offer.sdp.size() <= 20000
           && get(/databases/$(database)/documents/videoLives/$(roomId)).data.status == 'live';
-        allow update: if (liveHost() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer','status','updatedAt']))
-          || (signedIn() && viewerUid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']));
+        allow update: if liveHost()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer','status','updatedAt'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status'])
+            || request.resource.data.status in ['connecting','connected','disconnected','failed','closed']);
         allow delete: if signedIn() && (viewerUid == request.auth.uid || liveHost());
         match /viewerCandidates/{candidateId} {
           allow read: if liveHost() || (signedIn() && viewerUid == request.auth.uid);

@@ -1,7 +1,7 @@
 const {onCall, onRequest, HttpsError} = require('firebase-functions/v2/https');
 const {defineSecret} = require('firebase-functions/params');
 const crypto = require('crypto');
-const {onDocumentUpdated, onDocumentCreated} = require('firebase-functions/v2/firestore');
+const {onDocumentUpdated, onDocumentCreated, onDocumentDeleted} = require('firebase-functions/v2/firestore');
 const {initializeApp} = require('firebase-admin/app');
 const {getAuth} = require('firebase-admin/auth');
 const {getFirestore, FieldValue, Timestamp} = require('firebase-admin/firestore');
@@ -881,3 +881,22 @@ exports.getCreatorMonetization = onCall({region: REGION, enforceAppCheck: false}
       paymentStatus:text(d.paymentStatus || 'No payment recorded',60), history
     }};
 });
+
+// Keep public video engagement counters consistent with their subcollection records.
+exports.videoLikeCreated = onDocumentCreated({document:'videoPosts/{postId}/likes/{uid}',region:REGION}, async (event) => {
+  const postRef=event.data?.ref.parent.parent;
+  if(postRef) await postRef.update({likes:FieldValue.increment(1),updatedAt:FieldValue.serverTimestamp()});
+});
+exports.videoLikeDeleted = onDocumentDeleted({document:'videoPosts/{postId}/likes/{uid}',region:REGION}, async (event) => {
+  const postRef=event.data?.ref.parent.parent;
+  if(postRef) await postRef.update({likes:FieldValue.increment(-1),updatedAt:FieldValue.serverTimestamp()});
+});
+exports.videoCommentCreated = onDocumentCreated({document:'videoPosts/{postId}/comments/{commentId}',region:REGION}, async (event) => {
+  const postRef=event.data?.ref.parent.parent;
+  if(postRef) await postRef.update({commentCount:FieldValue.increment(1),updatedAt:FieldValue.serverTimestamp()});
+});
+exports.videoCommentDeleted = onDocumentDeleted({document:'videoPosts/{postId}/comments/{commentId}',region:REGION}, async (event) => {
+  const postRef=event.data?.ref.parent.parent;
+  if(postRef) await postRef.update({commentCount:FieldValue.increment(-1),updatedAt:FieldValue.serverTimestamp()});
+});
+

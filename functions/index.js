@@ -1164,3 +1164,152 @@ exports.notifyFollowersOfLiveStream = onDocumentCreated({region:REGION, document
   });
   await batch.commit();
 });
+
+
+// Page tools: secure inbox, automatic replies, scheduled publishing, reviews and staff roles.
+const {onSchedule} = require('firebase-functions/v2/scheduler');
+
+exports.updatePageAccount = exports.updatePageAccount; // Preserve the existing callable export.
+exports.updatePageAccountDetails = onCall({region:REGION, enforceAppCheck:false}, async request => {
+  const uid=signedIn(request), pageId=required(request.data?.pageId,'Page ID',140), d=request.data||{};
+  const ref=db.doc('pageAccounts/'+pageId), snap=await ref.get();
+  if(!snap.exists) throw new HttpsError('not-found','Page not found.');
+  if(snap.data().ownerUid!==uid) throw new HttpsError('permission-denied','Only the Page owner can edit Page details.');
+  const patch={updatedAt:FieldValue.serverTimestamp()};
+  const limits={name:80,category:60,description:700,country:80,contact:160,address:240,phone:40,email:160,openingHours:1000,website:300,profilePhoto:1000,coverPhoto:1000,cta:40,ctaUrl:300};
+  for(const [k,max] of Object.entries(limits)) if(d[k]!==undefined) patch[k]=text(d[k],max);
+  for(const k of ['website','profilePhoto','coverPhoto']) if(patch[k] && !/^https:\/\//i.test(patch[k])) throw new HttpsError('invalid-argument',k+' must use HTTPS.');
+  if(patch.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patch.email)) throw new HttpsError('invalid-argument','Enter a valid email address.');
+  await ref.update(patch); return {ok:true};
+});
+
+exports.configurePageAutoReply = onCall({region:REGION,enforceAppCheck:false}, async request=>{
+  const uid=signedIn(request), pageId=required(request.data?.pageId,'Page ID',140);
+  const message=required(request.data?.message,'Automatic reply',1000);
+  const enabled=request.data?.enabled!==false;
+  const ref=db.doc('pageAccounts/'+pageId), snap=await ref.get();
+  if(!snap.exists || snap.data().ownerUid!==uid) throw new HttpsError('permission-denied','Only the Page owner can configure replies.');
+  await ref.update({autoReply:{enabled,message,updatedAt:FieldValue.serverTimestamp()},updatedAt:FieldValue.serverTimestamp()});
+  return {ok:true};
+});
+
+exports.startPageConversation = onCall({region:REGION,enforceAppCheck:false}, async request=>{
+  const uid=signedIn(request), pageId=required(request.data?.pageId,'Page ID',140);
+  const pageRef=db.doc('pageAccounts/'+pageId), page=await pageRef.get();
+  if(!page.exists || page.data().status!=='active') throw new HttpsError('not-found','Page not found.');
+  const p=page.data(); if(p.ownerUid===uid) throw new HttpsError('failed-precondition','Open the inbox as a visitor to start a conversation.');
+  const id=pageId+'_'+uid, ref=db.doc('pageConversations/'+id), old=await ref.get();
+  if(!old.exists) await ref.create({pageId,ownerUid:p.ownerUid,customerUid:uid,status:'open',lastMessage:'',lastMessageAt:FieldValue.serverTimestamp(),createdAt:FieldValue.serverTimestamp(),unreadForOwner:0,unreadForCustomer:0});
+  return {conversationId:id,pageName:p.name};
+});
+
+exports.sendPageMessage = onCall({region:REGION,enforceAppCheck:false}, async request=>{
+  const uid=signedIn(request), id=required(request.data?.conversationId,'Conversation ID',180);
+  const body=required(request.data?.message,'Message',3000), ref=db.doc('pageConversations/'+id), snap=await ref.get();
+  if(!snap.exists) throw new HttpsError('not-found','Conversation not found.');
+  const c=snap.data(), isOwner=c.ownerUid===uid, isCustomer=c.customerUid===uid;
+  if(!isOwner&&!isCustomer) throw new HttpsError('permission-denied','You are not part of this conversation.');
+  if(c.status==='closed') throw new HttpsError('failed-precondition','This conversation is closed.');
+  const messageRef=ref.collection('messages').doc();
+  await db.runTransaction(async tx=>{
+    tx.create(messageRef,{senderUid:uid,message:body,createdAt:FieldValue.serverTimestamp(),read:false});
+    tx.update(ref,{lastMessage:body.slice(0,180),lastMessageAt:FieldValue.serverTimestamp(),
+      unreadForOwner:isCustomer?FieldValue.increment(1):0,unreadForCustomer:isOwner?FieldValue.increment(1):0});
+  });
+  if(isCustomer){
+    const page=await db.doc('pageAccounts/'+c.pageId).get(), auto=page.exists?page.data().autoReply:null;
+    if(auto?.enabled && text(auto.message,1000)){
+      const autoRef=ref.collection('messages').doc();
+      await autoRef.set({senderUid:c.ownerUid,message:text(auto.message,1000),automated:true,createdAt:FieldValue.serverTimestamp(),read:false});
+      await ref.update({lastMessage:text(auto.message,180),lastMessageAt:FieldValue.serverTimestamp()});
+    }
+    await db.collection('userNotifications').add({ownerUid:c.ownerUid,type:'page_message',title:'New Page message',body:'A visitor sent your Page a message.',pageId:c.pageId,conversationId:id,read:false,createdAt:FieldValue.serverTimestamp()});
+  }
+  return {ok:true,messageId:messageRef.id};
+});
+
+exports.getPageInbox = onCall({region:REGION,enforceAppCheck:false}, async request=>{
+  const uid=signedIn(request), pageId=text(request.data?.pageId,140);
+  let q;
+  if(pageId){
+    const p=await db.doc('pageAccounts/'+pageId).get();
+    if(!p.exists) throw new HttpsError('not-found','Page not found.');
+    if(p.data().ownerUid===uid) q=db.collection('pageConversations').where('pageId','==',pageId).limit(100);
+    else q=db.collection('pageConversations').where('pageId','==',pageId).where('customerUid','==',uid).limit(100);
+  } else q=db.collection('pageConversations').where('customerUid','==',uid).limit(100);
+  const snap=await q.get();
+  const rows=snap.docs.map(d=>({id:d.id,...d.data(),lastMessageAt:d.data().lastMessageAt?.toMillis?.()||0}));
+  return {conversations:rows.sort((a,b)=>b.lastMessageAt-a.lastMessageAt)};
+});
+
+exports.getPageConversationMessages = onCall({region:REGION,enforceAppCheck:false}, async request=>{
+  const uid=signedIn(request), id=required(request.data?.conversationId,'Conversation ID',180);
+  const ref=db.doc('pageConversations/'+id), c=await ref.get();
+  if(!c.exists || ![c.data().ownerUid,c.data().customerUid].includes(uid)) throw new HttpsError('permission-denied','Conversation access denied.');
+  const snap=await ref.collection('messages').orderBy('createdAt','asc').limit(200).get();
+  if(c.data().ownerUid===uid) await ref.update({unreadForOwner:0});
+  else await ref.update({unreadForCustomer:0});
+  return {messages:snap.docs.map(d=>({id:d.id,...d.data(),createdAt:d.data().createdAt?.toMillis?.()||0}))};
+});
+
+exports.setPageStaffRole = onCall({region:REGION,enforceAppCheck:false}, async request=>{
+  const uid=signedIn(request), pageId=required(request.data?.pageId,'Page ID',140), targetUid=required(request.data?.uid,'Staff UID',128);
+  const role=text(request.data?.role,20);
+  if(!['admin','editor','moderator','advertiser','remove'].includes(role)) throw new HttpsError('invalid-argument','Unsupported Page role.');
+  const pageRef=db.doc('pageAccounts/'+pageId), p=await pageRef.get();
+  if(!p.exists || p.data().ownerUid!==uid) throw new HttpsError('permission-denied','Only the Page owner can manage staff.');
+  if(targetUid===uid) throw new HttpsError('failed-precondition','The owner role cannot be changed.');
+  await getAuth().getUser(targetUid).catch(()=>{throw new HttpsError('not-found','Staff account not found.');});
+  const staffRef=db.doc('pageAccounts/'+pageId+'/staff/'+targetUid);
+  if(role==='remove') await staffRef.delete();
+  else await staffRef.set({uid:targetUid,role,addedBy:uid,updatedAt:FieldValue.serverTimestamp()});
+  return {ok:true,role};
+});
+
+exports.createPageReview = onCall({region:REGION,enforceAppCheck:false}, async request=>{
+  const uid=signedIn(request), pageId=required(request.data?.pageId,'Page ID',140), rating=Number(request.data?.rating), review=text(request.data?.review,1200);
+  if(!Number.isInteger(rating)||rating<1||rating>5) throw new HttpsError('invalid-argument','Rating must be 1 to 5.');
+  const pageRef=db.doc('pageAccounts/'+pageId), reviewRef=db.doc('pageAccounts/'+pageId+'/reviews/'+uid);
+  await db.runTransaction(async tx=>{
+    const [p,old]=await Promise.all([tx.get(pageRef),tx.get(reviewRef)]);
+    if(!p.exists||p.data().status!=='active') throw new HttpsError('not-found','Page not found.');
+    if(p.data().ownerUid===uid) throw new HttpsError('failed-precondition','Page owners cannot review their own Page.');
+    const previous=old.exists?Number(old.data().rating||0):0, count=Number(p.data().reviewCount||0), total=Number(p.data().ratingTotal||0);
+    tx.set(reviewRef,{pageId,ownerUid:uid,rating,review,updatedAt:FieldValue.serverTimestamp(),createdAt:old.exists?old.data().createdAt:FieldValue.serverTimestamp()});
+    tx.update(pageRef,{reviewCount:count+(old.exists?0:1),ratingTotal:total-previous+rating,averageRating:(total-previous+rating)/(count+(old.exists?0:1)),updatedAt:FieldValue.serverTimestamp()});
+  });
+  return {ok:true};
+});
+
+exports.getPageReviews = onCall({region:REGION,enforceAppCheck:false}, async request=>{
+  signedIn(request);const pageId=required(request.data?.pageId,'Page ID',140);
+  const snap=await db.collection('pageAccounts/'+pageId+'/reviews').orderBy('createdAt','desc').limit(100).get();
+  return {reviews:snap.docs.map(d=>({uid:d.id,rating:d.data().rating,review:d.data().review||'',createdAt:d.data().createdAt?.toMillis?.()||0}))};
+});
+
+exports.schedulePagePost = onCall({region:REGION,enforceAppCheck:false}, async request=>{
+  const uid=signedIn(request), pageId=required(request.data?.pageId,'Page ID',140), content=text(request.data?.content,3000);
+  const scheduledAt=Number(request.data?.scheduledAt), mediaItems=Array.isArray(request.data?.mediaItems)?request.data.mediaItems.slice(0,5):[];
+  if(!content&&!mediaItems.length) throw new HttpsError('invalid-argument','Add text or media.');
+  if(!Number.isFinite(scheduledAt)||scheduledAt<Date.now()+60000||scheduledAt>Date.now()+90*86400000) throw new HttpsError('invalid-argument','Choose a time at least one minute and within 90 days.');
+  if(mediaItems.some(m=>!/^https:\/\//i.test(text(m.url,1500))||!['image','video'].includes(m.type))) throw new HttpsError('invalid-argument','Invalid media attachment.');
+  const p=await db.doc('pageAccounts/'+pageId).get();
+  if(!p.exists||p.data().ownerUid!==uid) throw new HttpsError('permission-denied','Only the Page owner can schedule posts.');
+  const ref=await db.collection('scheduledPagePosts').add({pageId,pageOwnerUid:uid,authorName:p.data().name,pageUsername:p.data().username,authorPhoto:p.data().profilePhoto||'',content,mediaItems,scheduledAt:Timestamp.fromMillis(scheduledAt),status:'scheduled',createdAt:FieldValue.serverTimestamp()});
+  return {ok:true,scheduledPostId:ref.id};
+});
+
+exports.publishScheduledPagePosts = onSchedule({region:REGION,schedule:'every 1 minutes',timeZone:'UTC',maxInstances:1},async()=>{
+  const now=Timestamp.now(), snap=await db.collection('scheduledPagePosts').where('status','==','scheduled').where('scheduledAt','<=',now).limit(50).get();
+  for(const item of snap.docs){
+    const lock=await db.runTransaction(async tx=>{
+      const fresh=await tx.get(item.ref);if(!fresh.exists||fresh.data().status!=='scheduled'||fresh.data().scheduledAt.toMillis()>Date.now())return null;
+      tx.update(item.ref,{status:'publishing',publishingAt:FieldValue.serverTimestamp()});return fresh.data();
+    });
+    if(!lock)continue;
+    try{
+      const post=await db.collection('pagePosts').add({pageId:lock.pageId,pageOwnerUid:lock.pageOwnerUid,ownerUid:lock.pageOwnerUid,authorName:lock.authorName,pageUsername:lock.pageUsername,authorPhoto:lock.authorPhoto,content:lock.content,mediaItems:lock.mediaItems||[],reactionCount:0,commentCount:0,shareCount:0,createdAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()});
+      await item.ref.update({status:'published',postId:post.id,publishedAt:FieldValue.serverTimestamp()});
+    }catch(e){await item.ref.update({status:'failed',error:text(e.message,300),failedAt:FieldValue.serverTimestamp()});}
+  }
+});

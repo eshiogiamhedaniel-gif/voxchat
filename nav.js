@@ -18,7 +18,7 @@
   else location.replace('index.html');
  }catch(e){location.replace('index.html')}
 })();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 const mf=document.createElement('link');mf.rel='manifest';mf.href='manifest.json';document.head.appendChild(mf);
 // Keep the global menu from covering the AI key control, including older Android WebViews without :has().
 const aiKeyButton=document.getElementById('keyBtn');
@@ -60,8 +60,8 @@ async function notify(title,body,url,kind='message'){
  catch(e){try{new Notification(title,{body})}catch(_){}}
 }
 
-// Listen for new messages/calls for background
-(async()=>{
+// Start background notifications after the page has rendered, so they do not delay opening VoxChat.
+const startVoxBackgroundListeners=()=>{(async()=>{
  try{
   const{initializeApp}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js');
   const{getAuth,onAuthStateChanged}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js');
@@ -163,4 +163,6 @@ async function notify(title,body,url,kind='message'){
    }catch(e){}
   });
  }catch(e){}
-})();
+})();};
+if(document.readyState==='complete')setTimeout(startVoxBackgroundListeners,1800);
+else window.addEventListener('load',()=>setTimeout(startVoxBackgroundListeners,1800),{once:true});;

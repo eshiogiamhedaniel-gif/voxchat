@@ -89,7 +89,34 @@ s.innerHTML=`<h3>Keypad</h3><input id="kphone" type="tel" placeholder="Type numb
 <button class="btn" onclick="callNum(document.getElementById('kphone').value,'voice')">📞 Voice</button>
 <button class="btn purple" onclick="callNum(document.getElementById('kphone').value,'video')">🎥 Video</button>
 <button class="btn danger" onclick="closeSheet()">Close</button>`};
-window.soon=x=>alert(x+' go come soon.');
+function scheduledCalls(){try{return JSON.parse(localStorage.getItem('vox_scheduled_calls_'+myPhone)||'[]')}catch(e){return[]}}
+function saveScheduledCalls(items){localStorage.setItem('vox_scheduled_calls_'+myPhone,JSON.stringify(items))}
+function showScheduledCalls(){
+ const items=scheduledCalls().sort((a,b)=>a.when-b.when);
+ const rows=items.map(x=>'<div class="row"><div><b>'+esc(x.name||('+'+x.phone))+'</b><small>'+new Date(x.when).toLocaleString()+' · '+esc(x.type)+'</small></div><button class="btn danger" onclick="removeScheduledCall(\''+x.id+'\')">Remove</button></div>').join('');
+ $('sheet').style.display='block';
+ $('sheet').innerHTML='<h3>Schedule a VoxChat call</h3><label>Contact name (optional)</label><input id="scName" placeholder="Name"><label>Phone number</label><input id="scPhone" type="tel" placeholder="0803 123 4567"><label>Call type</label><select id="scType"><option value="voice">Voice call</option><option value="video">Video call</option></select><label>Date and time</label><input id="scWhen" type="datetime-local"><button class="btn" id="scSave">Save reminder</button><h3>Saved reminders</h3>'+(rows||'<p class="muted">No scheduled calls yet.</p>')+'<button class="btn purple" onclick="closeSheet()">Close</button>';
+ const d=new Date(Date.now()+30*60000);d.setSeconds(0,0);$('scWhen').value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+ $('scSave').onclick=()=>{
+  const phone=clean($('scPhone').value),when=new Date($('scWhen').value).getTime(),name=$('scName').value.trim(),type=$('scType').value;
+  if(phone.length<10)return alert('Enter a valid phone number.');
+  if(!Number.isFinite(when)||when<=Date.now())return alert('Choose a future date and time.');
+  const all=scheduledCalls();all.push({id:Date.now().toString(36),phone,name,when,type,notified:false});saveScheduledCalls(all);
+  if('Notification' in window&&Notification.permission==='default')Notification.requestPermission();
+  showScheduledCalls();
+ };
+}
+window.removeScheduledCall=id=>{saveScheduledCalls(scheduledCalls().filter(x=>x.id!==id));showScheduledCalls()};
+window.soon=showScheduledCalls;
+function checkScheduledCalls(){
+ const items=scheduledCalls();let changed=false;
+ items.forEach(x=>{if(!x.notified&&x.when<=Date.now()){x.notified=true;changed=true;
+  if('Notification' in window&&Notification.permission==='granted'){
+   try{const n=new Notification('VoxChat call reminder',{body:(x.name||('+'+x.phone))+' · '+x.type+' call'});n.onclick=()=>{window.focus();n.close();callNum(x.phone,x.type)}}catch(e){}
+  }else{alert('Call reminder: '+(x.name||('+'+x.phone))+' · '+x.type+' call');}
+ }});
+ if(changed)saveScheduledCalls(items);
+}
 function draw(){
  const fav=contacts.length?contacts.map(c=>`<div class="row">
  <div class="avatar">${esc(c.name[0]||'?').toUpperCase()}</div>

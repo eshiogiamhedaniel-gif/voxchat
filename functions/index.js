@@ -617,14 +617,18 @@ exports.getPublicPageAccount = onCall({region: REGION, enforceAppCheck: false}, 
 
 exports.followPageAccount = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
   const uid=signedIn(request), pageId=required(request.data?.pageId,'Page ID',140);
-  const page=await db.doc('pageAccounts/'+pageId).get();
-  if(!page.exists || page.data().status!=='active') throw new HttpsError('not-found','Page not found.');
-  if(page.data().ownerUid===uid) throw new HttpsError('failed-precondition','You cannot follow your own Page.');
-  const ref=db.doc('pageAccountFollows/'+pageId+'_'+uid), old=await ref.get();
-  if(old.exists){await ref.delete();return {following:false};}
-  await ref.create({pageId,followerUid:uid,ownerUid:page.data().ownerUid,createdAt:FieldValue.serverTimestamp()});
-  await db.collection('userNotifications').add({ownerUid:page.data().ownerUid,type:'page_account_follow',title:'Your Page has a new follower',body:'A VoxChat member followed '+text(page.data().name,80)+'.',read:false,createdAt:FieldValue.serverTimestamp()});
-  return {following:true};
+  const pageRef=db.doc('pageAccounts/'+pageId), ref=db.doc('pageAccountFollows/'+pageId+'_'+uid);
+  let following=false, ownerUid='', pageName='';
+  await db.runTransaction(async tx=>{
+    const [page,old]=await Promise.all([tx.get(pageRef),tx.get(ref)]);
+    if(!page.exists || page.data().status!=='active') throw new HttpsError('not-found','Page not found.');
+    ownerUid=page.data().ownerUid; pageName=page.data().name;
+    if(ownerUid===uid) throw new HttpsError('failed-precondition','You cannot follow your own Page.');
+    if(old.exists){tx.delete(ref);tx.update(pageRef,{followers:FieldValue.increment(-1),updatedAt:FieldValue.serverTimestamp()});following=false;}
+    else {tx.create(ref,{pageId,followerUid:uid,ownerUid,createdAt:FieldValue.serverTimestamp()});tx.update(pageRef,{followers:FieldValue.increment(1),updatedAt:FieldValue.serverTimestamp()});following=true;}
+  });
+  if(following) await db.collection('userNotifications').add({ownerUid,type:'page_account_follow',title:'Your Page has a new follower',body:'A VoxChat member followed '+text(pageName,80)+'.',read:false,createdAt:FieldValue.serverTimestamp()});
+  return {following};
 });
 
 exports.discoverPageAccounts = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
@@ -861,6 +865,8 @@ exports.getCreatorMonetization = onCall({region: REGION, enforceAppCheck: false}
   const uid = signedIn(request);
   const count = await db.collection('pageFollows').where('followingUid', '==', uid).count().get();
   const followers = Number(count.data().count || 0);
+  const pageFollowerCount = await db.collection('pageAccountFollows').where('ownerUid','==',uid).count().get();
+  const totalFollowers = Math.max(followers.data().count || 0, pageFollowerCount.data().count || 0);
   const walletSnap = await db.doc('creatorWallets/' + safeId(uid)).get();
   const d = walletSnap.exists ? walletSnap.data() : {};
   const history = Array.isArray(d.history) ? d.history.slice(0,30).map(x => ({
@@ -868,7 +874,7 @@ exports.getCreatorMonetization = onCall({region: REGION, enforceAppCheck: false}
     amount:Number(x.amount || 0),
     date:x.date?.toMillis?.() || (Number(x.date)||0)
   })) : [];
-  return {followers, eligible:followers >= 100000, threshold:100000,
+  return {followers:totalFollowers, eligible:totalFollowers >= 100000, threshold:100000,
     wallet:{
       fixedPending:Number(d.fixedPending || 0), fixedPaid:Number(d.fixedPaid || 0),
       adSharePending:Number(d.adSharePending || 0), adSharePaid:Number(d.adSharePaid || 0),

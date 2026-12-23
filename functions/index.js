@@ -24,15 +24,26 @@ const signedIn = (request) => {
 };
 async function isAdmin(uid) {
   const direct = await db.doc('users/' + uid).get();
-  if (direct.exists && (direct.data().role === 'admin' || direct.data().role === 'super_admin' || direct.data().isAdmin === true || direct.data().isSuperAdmin === true)) return true;
-  const matches = await db.collection('users').where('uid', '==', uid).limit(5).get();
-  return matches.docs.some(d => d.data().role === 'admin' || d.data().role === 'super_admin' || d.data().isAdmin === true || d.data().isSuperAdmin === true);
+  if (!direct.exists) return false;
+  const d = direct.data();
+  return d.role === 'admin' || d.role === 'super_admin' || d.isAdmin === true || d.isSuperAdmin === true;
 }
 async function isSuperAdmin(uid) {
   const direct = await db.doc('users/' + uid).get();
-  if (direct.exists && (direct.data().role === 'super_admin' || direct.data().isSuperAdmin === true)) return true;
-  const matches = await db.collection('users').where('uid', '==', uid).limit(5).get();
-  return matches.docs.some(d => d.data().role === 'super_admin' || d.data().isSuperAdmin === true);
+  if (!direct.exists) return false;
+  const d = direct.data();
+  return d.role === 'super_admin' || d.isSuperAdmin === true;
+}
+async function requireDashboardAdmin(request) {
+  const uid = signedIn(request);
+  if (!(await isAdmin(uid))) throw new HttpsError('permission-denied', 'Administrator access denied.');
+  return uid;
+}
+async function writeAdminAudit(actorUid, action, targetType, targetId, details={}) {
+  await db.collection('admin_audit_log').add({
+    actorUid, action, targetType, targetId: String(targetId || ''),
+    details, createdAt: FieldValue.serverTimestamp()
+  });
 }
 function safeId(uid) { return uid.replace(/[^a-zA-Z0-9_-]/g, '_'); }
 
@@ -54,6 +65,92 @@ exports.claimInitialSuperAdmin = onCall({region: REGION, enforceAppCheck: false}
     superAdminSetupMethod: 'owner_uid_claim'
   }, {merge:true});
   return {ok:true, role:'super_admin', account:authUser.phoneNumber || authUser.email || uid};
+});
+
+// Phase 1 admin dashboard data/actions. All reads and writes use Admin SDK only after canonical UID-profile authorization.
+exports.adminDashboardData = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  await requireDashboardAdmin(request);
+  const [userSnap, pageSnap, postSnap, reportSnap] = await Promise.all([
+    db.collection('users').get(),
+    db.collection('pageAccounts').get(),
+    db.collection('pagePosts').get(),
+    db.collection('reports').get()
+  ]);
+  const users = userSnap.docs.map(s => ({id:s.id, ...s.data()}))
+    .filter(d => d.uid && d.id === d.uid);
+  const toMillis = v => v && typeof v.toMillis === 'function' ? v.toMillis() :
+    (typeof v === 'number' ? v : (typeof v === 'string' ? Date.parse(v) || 0 : 0));
+  const today = new Date();
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const end = start + 86400000;
+  const hasCreatedAt = users.some(u => u.createdAt !== undefined && u.createdAt !== null);
+  const newUsersToday = hasCreatedAt ? users.filter(u => {
+    const t = toMillis(u.createdAt); return t >= start && t < end;
+  }).length : null;
+  const reports = reportSnap.docs.map(s => {
+    const d=s.data(); return {id:s.id, reason:text(d.reason,160), from:text(d.from,40),
+      reported:text(d.reported,40), status:text(d.status || 'open',30), time:toMillis(d.time)};
+  }).filter(r => r.status !== 'resolved').slice(0,200);
+  const recentUsers = users.map(u => ({
+    uid:u.uid, name:text(u.name || u.displayName || 'VoxChat user',80),
+    username:text(u.username,50), phone:text(u.number || u.phone || u.phoneNumber,40),
+    status:text(u.status || u.accountStatus || 'active',30), createdAt:toMillis(u.createdAt)
+  })).sort((a,b)=>b.createdAt-a.createdAt).slice(0,100);
+  const pages = pageSnap.docs.map(s => { const d=s.data(); return {
+    id:s.id, name:text(d.name,80), username:text(d.username,40), country:text(d.country,80),
+    ownerUid:text(d.ownerUid,128), status:text(d.status || 'active',30), verified:d.verified === true,
+    createdAt:toMillis(d.createdAt)
+  };}).sort((a,b)=>b.createdAt-a.createdAt).slice(0,100);
+  const posts = postSnap.docs.map(s => { const d=s.data(); return {
+    id:s.id, pageId:text(d.pageId,128), authorName:text(d.authorName || d.pageUsername || 'Page',80),
+    content:text(d.content,500), createdAt:toMillis(d.createdAt)
+  };}).sort((a,b)=>b.createdAt-a.createdAt).slice(0,100);
+  return {stats:{totalUsers:users.length,newUsersToday,totalPages:pageSnap.size,totalPagePosts:postSnap.size,openReports:reportSnap.docs.filter(s=>(s.data().status || 'open')!=='resolved').length,createdAtTracked:hasCreatedAt},
+    users:recentUsers,pages,posts,reports};
+});
+
+exports.adminDashboardAction = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  const actorUid = await requireDashboardAdmin(request);
+  const action = required(request.data && request.data.action, 'Action', 40);
+  const id = required(request.data && request.data.id, 'Record ID', 160);
+  if (action === 'verify_page' || action === 'unverify_page') {
+    const ref=db.doc('pageAccounts/'+id), snap=await ref.get();
+    if(!snap.exists) throw new HttpsError('not-found','Page not found.');
+    const verified=action==='verify_page';
+    await ref.set({verified, verifiedAt:verified?FieldValue.serverTimestamp():null, verifiedBy:verified?actorUid:null},{merge:true});
+    await writeAdminAudit(actorUid,action,'page',id,{verified});
+  } else if (action === 'delete_page') {
+    const ref=db.doc('pageAccounts/'+id), snap=await ref.get();
+    if(!snap.exists) throw new HttpsError('not-found','Page not found.');
+    const page=snap.data();
+    if(page.username) {
+      const usernameRef=db.doc('pageUsernames/'+page.username), usernameSnap=await usernameRef.get();
+      if(usernameSnap.exists && usernameSnap.data().pageId===id) await usernameRef.delete();
+    }
+    await ref.delete();
+    await writeAdminAudit(actorUid,action,'page',id,{name:text(page.name,80),username:text(page.username,40)});
+  } else if (action === 'delete_post') {
+    const ref=db.doc('pagePosts/'+id), snap=await ref.get();
+    if(!snap.exists) throw new HttpsError('not-found','Page post not found.');
+    const d=snap.data(); await ref.delete();
+    await writeAdminAudit(actorUid,action,'page_post',id,{pageId:text(d.pageId,128)});
+  } else if (action === 'resolve_report') {
+    const ref=db.doc('reports/'+id), snap=await ref.get();
+    if(!snap.exists) throw new HttpsError('not-found','Report not found.');
+    await ref.set({status:'resolved',resolvedAt:FieldValue.serverTimestamp(),resolvedBy:actorUid},{merge:true});
+    await writeAdminAudit(actorUid,action,'report',id,{reason:text(snap.data().reason,160)});
+  } else {
+    throw new HttpsError('invalid-argument','Unsupported admin action.');
+  }
+  return {ok:true,action,id};
+});
+
+exports.adminDashboardAudit = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
+  await requireDashboardAdmin(request);
+  const snap=await db.collection('admin_audit_log').orderBy('createdAt','desc').limit(100).get();
+  return {events:snap.docs.map(s=>{const d=s.data();return {id:s.id,actorUid:text(d.actorUid,128),
+    action:text(d.action,40),targetType:text(d.targetType,40),targetId:text(d.targetId,160),
+    createdAt:d.createdAt && typeof d.createdAt.toMillis==='function'?d.createdAt.toMillis():0};})};
 });
 
 exports.adminSetRole = onCall({region: REGION, enforceAppCheck: false}, async (request) => {
@@ -87,8 +184,7 @@ exports.adminGetActivity = onCall({region: REGION, enforceAppCheck: false}, asyn
     {collection:'users', type:'user', date:'lastSeen', title:d=>d.name || d.displayName || 'User account', detail:d=>'Account activity · '+(d.status || d.accountStatus || 'active'), actor:d=>d.number || d.phone || ''},
     {collection:'statuses', type:'status', date:'createdAt', title:d=>'New status posted', detail:d=>text(d.text || d.mediaType || 'Status update',180), actor:d=>d.name || d.phone || ''},
     {collection:'calls', type:'call', date:'createdAt', title:d=>'Call activity', detail:d=>text((d.type || 'Voice')+' call · '+(d.status || 'started'),180), actor:d=>d.caller || d.from || ''},
-    {collection:'chats', type:'chat', date:'updatedAt', title:d=>'Chat activity', detail:d=>text(d.lastText || 'Conversation updated',180), actor:d=>d.lastFrom || ''},
-    {collection:'reports', type:'report', date:'time', title:d=>'User report submitted', detail:d=>text(d.reason || 'Report',180), actor:d=>d.from || ''},
+        {collection:'reports', type:'report', date:'time', title:d=>'User report submitted', detail:d=>text(d.reason || 'Report',180), actor:d=>d.from || ''},
     {collection:'promotions', type:'promotion', date:'createdAt', title:d=>'Promotion / advert activity', detail:d=>text((d.name || 'Campaign')+' · '+(d.status || 'submitted')+' · '+(d.paymentStatus || ''),180), actor:d=>d.ownerUid || ''},
     {collection:'pagePosts', type:'page', date:'createdAt', title:d=>'Page post activity', detail:d=>text(d.text || d.content || 'Page post',180), actor:d=>d.ownerUid || d.uid || ''},
     {collection:'businessPages', type:'business', date:'updatedAt', title:d=>'Business page activity', detail:d=>text((d.name || 'Business page')+' · '+(d.status || 'updated'),180), actor:d=>d.ownerUid || ''},
@@ -112,8 +208,6 @@ exports.adminGetActivity = onCall({region: REGION, enforceAppCheck: false}, asyn
     } catch (e) { return []; }
   }));
   const nestedSpecs = [
-    {name:'messages',type:'message',date:'t',title:'Chat message activity',detail:d=>text(d.text || d.type || 'Media message',180),actor:d=>d.fromName || d.from || ''},
-    {name:'captions',type:'transcription',date:'t',title:'Live call transcription',detail:d=>text(d.text || 'Transcription segment',180),actor:d=>d.fromName || d.from || ''},
     {name:'reactions',type:'reaction',date:'createdAt',title:'Status / post reaction',detail:d=>text(d.reaction || d.emoji || 'Reaction',180),actor:d=>d.from || d.uid || ''},
     {name:'replies',type:'reply',date:'createdAt',title:'Status reply activity',detail:d=>text(d.text || 'Status reply',180),actor:d=>d.from || ''}
   ];

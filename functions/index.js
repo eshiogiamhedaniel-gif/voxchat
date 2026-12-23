@@ -664,7 +664,10 @@ exports.paystackWebhook = onRequest({region: REGION, secrets: [PAYSTACK_SECRET_K
   const reference = String(event.data.reference);
   const paymentRef = db.doc('campaignPayments/' + reference);
   try {
-    let newlyPaidCampaign = null;
+    const admins = await db.collection('users').where('role', '==', 'admin').get();
+    const adminNotificationRefs = admins.docs.map(admin => ({
+      ownerUid: admin.id, ref: db.collection('userNotifications').doc()
+    }));
     await db.runTransaction(async tx => {
       const paymentSnap = await tx.get(paymentRef);
       if (!paymentSnap.exists) return;
@@ -692,20 +695,18 @@ exports.paystackWebhook = onRequest({region: REGION, secrets: [PAYSTACK_SECRET_K
         type: 'payment_received', title: 'Campaign payment received',
         body: 'Your payment was verified. Campaign delivery will begin only when approval and ad delivery are available.',
         read: false, createdAt: FieldValue.serverTimestamp()});
-      newlyPaidCampaign = {id: payment.campaignId, ownerUid: payment.ownerUid,
-        name: text(campaign.name || 'Campaign', 90), campaignType: text(campaign.campaignType || 'promotion', 20),
-        budget: Number(campaign.totalBudget || payment.amount || 0), currency: text(campaign.currency || payment.currency || 'NGN', 3)};
-    });
-    if (newlyPaidCampaign) {
-      const admins = await db.collection('users').where('role', '==', 'admin').get();
-      await Promise.all(admins.docs.map(admin => db.collection('userNotifications').add({
-        ownerUid: admin.id, type: 'promotion_review_required', campaignId: newlyPaidCampaign.id,
+      const campaignName = text(campaign.name || 'Campaign', 90);
+      const campaignType = text(campaign.campaignType || 'promotion', 20);
+      const budget = Number(campaign.totalBudget || payment.amount || 0);
+      const currency = text(campaign.currency || payment.currency || 'NGN', 3);
+      adminNotificationRefs.forEach(item => tx.set(item.ref, {
+        ownerUid: item.ownerUid, type: 'promotion_review_required', campaignId: payment.campaignId,
         title: 'Paid boost/ad awaiting approval',
-        body: newlyPaidCampaign.name + ' (' + newlyPaidCampaign.campaignType + ') payment was verified. Budget: ' +
-          newlyPaidCampaign.budget.toLocaleString('en-US') + ' ' + newlyPaidCampaign.currency + '. Review it in Page → Boost Ad.',
+        body: campaignName + ' (' + campaignType + ') payment was verified. Budget: ' +
+          budget.toLocaleString('en-US') + ' ' + currency + '. Review it in Page → Boost Ad.',
         read: false, createdAt: FieldValue.serverTimestamp()
-      })));
-    }
+      }));
+    });
     return res.status(200).send('OK');
   } catch (error) {
     console.error('Paystack webhook processing failed', error);

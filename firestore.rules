@@ -323,7 +323,11 @@ service cloud.firestore {
       allow read, write: if false;
       match /{subcollection}/{itemId} { allow read, write: if false; }
     }
-    // A member may read only follower records where they are the followed account, for their own creator count.\n    match /pageFollows/{followId} {\n      allow read: if signedIn() && resource.data.followingUid == request.auth.uid;\n      allow create, update, delete: if false;\n    }
+    // A member may read only follower records where they are the followed account, for their own creator count.
+    match /pageFollows/{followId} {
+      allow read: if signedIn() && resource.data.followingUid == request.auth.uid;
+      allow create, update, delete: if false;
+    }
 
 
     // Public video posts, creator follows, comments and live-room WebRTC signalling.

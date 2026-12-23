@@ -316,6 +316,18 @@ if(m.from==me&&(!m.type||m.type=='text')){let timer;
 div.onpointerdown=()=>timer=setTimeout(()=>editMessage(m),550);
 div.onpointerup=div.onpointerleave=()=>clearTimeout(timer)}
 div.addEventListener('contextmenu',e=>{e.preventDefault();showMessageActions(m)});let holdTimer;div.addEventListener('touchstart',()=>{holdTimer=setTimeout(()=>showMessageActions(m),600)},{passive:true});['touchend','touchmove','touchcancel'].forEach(ev=>div.addEventListener(ev,()=>clearTimeout(holdTimer),{passive:true}));div.innerHTML+='<button class="msgmore" aria-label="Message options" style="float:right;border:0;background:transparent;color:#b7c7c5">⋯</button>';div.querySelector('.msgmore').onclick=e=>{e.stopPropagation();showMessageActions(m)};div.querySelectorAll('.pollvote').forEach(b=>b.onclick=async e=>{e.stopPropagation();const option=b.dataset.option;try{const fresh=(await getDoc(doc(db,'chats',chatId,'messages',m.id))).data()||{},votes=fresh.pollVotes||{};for(const k of Object.keys(votes))votes[k]=(votes[k]||[]).filter(uid=>uid!==me);votes[option]=[...(votes[option]||[]),me];await updateDoc(doc(db,'chats',chatId,'messages',m.id),{pollVotes:votes});}catch(err){alert('Vote failed: '+err.message)}});const once=div.querySelector('.viewonce');if(once)once.onclick=async()=>{if(!confirm('Open this view-once media? You can only open it once in VoxChat.'))return;try{await updateDoc(doc(db,'chats',chatId,'messages',m.id),{viewedBy:arrayUnion(me)});const media=m.type==='image'?`<img src="${m.media}">`:`<video src="${m.media}" controls autoplay></video>`;once.outerHTML=media}catch(e){alert('Could not open media: '+e.message)}};box.appendChild(div)});window.scrollTo(0,document.body.scrollHeight)})}
+async function openRequestedChat(){
+ const requested=new URLSearchParams(location.search).get('open');
+ if(!requested)return;
+ try{
+  const snap=await getDoc(doc(db,'chats',requested));
+  if(!snap.exists())throw new Error('This conversation could not be found.');
+  const data=snap.data()||{};
+  if(!(data.participants||[]).includes(me))throw new Error('You are not a participant in this conversation.');
+  chatId=requested;isGroup=!!data.isGroup;groupName=data.name||'';participants=data.participants||[];other=participants.find(p=>p!==me)||'';
+  await openChat();
+ }catch(e){alert('Could not open this message: '+e.message);history.replaceState({},'',location.pathname)}
+}
 window.addEventListener('offline',()=>{const n=document.getElementById('networkNotice');if(n)n.textContent='You are offline. You can view cached content, but sending messages and voice notes is disabled.';});
 window.addEventListener('online',()=>{const n=document.getElementById('networkNotice');if(n)n.textContent='Back online.';});
 onAuthStateChanged(auth,async u=>{
@@ -364,6 +376,7 @@ onAuthStateChanged(auth,async u=>{
 
   if(profile.name)localStorage.setItem('voxname',profile.name);
   if(changed||!cached){presence(true);list();}
+  await openRequestedChat();
  }catch(e){
   if(!cached)main.innerHTML='<p class="muted">Could not load your account: '+esc(e.message)+'</p>';
   else console.warn('VoxChat profile refresh delayed; showing cached chat list:',e.message);

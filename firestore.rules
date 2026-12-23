@@ -354,8 +354,8 @@ service cloud.firestore {
       allow read: if signedIn();
       // Peer-to-peer room metadata is client-created by the authenticated host.
       allow create: if signedIn() && request.resource.data.keys().hasOnly(['hostUid','hostName','title','status','viewerCount','provider','createdAt'])
-        && request.resource.data.hostUid == request.auth.uid && request.resource.data.status == 'live'
-        && request.resource.data.provider == 'firestore-webrtc-v1' && request.resource.data.title is string
+        && request.resource.data.hostUid == request.auth.uid && request.resource.data.hostName is string
+        && request.resource.data.status == 'live' && request.resource.data.provider == 'firestore-webrtc-v1' && request.resource.data.title is string
         && request.resource.data.title.size() <= 100 && request.resource.data.viewerCount == 0;
       allow update: if signedIn() && resource.data.hostUid == request.auth.uid
         && request.resource.data.hostUid == resource.data.hostUid
@@ -367,7 +367,7 @@ service cloud.firestore {
         function liveHost() {
           return signedIn() && get(/databases/$(database)/documents/videoLives/$(roomId)).data.hostUid == request.auth.uid;
         }
-        allow read: if signedIn();
+        allow read: if liveHost() || (signedIn() && viewerUid == request.auth.uid);
         allow create: if signedIn() && viewerUid == request.auth.uid
           && request.resource.data.keys().hasOnly(['uid','status','offer','createdAt'])
           && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'joining'

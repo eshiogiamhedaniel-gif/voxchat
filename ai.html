@@ -302,6 +302,7 @@ async function ask(question,file,box){
  if(userStopped)throw new Error('Generation stopped.');
  const models=['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite'];let lastError='';
  for(let m=0;m<models.length;m++){
+  if(userStopped)throw new Error('Generation stopped.');
   box.textContent='⚡ '+(m===0?'Connecting to Gemini':'Trying backup model')+'…';
   let timer;
   try{

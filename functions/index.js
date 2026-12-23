@@ -375,11 +375,14 @@ exports.getPublicProfile = onCall({region: REGION, enforceAppCheck: false}, asyn
   }
   if (!snap.exists) throw new HttpsError('not-found', 'This VoxChat profile was not found.');
   const d = snap.data();
+  const privacy = d.privacy || {};
   return {
     uid: profileUid,
     name: text(d.name || d.displayName || 'VoxChat user', 60),
-    about: text(d.about, 180),
-    photoURL: text(d.photoURL || d.avatarUrl, 1000),
+    // Public share links fail closed for restricted fields. "My contacts"
+    // cannot be verified from the owner's device-local contact book here.
+    about: privacy.about === 'Everyone' || !privacy.about ? text(d.about, 180) : '',
+    photoURL: privacy.photo === 'Everyone' || !privacy.photo ? text(d.photoURL || d.avatarUrl, 1000) : '',
     country: text(d.country || d.countryName, 80)
   };
 });

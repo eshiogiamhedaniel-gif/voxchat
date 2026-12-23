@@ -487,11 +487,19 @@ service cloud.firestore {
       }
       match /messages/{messageId} {
         allow read: if signedIn();
-        allow create: if signedIn() && request.resource.data.uid == request.auth.uid
-          && get(/databases/$(database)/documents/videoLives/$(roomId)).data.status == 'live'
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['uid','name','text','createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 80
           && request.resource.data.text is string && request.resource.data.text.size() > 0
-          && request.resource.data.text.size() <= 500;
-        allow update, delete: if signedIn() && resource.data.uid == request.auth.uid;
+          && request.resource.data.text.size() <= 500
+          && request.resource.data.createdAt is timestamp
+          && get(/databases/$(database)/documents/videoLives/$(roomId)).data.status == 'live'
+          && (get(/databases/$(database)/documents/videoLives/$(roomId)).data.hostUid == request.auth.uid
+            || exists(/databases/$(database)/documents/videoLives/$(roomId)/viewers/$(request.auth.uid)));
+        allow update: if false;
+        allow delete: if signedIn() && resource.data.uid == request.auth.uid;
       }
     }
 

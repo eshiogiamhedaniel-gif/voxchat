@@ -6,6 +6,7 @@
 <header class="top"><a href="page.html">‹</a><h1>Creator earnings</h1></header>
 <section id="authCard" class="card hidden"><h2>Sign in to VoxChat</h2><p class="muted">Sign in to securely view your creator followers, earnings and payment history.</p><a class="btn" href="index.html">Sign in to VoxChat</a></section>
 <div id="loading" class="card loading">Loading your creator dashboard…</div>
+<section id="errorCard" class="card hidden"><h2>We could not load your earnings</h2><p id="errorText" class="error" role="alert"></p><button class="btn" id="retry" type="button">Retry</button></section>
 <div id="dashboard" class="hidden">
 <section class="hero"><h2>VoxChat Creator Programme</h2><p>Grow your genuine audience and unlock two creator earning streams.</p><div class="count" id="followers">Loading…</div><div class="muted">Current followers</div><div class="bar"><span id="progress"></span></div><p id="eligibility" class="small">Checking eligibility…</p></section>
 <section class="card"><h3>Eligibility</h3><div class="row"><span>Required followers</span><b>10,000</b></div><div class="row"><span>Your follower count</span><b id="verifiedCount">—</b></div><p class="muted small">Only genuine followers count. VoxChat may review suspicious, purchased or automated followers before approving monetization.</p></section>
@@ -25,7 +26,7 @@ const auth=getAuth(app),db=getFirestore(app),GOAL=10000;
 const $=id=>document.getElementById(id);
 const money=n=>'₦'+Number(n||0).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
 let currentUser=null,authReady=false,loadToken=0;
-function showOnly(which){$('authCard').classList.toggle('hidden',which!=='auth');$('dashboard').classList.toggle('hidden',which!=='dashboard');$('loading').classList.toggle('hidden',which!=='loading');}
+function showOnly(which){$('authCard').classList.toggle('hidden',which!=='auth');$('dashboard').classList.toggle('hidden',which!=='dashboard');$('loading').classList.toggle('hidden',which!=='loading');$('errorCard').classList.toggle('hidden',which!=='error');}
 function safeText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function errorMessage(e){
  const code=String(e?.code||'unknown').replace(/^firestore\//,'');
@@ -62,8 +63,9 @@ async function loadDashboard(user){
   const history=Array.isArray(w.history)?w.history:[];
   $('history').innerHTML=history.length?history.slice(0,30).map(x=>'<div class="row"><span>'+safeText(x.description||'Creator payment')+'<br><small class="muted">'+(x.date?new Date(x.date.toMillis?x.date.toMillis():x.date).toLocaleDateString():'Date unavailable')+'</small></span><b>'+money(x.amount)+'</b></div>').join(''):'No payment history available.';
   showOnly('dashboard');
- }catch(e){if(token!==loadToken)return;showOnly('dashboard');$('status').innerHTML='<div class="error">'+safeText(errorMessage(e))+'</div><button class="btn" id="retry" type="button">Retry</button>'; $('retry').addEventListener('click',()=>loadDashboard(user));}
+ }catch(e){if(token!==loadToken)return;showOnly('error');$('errorText').textContent=errorMessage(e);}
 }
+$('retry').addEventListener('click',()=>{if(currentUser)loadDashboard(currentUser);});
 function authTimeout(){const e=new Error('Firebase Auth state did not resolve in time');e.code='auth-timeout';return e;}
 let authTimer=setTimeout(()=>{if(!authReady){showOnly('auth');$('status').textContent='VoxChat could not confirm your sign-in session. Refresh the page or sign in again.';console.error('[VoxChat creator earnings] Auth state timeout',authTimeout());}},12000);
 onAuthStateChanged(auth,user=>{

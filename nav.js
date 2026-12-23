@@ -18,7 +18,22 @@
   else location.replace('index.html');
  }catch(e){location.replace('index.html')}
 })();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+// Emergency service-worker kill switch (2026-12-23).
+// Do not clear localStorage/sessionStorage: Firebase Auth persistence and VoxChat account data live there.
+(async()=>{
+ try{
+  if('serviceWorker' in navigator){
+   const registrations=await navigator.serviceWorker.getRegistrations();
+   await Promise.all(registrations.map(registration=>registration.unregister().catch(()=>false)));
+  }
+  if('caches' in window){
+   const keys=await caches.keys();
+   await Promise.all(keys.filter(key=>key.startsWith('voxchat-')).map(key=>caches.delete(key).catch(()=>false)));
+  }
+ }catch(error){
+  console.warn('VoxChat service-worker cleanup could not finish:',error);
+ }
+})();
 const mf=document.createElement('link');mf.rel='manifest';mf.href='manifest.json';document.head.appendChild(mf);
 // Keep the global menu from covering the AI key control, including older Android WebViews without :has().
 const aiKeyButton=document.getElementById('keyBtn');

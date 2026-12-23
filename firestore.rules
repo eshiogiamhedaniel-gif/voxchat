@@ -431,6 +431,19 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.followerUid == request.auth.uid;
       allow update: if false;
     }
+    function validIceCandidate(candidateData) {
+      return candidateData.keys().hasOnly(['candidate','sdpMid','sdpMLineIndex','usernameFragment']) &&
+        candidateData.candidate is string && candidateData.candidate.size() > 0 &&
+        candidateData.candidate.size() <= 4096 &&
+        (!('sdpMid' in candidateData) || candidateData.sdpMid == null ||
+          (candidateData.sdpMid is string && candidateData.sdpMid.size() <= 128)) &&
+        (!('sdpMLineIndex' in candidateData) || candidateData.sdpMLineIndex == null ||
+          (candidateData.sdpMLineIndex is int && candidateData.sdpMLineIndex >= 0 &&
+           candidateData.sdpMLineIndex <= 16)) &&
+        (!('usernameFragment' in candidateData) || candidateData.usernameFragment == null ||
+          (candidateData.usernameFragment is string && candidateData.usernameFragment.size() <= 256));
+    }
+
     match /videoLives/{roomId} {
       allow read: if signedIn();
       // Peer-to-peer room metadata is client-created by the authenticated host.
@@ -462,12 +475,12 @@ service cloud.firestore {
         allow delete: if signedIn() && (viewerUid == request.auth.uid || liveHost());
         match /viewerCandidates/{candidateId} {
           allow read: if liveHost() || (signedIn() && viewerUid == request.auth.uid);
-          allow create: if signedIn() && viewerUid == request.auth.uid;
+          allow create: if signedIn() && viewerUid == request.auth.uid && validIceCandidate(request.resource.data);
           allow update, delete: if false;
         }
         match /hostCandidates/{candidateId} {
           allow read: if signedIn() && viewerUid == request.auth.uid;
-          allow create: if liveHost();
+          allow create: if liveHost() && validIceCandidate(request.resource.data);
           allow update, delete: if false;
         }
       }

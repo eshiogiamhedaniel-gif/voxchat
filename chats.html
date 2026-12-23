@@ -150,7 +150,7 @@ const mem=[...new Set($('gnums').value.split(',').map(clean).filter(n=>n.length>
 if(!mem.length)return alert('Add correct number');
 isGroup=true;groupName=name;participants=[me,...mem];chatId='group_'+Date.now();menu('');
 await setDoc(doc(db,'chats',chatId),{isGroup:true,name,participants,lastText:'Group created',lastFrom:me,updated:serverTimestamp()});openChat()}}
-$('new').onclick=showMenu;$('newTop').onclick=()=>showNew(false);$('dots').onclick=showDots;$('topcam').onclick=()=>showNew(true);
+$('new').onclick=showMenu;$('dots').onclick=showDots;$('topcam').onclick=()=>showNew(true);
 function selectMode(c,div){selected=c;div.classList.add('selected');if(navigator.vibrate)navigator.vibrate(40);
 $('topbar').innerHTML=`<span class="icon" id="sb">←</span><h1>1</h1><span class="icon" id="spin">📌</span><span class="icon" id="sdel">🗑️</span><span class="icon" id="smute">🔕</span><span class="icon" id="sarch">🗄️</span><span class="icon" id="sdots">⋮</span>`;
 $('sb').onclick=list;

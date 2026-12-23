@@ -39,11 +39,11 @@ async function requireDashboardAdmin(request) {
   if (!(await isAdmin(uid))) throw new HttpsError('permission-denied', 'Administrator access denied.');
   return uid;
 }
-async function writeAdminAudit(actorUid, action, targetType, targetId, details={}) {
-  await db.collection('admin_audit_log').add({
-    actorUid, action, targetType, targetId: String(targetId || ''),
-    details, createdAt: FieldValue.serverTimestamp()
-  });
+function adminAuditRecord(actorUid, action, targetType, targetId, details={}) {
+  return {ref:db.collection('admin_audit_log').doc(), data:{
+    actorUid, action, targetType, targetId:String(targetId || ''), details,
+    createdAt:FieldValue.serverTimestamp()
+  }};
 }
 function safeId(uid) { return uid.replace(/[^a-zA-Z0-9_-]/g, '_'); }
 
@@ -117,28 +117,31 @@ exports.adminDashboardAction = onCall({region: REGION, enforceAppCheck: false}, 
     const ref=db.doc('pageAccounts/'+id), snap=await ref.get();
     if(!snap.exists) throw new HttpsError('not-found','Page not found.');
     const verified=action==='verify_page';
-    await ref.set({verified, verifiedAt:verified?FieldValue.serverTimestamp():null, verifiedBy:verified?actorUid:null},{merge:true});
-    await writeAdminAudit(actorUid,action,'page',id,{verified});
+    const log=adminAuditRecord(actorUid,action,'page',id,{verified}), batch=db.batch();
+    batch.set(ref,{verified,verifiedAt:verified?FieldValue.serverTimestamp():null,verifiedBy:verified?actorUid:null},{merge:true});
+    batch.set(log.ref,log.data); await batch.commit();
   } else if (action === 'delete_page') {
     const ref=db.doc('pageAccounts/'+id), snap=await ref.get();
     if(!snap.exists) throw new HttpsError('not-found','Page not found.');
     const page=snap.data();
+    const batch=db.batch();
     if(page.username) {
       const usernameRef=db.doc('pageUsernames/'+page.username), usernameSnap=await usernameRef.get();
-      if(usernameSnap.exists && usernameSnap.data().pageId===id) await usernameRef.delete();
+      if(usernameSnap.exists && usernameSnap.data().pageId===id) batch.delete(usernameRef);
     }
-    await ref.delete();
-    await writeAdminAudit(actorUid,action,'page',id,{name:text(page.name,80),username:text(page.username,40)});
+    const log=adminAuditRecord(actorUid,action,'page',id,{name:text(page.name,80),username:text(page.username,40)});
+    batch.delete(ref); batch.set(log.ref,log.data); await batch.commit();
   } else if (action === 'delete_post') {
     const ref=db.doc('pagePosts/'+id), snap=await ref.get();
     if(!snap.exists) throw new HttpsError('not-found','Page post not found.');
-    const d=snap.data(); await ref.delete();
-    await writeAdminAudit(actorUid,action,'page_post',id,{pageId:text(d.pageId,128)});
+    const d=snap.data(), log=adminAuditRecord(actorUid,action,'page_post',id,{pageId:text(d.pageId,128)}), batch=db.batch();
+    batch.delete(ref); batch.set(log.ref,log.data); await batch.commit();
   } else if (action === 'resolve_report') {
     const ref=db.doc('reports/'+id), snap=await ref.get();
     if(!snap.exists) throw new HttpsError('not-found','Report not found.');
-    await ref.set({status:'resolved',resolvedAt:FieldValue.serverTimestamp(),resolvedBy:actorUid},{merge:true});
-    await writeAdminAudit(actorUid,action,'report',id,{reason:text(snap.data().reason,160)});
+    const log=adminAuditRecord(actorUid,action,'report',id,{reason:text(snap.data().reason,160)}), batch=db.batch();
+    batch.set(ref,{status:'resolved',resolvedAt:FieldValue.serverTimestamp(),resolvedBy:actorUid},{merge:true});
+    batch.set(log.ref,log.data); await batch.commit();
   } else {
     throw new HttpsError('invalid-argument','Unsupported admin action.');
   }

@@ -10,6 +10,8 @@ initializeApp();
 const db = getFirestore();
 const REGION = 'europe-west1';
 const PAYSTACK_SECRET_KEY = defineSecret('PAYSTACK_SECRET_KEY');
+const CLOUDFLARE_STREAM_API_TOKEN = defineSecret('CLOUDFLARE_STREAM_API_TOKEN');
+const CLOUDFLARE_ACCOUNT_ID = defineSecret('CLOUDFLARE_ACCOUNT_ID');
 const text = (v, max=500) => String(v || '').trim().slice(0, max);
 const required = (v, label, max=500) => {
   const out = text(v, max);
@@ -909,3 +911,71 @@ exports.recordVideoView = onCall({region:REGION, enforceAppCheck:false}, async (
   await ref.update({views:FieldValue.increment(1)});
   return {ok:true};
 });
+
+/**
+ * Create a Cloudflare Stream WebRTC live input. The WHIP publish URL is returned
+ * only to the authenticated broadcaster; viewers receive only the WHEP playback URL.
+ */
+exports.createVideoLiveRoom = onCall({
+  region: REGION,
+  enforceAppCheck: false,
+  secrets: [CLOUDFLARE_STREAM_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]
+}, async (request) => {
+  const uid = signedIn(request);
+  const title = required(request.data && request.data.title, 'Live title', 100);
+  const token = CLOUDFLARE_STREAM_API_TOKEN.value();
+  const accountId = CLOUDFLARE_ACCOUNT_ID.value();
+  if (!token || !accountId) throw new HttpsError('failed-precondition', 'Cloudflare Stream is not configured. Ask the VoxChat administrator to add the Stream API secrets.');
+  const response = await fetch('https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(accountId) + '/stream/live_inputs', {
+    method: 'POST',
+    headers: {'Authorization':'Bearer ' + token, 'Content-Type':'application/json'},
+    body: JSON.stringify({enabled:true, meta:{name:'VoxChat · ' + title, creatorUid:uid}, preferLowLatency:true, recording:{mode:'off', requireSignedURLs:false}})
+  });
+  const payload = await response.json().catch(()=>({}));
+  if (!response.ok || payload.success !== true || !payload.result) {
+    console.error('Cloudflare live input creation failed', response.status, payload.errors || payload);
+    throw new HttpsError('unavailable', 'VoxChat could not create the live broadcast. Check the Cloudflare Stream subscription and API token.');
+  }
+  const input = payload.result;
+  const publishUrl = input.webRTC && input.webRTC.url;
+  const playbackUrl = input.webRTCPlayback && input.webRTCPlayback.url;
+  if (!input.uid || !publishUrl || !playbackUrl) throw new HttpsError('internal', 'Cloudflare did not return the required WebRTC broadcast URLs.');
+  const room = db.collection('videoLives').doc();
+  await room.set({
+    hostUid:uid, hostName:text(request.auth.token.name || request.auth.token.email || 'VoxChat creator',100),
+    title, status:'live', viewerCount:0, provider:'cloudflare-stream-webrtc',
+    providerInputId:input.uid, playbackUrl, createdAt:FieldValue.serverTimestamp()
+  });
+  return {roomId:room.id, publishUrl, playbackUrl, provider:'cloudflare-stream-webrtc'};
+});
+
+exports.endVideoLiveRoom = onCall({
+  region: REGION,
+  enforceAppCheck: false,
+  secrets: [CLOUDFLARE_STREAM_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]
+}, async (request) => {
+  const uid = signedIn(request);
+  const roomId = required(request.data && request.data.roomId, 'Live room ID', 140);
+  const roomRef = db.collection('videoLives').doc(roomId);
+  const snap = await roomRef.get();
+  if (!snap.exists) throw new HttpsError('not-found', 'Live room not found.');
+  const room = snap.data();
+  if (room.hostUid !== uid) throw new HttpsError('permission-denied', 'Only the creator can end this live stream.');
+  if (room.status === 'ended') return {ok:true};
+  const token = CLOUDFLARE_STREAM_API_TOKEN.value();
+  const accountId = CLOUDFLARE_ACCOUNT_ID.value();
+  if (!token || !accountId) throw new HttpsError('failed-precondition', 'Cloudflare Stream is not configured.');
+  if (room.providerInputId) {
+    const response = await fetch('https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(accountId) + '/stream/live_inputs/' + encodeURIComponent(room.providerInputId), {
+      method:'DELETE', headers:{'Authorization':'Bearer ' + token}
+    });
+    if (!response.ok && response.status !== 404) {
+      const payload = await response.json().catch(()=>({}));
+      console.error('Cloudflare live input deletion failed', response.status, payload.errors || payload);
+      throw new HttpsError('unavailable', 'The broadcast could not be closed cleanly. Please try again.');
+    }
+  }
+  await roomRef.update({status:'ended', endedAt:FieldValue.serverTimestamp()});
+  return {ok:true};
+});
+

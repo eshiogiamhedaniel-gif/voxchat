@@ -20,7 +20,7 @@ const date=v=>v?new Date(v).toLocaleString():'—';
 function denied(message='This signed-in account is not authorised to use the admin dashboard.'){
  $('identity').textContent='Access denied';$('main').innerHTML='<section class="gate"><h2>⛔ Access Denied</h2><p class="muted">'+esc(message)+'</p><a href="index.html">Return to VoxChat</a></section>';
 }
-function fail(e){console.error('Admin dashboard:',e);denied(e?.code==='functions/permission-denied'?'Your account does not have administrator access.':'Administrator verification failed. Please sign in again and retry.');}
+function fail(e){console.error('Admin dashboard:',e);const code=e?.code||'';if(['functions/not-found','functions/unavailable','functions/internal','functions/unknown'].includes(code)){denied('The VoxChat admin backend is not available yet. Firebase Cloud Functions may not have been deployed, or the service may be temporarily unavailable. Please check the GitHub Actions “Deploy Firebase Functions” run; if it has not succeeded, the dashboard cannot load.');return;}if(code==='functions/permission-denied'){denied('Your account does not have administrator access.');return;}if(code==='functions/unauthenticated'){denied('Your sign-in session has expired. Sign in again and retry.');return;}denied('Administrator verification failed ('+esc(code||'unknown error')+'). Please refresh and retry.');}
 function render(){
  if(!data)return;
  const s=data.stats;

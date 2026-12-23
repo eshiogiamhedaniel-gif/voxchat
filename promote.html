@@ -216,7 +216,7 @@ onAuthStateChanged(auth,async user=>{
  currentUser=user;
  if(!user){if(stopNotifications)stopNotifications();if(stopSocialNotifications)stopSocialNotifications();stopNotifications=null;stopSocialNotifications=null;notice('bizResult','Sign in to your VoxChat account to save business pages, submit campaigns and receive review notifications.');notice('adResult','Please sign in first.');return;}
  if(user){
-  try{const roleSnap=await getDoc(doc(db,'users',user.uid));if(roleSnap.exists()&&roleSnap.data().role==='admin'){$('adminReviewPanel').style.display='block';loadAdminQueue();loadAdminBusinessQueue();}}
+  try{const roleSnap=await getDoc(doc(db,'users',user.uid));if(roleSnap.exists()){const role=roleSnap.data();if(['admin','super_admin'].includes(role.role)||role.isAdmin===true||role.isSuperAdmin===true){$('adminReviewPanel').style.display='block';loadAdminQueue();loadAdminBusinessQueue();}}}
   catch(e){console.warn('Admin role check failed',e)}
  }
  if(!user){notice('bizResult','Sign in to your VoxChat account to save business pages, submit campaigns and receive review notifications.');notice('adResult','Please sign in first.');return}

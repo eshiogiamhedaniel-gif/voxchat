@@ -363,7 +363,8 @@ service cloud.firestore {
         }
         allow read: if signedIn();
         allow create: if signedIn() && viewerUid == request.auth.uid
-          && request.resource.data.uid == request.auth.uid;
+          && request.resource.data.uid == request.auth.uid
+          && get(/databases/$(database)/documents/videoLives/$(roomId)).data.status == 'live';
         allow update: if liveHost() || (signedIn() && viewerUid == request.auth.uid);
         allow delete: if signedIn() && (viewerUid == request.auth.uid || liveHost());
         match /viewerCandidates/{candidateId} {
@@ -380,6 +381,7 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read: if signedIn();
         allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+          && get(/databases/$(database)/documents/videoLives/$(roomId)).data.status == 'live'
           && request.resource.data.text is string && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 500;
         allow update, delete: if signedIn() && resource.data.uid == request.auth.uid;

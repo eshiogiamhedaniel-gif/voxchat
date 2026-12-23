@@ -176,7 +176,7 @@ function renderHistory(){
 document.getElementById('historyBtn').onclick=openHistory;
 document.getElementById('newChatBtn').onclick=startNewChat;
 document.getElementById('closeHistory').onclick=closeHistory;
-document.getElementById('clearHistory').onclick=()=>{if(!conversations.length)return;if(!confirm('Delete all saved AI conversations from this device? This cannot be undone.'))return;conversations=[];savedConversation=[];history=[];currentChatId=null;persistChats();restoreConversation();renderHistory();};
+document.getElementById('clearHistory').onclick=()=>{if(!conversations.length&&!localStorage.getItem('voxchat_ai_conversation_v1'))return;if(!confirm('Delete all saved AI conversations from this device? This cannot be undone.'))return;conversations=[];savedConversation=[];history=[];currentChatId=null;localStorage.removeItem('voxchat_ai_conversation_v1');persistChats();restoreConversation();renderHistory();};
 document.getElementById('historyModal').addEventListener('click',e=>{if(e.target.id==='historyModal')closeHistory();});
 restoreConversation();
 const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;

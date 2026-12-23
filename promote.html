@@ -70,7 +70,7 @@ import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.
 import {getFirestore,doc,getDoc,collection,query,where,orderBy,limit,getDocs,onSnapshot,updateDoc} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js';
 import {getStorage,ref as storageRef,uploadBytes,getDownloadURL} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
-const config={apiKey:'AIzaSyDrXDoTsRUP6GYDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',storageBucket:'voxchat-813d2.firebasestorage.app',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'};
+const config={apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',storageBucket:'voxchat-813d2.firebasestorage.app',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'};
 const app=initializeApp(config),auth=getAuth(app),db=getFirestore(app),functions=getFunctions(app,'europe-west1'),storage=getStorage(app);
 const $=id=>document.getElementById(id);let currentUser=null,stopNotifications=null,stopSocialNotifications=null,promoUnreadCount=0,socialUnreadCount=0,firstSocialSnapshot=true;
 const saveBusinessPage=httpsCallable(functions,'saveBusinessPage');

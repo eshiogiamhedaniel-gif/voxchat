@@ -1,4 +1,4 @@
-const CACHE='voxchat-v75';
+const CACHE='voxchat-v76';
 const SHELL=['./','index.html','chats.html','nav.js','manifest.json'];
 
 self.addEventListener('install',event=>{

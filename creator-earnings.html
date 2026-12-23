@@ -41,11 +41,12 @@ async function loadDashboard(user){
  const token=++loadToken;showOnly('loading');$('loading').textContent='Loading your creator dashboard…';$('status').textContent='';
  try{
   const work=(async()=>{
-   const profileCountPromise=getCountFromServer(query(collection(db,'pageFollows'),where('followingUid','==',user.uid)));\n   const videoCountPromise=getCountFromServer(query(collection(db,'videoFollows'),where('creatorUid','==',user.uid)));
+   const profileCountPromise=getCountFromServer(query(collection(db,'pageFollows'),where('followingUid','==',user.uid)));
+   const videoCountPromise=getCountFromServer(query(collection(db,'videoFollows'),where('creatorUid','==',user.uid)));
    const pagesSnap=await getDocs(query(collection(db,'pageAccounts'),where('ownerUid','==',user.uid)));
    const pageCountPromises=pagesSnap.docs.map(p=>getCountFromServer(query(collection(db,'pageAccountFollows'),where('pageId','==',p.id))));
-   const [videoCount,...pageCounts]=await Promise.all([videoCountPromise,...pageCountPromises]);
-   const followers=Math.max(Number(videoCount.data().count||0),pageCounts.reduce((sum,c)=>sum+Number(c.data().count||0),0));
+   const [profileCount,videoCount,...pageCounts]=await Promise.all([profileCountPromise,videoCountPromise,...pageCountPromises]);
+   const followers=Math.max(Number(profileCount.data().count||0),Number(videoCount.data().count||0),pageCounts.reduce((sum,c)=>sum+Number(c.data().count||0),0));
    const walletSnap=await getDoc(doc(db,'creatorWallets',user.uid));
    return {followers,wallet:walletSnap.exists()?(walletSnap.data()||{}):{}};
   })();

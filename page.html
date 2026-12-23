@@ -1,34 +1,48 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101b2b"><title>Page · VoxChat</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101b2b"><title>Page · VoxChat</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px/1.5 Arial,sans-serif}
-main{max-width:760px;margin:auto;padding:22px 16px 105px}
-header{display:flex;align-items:center;gap:12px;margin:18px 0 20px}header a{color:#e9edef;text-decoration:none;font-size:23px}
-h1{font-size:27px;margin:0}.muted{color:#9aabb4}.hero{padding:22px;border-radius:18px;background:linear-gradient(130deg,#163c45,#17254b 65%,#38245e);margin-bottom:16px}
-.hero h2{margin:0 0 7px}.hero p{margin:0;color:#d0e4e8}
-.section{margin:22px 0}.section h2{font-size:18px;margin:0 0 10px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-a.tile{display:block;text-decoration:none;color:#e9edef;background:#202c33;border:1px solid #ffffff12;border-radius:15px;padding:16px;min-height:112px}
-.tile .ico{font-size:24px}.tile b{display:block;margin:8px 0 3px}.tile small{color:#9aabb4;line-height:1.4}
-.note{padding:14px;border-radius:13px;background:#17232a;color:#aebdc4;font-size:13px}
-@media(max-width:420px){.grid{grid-template-columns:1fr 1fr;gap:8px}a.tile{padding:13px}}
-</style>
-</head>
-<body><main>
-<header><a href="chats.html" aria-label="Back to chats">‹</a><h1>Page</h1></header>
-<section class="hero"><h2>Your VoxChat Page</h2><p>Manage promotions, business presence, profile reach, notifications and performance from one place.</p></section>
-<section class="section"><h2>Promote and manage</h2><div class="grid">
-<a class="tile" href="page-feed.html"><span class="ico">📰</span><b>Posts and feed</b><small>Publish posts, react, comment and share</small></a>\n<a class="tile" href="page-feed.html#people"><span class="ico">👥</span><b>Find people</b><small>Discover members and follow them</small></a>\n<a class="tile" href="creator-earnings.html"><span class="ico">💰</span><b>Creator earnings</b><small>100,000-follower eligibility, fixed rewards and ad revenue sharing</small></a>\n<a class="tile" href="promote.html"><span class="ico">📣</span><b>Promotions</b><small>Create and manage campaigns</small></a>
-<a class="tile" href="business.html"><span class="ico">🏪</span><b>Business page</b><small>View your business presence</small></a>
-<a class="tile" href="promote.html#ads"><span class="ico">🚀</span><b>Boost Ad</b><small>Choose your goal, audience, budget, days and target countries</small></a>
-<a class="tile" href="promote.html#insights"><span class="ico">📊</span><b>Insights</b><small>Impressions, clicks and reach</small></a>
-<a class="tile" href="promote.html#notifications"><span class="ico">🔔</span><b>Notifications</b><small>Promotion and social activity alerts</small></a>
-<a class="tile" href="profile.html"><span class="ico">👤</span><b>My profile</b><small>Profile details and sharing</small></a>
-<a class="tile" href="public-profile.html"><span class="ico">🌍</span><b>Public profile</b><small>See the public profile experience</small></a>
-<a class="tile" href="updates.html"><span class="ico">◉</span><b>Status and updates</b><small>Share updates with contacts</small></a>
+*{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px/1.5 Arial,sans-serif}.wrap{max-width:760px;margin:auto;padding:16px 14px 100px}.top{display:flex;align-items:center;gap:12px;margin:12px 0 18px}.top a{color:#fff;text-decoration:none;font-size:25px}h1{font-size:25px;margin:0}.hero,.card{border-radius:16px;padding:17px;margin:13px 0;background:#202c33;border:1px solid #ffffff12}.hero{background:linear-gradient(130deg,#16434a,#17254b 65%,#38245e)}.hero h2{margin:0 0 5px}.hero p,.muted{color:#b4c3c9}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.tile{display:block;color:#fff;text-decoration:none;background:#202c33;border:1px solid #ffffff12;border-radius:13px;padding:13px;min-height:98px}.tile b{display:block;margin:6px 0 2px}.tile small{color:#aab9c0}.field{margin:10px 0}.field label{display:block;font-size:13px;color:#b8c7cd;margin-bottom:5px}.field input,.field textarea,.field select{width:100%;padding:12px;border-radius:10px;border:1px solid #42545c;background:#101b21;color:#fff;font:inherit}.field textarea{min-height:78px}.btn{border:0;border-radius:10px;background:#00a884;color:white;font-weight:bold;padding:11px 15px}.btn.secondary{background:#34444d}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pageitem{padding:12px 0;border-bottom:1px solid #ffffff18}.pageitem:last-child{border:0}.status{font-size:13px;color:#b9c7cc}.error{color:#ffb4ab}.hidden{display:none}a{color:#71d8c3}@media(max-width:430px){.grid{grid-template-columns:1fr 1fr;gap:7px}.tile{padding:11px}}
+</style></head><body><main class="wrap">
+<header class="top"><a href="chats.html">‹</a><h1>Page</h1></header>
+<section class="hero"><h2>Create your own VoxChat Page</h2><p>Every registered VoxChat member can create a public Page for a business, creator, community, organisation or personal brand. Manage your Page and grow your followers here.</p></section>
+<section class="card"><h2 style="font-size:19px;margin:0 0 4px">Your Pages</h2><p class="muted" style="margin:0 0 10px">Create and manage up to five Pages with your VoxChat account.</p><div id="myPages" class="status">Loading your Pages…</div><button class="btn" id="showCreate" style="margin-top:12px">＋ Create Page account</button></section>
+<section class="card hidden" id="createPanel"><h2 style="font-size:19px;margin:0 0 8px">Page details</h2>
+<div class="field"><label for="pageName">Page name *</label><input id="pageName" maxlength="80" placeholder="e.g. Daniel's Creative Studio"></div>
+<div class="field"><label for="pageUsername">Page username * (letters, numbers, underscore)</label><input id="pageUsername" maxlength="30" placeholder="yourpage"></div>
+<div class="field"><label for="pageCategory">Category *</label><select id="pageCategory"><option value="">Choose category</option><option>Business</option><option>Creator / Public figure</option><option>Community</option><option>Organisation</option><option>Education</option><option>Entertainment</option><option>Health</option><option>Technology</option><option>Other</option></select></div>
+<div class="field"><label for="pageCountry">Country *</label><input id="pageCountry" maxlength="80" placeholder="Country"></div>
+<div class="field"><label for="pageDescription">About this Page</label><textarea id="pageDescription" maxlength="700" placeholder="Tell people what your Page is about"></textarea></div>
+<div class="field"><label for="pageContact">Public contact (optional)</label><input id="pageContact" maxlength="160" placeholder="Business email or phone"></div>
+<div class="field"><label for="pageWebsite">Website URL (optional, HTTPS)</label><input id="pageWebsite" maxlength="300" placeholder="https://example.com"></div>
+<div class="field"><label for="pagePhoto">Profile photo URL (optional, HTTPS)</label><input id="pagePhoto" maxlength="1000" placeholder="https://…"></div>
+<div class="field"><label for="pageCover">Cover photo URL (optional, HTTPS)</label><input id="pageCover" maxlength="1000" placeholder="https://…"></div>
+<div class="row"><button class="btn" id="createPage">Create Page</button><button class="btn secondary" id="cancelCreate">Cancel</button></div><p id="createStatus" class="status" aria-live="polite"></p>
+</section>
+<section class="card"><h2 style="font-size:19px;margin:0 0 8px">Discover Pages</h2><input id="pageSearch" placeholder="Search Pages by name, username or category" style="width:100%;padding:12px;border-radius:10px;border:1px solid #42545c;background:#101b21;color:white;font:inherit"><div id="discoverPages" class="status" style="margin-top:8px">Loading Pages…</div></section>
+<section><h2 style="font-size:18px">Page tools</h2><div class="grid">
+<a class="tile" href="page-feed.html"><span>📰</span><b>Posts and community</b><small>Publish updates, photos and videos; react and comment</small></a>
+<a class="tile" href="page-feed.html#peopleSearch"><span>👥</span><b>Find people</b><small>Discover and follow VoxChat members</small></a>
+<a class="tile" href="creator-earnings.html"><span>💰</span><b>Creator earnings</b><small>Check the 100,000-follower eligibility threshold</small></a>
+<a class="tile" href="promote.html"><span>📣</span><b>Promotions</b><small>Create and manage campaigns</small></a>
+<a class="tile" href="promote.html#ads"><span>🚀</span><b>Boost ads</b><small>Paid campaigns require payment and admin approval</small></a>
+<a class="tile" href="promote.html#insights"><span>📊</span><b>Insights</b><small>Campaign reach and performance</small></a>
+<a class="tile" href="promote.html#notifications"><span>🔔</span><b>Notifications</b><small>Campaign and Page activity alerts</small></a>
 </div></section>
-<section class="section"><h2>Page community</h2><p class="note">Your Page now includes a community feed, post publishing, likes, comments, sharing, member discovery and following. Photo/video posts, advanced feed ranking and paid post boosting remain future additions. Paid advertising still requires live payment and delivery configuration.</p></section>
-</main><script src="nav.js"></script></body></html>
+<p class="muted" style="font-size:12px">You control the Pages you create. Other signed-in members can discover and follow public Pages. Never share passwords or private account details in your Page description.</p>
+</main>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js';
+const config={apiKey:'AIzaSyDrXDoTsRUP6GYDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',storageBucket:'voxchat-813d2.firebasestorage.app',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'};
+const app=initializeApp(config),auth=getAuth(app),fn=getFunctions(app,'europe-west1'),call=(name,data={})=>httpsCallable(fn,name)(data).then(r=>r.data),$=id=>document.getElementById(id);
+let user=null;
+const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function message(el,s,error=false){el.textContent=s;el.className=error?'status error':'status'}
+async function loadMine(){if(!user)return;try{const r=await call('getMyPageAccounts');const pages=r.pages||[];$('myPages').innerHTML=pages.length?pages.map(p=>'<div class="pageitem"><b>'+esc(p.name)+'</b> <span class="muted">@'+esc(p.username)+'</span><div class="muted">'+esc(p.category)+' · '+Number(p.followers||0)+' followers · '+esc(p.status)+'</div><div class="row" style="margin-top:7px"><button class="btn secondary" data-edit="'+esc(p.id)+'">Edit details</button><button class="btn secondary" data-view="'+esc(p.id)+'">View Page</button></div></div>').join(''):'<p class="muted">You have not created a Page yet.</p>';document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>location.href='page-view.html?id='+encodeURIComponent(b.dataset.view));document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editPage(pages.find(p=>p.id===b.dataset.edit)))}catch(e){message($('myPages'),e.message,true)}}
+async function editPage(p){if(!p)return;const name=prompt('Page name:',p.name);if(name===null)return;const category=prompt('Category:',p.category);if(category===null)return;const description=prompt('About this Page:',p.description||'');if(description===null)return;const country=prompt('Country:',p.country||'');if(country===null)return;try{await call('updatePageAccount',{pageId:p.id,name,category,description,country});await loadMine();alert('Page details updated.')}catch(e){alert(e.message)}}
+async function discover(){if(!user)return;try{const r=await call('discoverPageAccounts',{search:$('pageSearch').value.trim()});$('discoverPages').innerHTML=(r.pages||[]).map(p=>'<div class="pageitem"><b>'+esc(p.name)+'</b> <span class="muted">@'+esc(p.username)+'</span><div class="muted">'+esc(p.category)+' · '+esc(p.country)+' · '+p.followers+' followers</div><div class="row" style="margin-top:7px"><button class="btn secondary" data-follow="'+esc(p.id)+'">'+(p.following?'Following · Unfollow':'Follow Page')+'</button></div></div>').join('')||'<p class="muted">No Pages found.</p>';document.querySelectorAll('[data-follow]').forEach(b=>b.onclick=async()=>{try{await call('followPageAccount',{pageId:b.dataset.follow});await discover()}catch(e){alert(e.message)}})}catch(e){message($('discoverPages'),e.message,true)}}
+$('showCreate').onclick=()=>$('createPanel').classList.toggle('hidden');$('cancelCreate').onclick=()=>$('createPanel').classList.add('hidden');$('pageSearch').oninput=()=>discover();
+$('createPage').onclick=async()=>{const data={name:$('pageName').value.trim(),username:$('pageUsername').value.trim(),category:$('pageCategory').value,country:$('pageCountry').value.trim(),description:$('pageDescription').value.trim(),contact:$('pageContact').value.trim(),website:$('pageWebsite').value.trim(),profilePhoto:$('pagePhoto').value.trim(),coverPhoto:$('pageCover').value.trim()};if(!data.name||!data.username||!data.category||!data.country)return message($('createStatus'),'Complete all required fields.',true);$('createPage').disabled=true;message($('createStatus'),'Creating your Page…');try{const r=await call('createPageAccount',data);message($('createStatus'),'Page created successfully: @'+r.username);$('createPanel').classList.add('hidden');await loadMine();await discover()}catch(e){message($('createStatus'),e.message,true)}finally{$('createPage').disabled=false}};
+onAuthStateChanged(auth,async u=>{user=u;if(!u){message($('myPages'),'Please sign in with your VoxChat account to create or access a Page.',true);message($('discoverPages'),'Sign in to discover Pages.',true);$('showCreate').disabled=true;return}await Promise.all([loadMine(),discover()])});
+</script><script src="nav.js"></script></body></html>

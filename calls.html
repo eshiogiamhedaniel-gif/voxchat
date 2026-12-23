@@ -200,7 +200,7 @@ onAuthStateChanged(auth,async u=>{
   if(!myPhone)throw new Error('Your phone number is missing. Sign out and sign in again.');
   localStorage.setItem('voxnumber',myPhone);localStorage.setItem('voxuid',u.uid);
   if(profile.name)localStorage.setItem('voxname',profile.name);
-  load();draw();listen();
+  load();draw();listen();checkScheduledCalls();setInterval(checkScheduledCalls,15000);
  }catch(e){main.innerHTML='<p class="muted">Could not load your VoxChat account: '+esc(e.message)+' <a href="index.html" style="color:#00a884">Return to login</a></p>'}
 });
 </script><script src="nav.js"></script></body></html>

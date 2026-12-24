@@ -5,6 +5,7 @@ const {onDocumentUpdated, onDocumentCreated, onDocumentDeleted} = require('fireb
 const {initializeApp} = require('firebase-admin/app');
 const {getAuth} = require('firebase-admin/auth');
 const {getFirestore, FieldValue, Timestamp} = require('firebase-admin/firestore');
+const {getMessaging} = require('firebase-admin/messaging');
 
 initializeApp();
 const db = getFirestore();
@@ -478,6 +479,78 @@ async function createStatusNotification(statusId, actorPhone, title, body, type)
     createdAt: FieldValue.serverTimestamp()
   });
 }
+// Send a push only after the caller's WebRTC offer is ready. The initial call
+// document is created before microphone permission is requested, so triggering
+// on document creation could alert the recipient for a call that never starts.
+exports.notifyIncomingCall = onDocumentUpdated({
+  region: REGION,
+  document: 'calls/{callId}'
+}, async (event) => {
+  const before = event.data && event.data.before.data();
+  const after = event.data && event.data.after.data();
+  if (!before || !after || before.offer || !after.offer) return;
+  if (!['ringing', 'calling'].includes(after.status)) return;
+  const callee = text(after.callee, 40);
+  const caller = text(after.caller, 40);
+  if (!callee || !caller || callee === caller) return;
+
+  // Phone-keyed profile documents are the app's call-routing index. Resolve
+  // the Firebase UID, then read only that account's private FCM token records.
+  const phoneProfile = await db.doc('users/' + callee).get();
+  if (!phoneProfile.exists) return;
+  const uid = text(phoneProfile.data().uid, 128);
+  if (!uid) return;
+  const tokenSnap = await db.collection('users').doc(uid).collection('fcmTokens').get();
+  if (tokenSnap.empty) return;
+
+  const tokenDocs = tokenSnap.docs.filter(d => {
+    const token = d.data().token;
+    return typeof token === 'string' && token.length > 20;
+  });
+  if (!tokenDocs.length) return;
+  const type = after.type === 'video' ? 'video' : 'voice';
+  const callerName = text(after.callerName || ('+' + caller), 60);
+  const result = await getMessaging().sendEachForMulticast({
+    tokens: tokenDocs.map(d => d.data().token),
+    data: {
+      kind: 'incoming_call',
+      title: 'Incoming VoxChat ' + (type === 'video' ? 'video' : 'voice') + ' call',
+      body: callerName + ' is calling you',
+      caller,
+      type,
+      callId: event.params.callId,
+      url: 'call.html?from=' + encodeURIComponent(caller) +
+        '&type=' + encodeURIComponent(type) + '&incoming=1'
+    },
+    webpush: {
+      headers: {Urgency: 'high', TTL: '60'},
+      notification: {
+        title: 'Incoming VoxChat ' + (type === 'video' ? 'video' : 'voice') + ' call',
+        body: callerName + ' is calling you',
+        icon: '/voxchat/icon.png',
+        badge: '/voxchat/icon.png',
+        requireInteraction: true,
+        tag: 'vox-call-' + event.params.callId
+      },
+      fcmOptions: {link: 'call.html?from=' + encodeURIComponent(caller) +
+        '&type=' + encodeURIComponent(type) + '&incoming=1'}
+    }
+  });
+
+  const invalid = [];
+  result.responses.forEach((response, index) => {
+    if (!response.success && (
+      response.error?.code === 'messaging/registration-token-not-registered' ||
+      response.error?.code === 'messaging/invalid-registration-token'
+    )) invalid.push(tokenDocs[index].ref);
+  });
+  if (invalid.length) {
+    const batch = db.batch();
+    invalid.forEach(ref => batch.delete(ref));
+    await batch.commit();
+  }
+});
+
 exports.notifyStatusReaction = onDocumentCreated({region: REGION, document: 'statuses/{statusId}/reactions/{reactionId}'}, async (event) => {
   const d = event.data && event.data.data();
   if (!d) return;

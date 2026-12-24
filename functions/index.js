@@ -488,7 +488,10 @@ exports.notifyIncomingCall = onDocumentUpdated({
 }, async (event) => {
   const before = event.data && event.data.before.data();
   const after = event.data && event.data.after.data();
-  if (!before || !after || before.offer || !after.offer) return;
+  if (!before || !after || !after.offer) return;
+  // Calls reuse a deterministic room document, so a later call can replace an
+  // earlier offer. Compare SDP rather than requiring the previous offer to be absent.
+  if (before.offer && before.offer.sdp === after.offer.sdp) return;
   if (!['ringing', 'calling'].includes(after.status)) return;
   const callee = text(after.callee, 40);
   const caller = text(after.caller, 40);

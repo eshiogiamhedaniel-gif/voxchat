@@ -67,7 +67,7 @@ document.addEventListener('contextmenu',e=>{if(e.target.closest('.msg')||e.targe
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
 const tm=t=>t?.toDate?t.toDate().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
-let me='',other='',chatId='',unsub=null,unsubP=null,unsubChatMeta=null,sendMsg=null,rec=null,chunks=[],isGroup=false,groupName='',participants=[],online=false,selected=null,lastOwn=null,replyTo=null,contactProfile={};
+let pendingReelShare=new URLSearchParams(location.search).get('share')||'';let me='',other='',chatId='',unsub=null,unsubP=null,unsubChatMeta=null,sendMsg=null,rec=null,chunks=[],isGroup=false,groupName='',participants=[],online=false,selected=null,lastOwn=null,replyTo=null,contactProfile={};
 let deviceSessionUnsub=null,incomingCallsUnsub=null,shownCallAlerts=new Set();
 function callUrl(call){return 'call.html?to='+encodeURIComponent(call.caller)+'&incoming=1&type='+encodeURIComponent(call.type||'voice');}
 function showIncomingCall(call){
@@ -120,6 +120,8 @@ function list(){if(unsub)unsub();if(unsubP)unsubP();if(unsubChatMeta)unsubChatMe
 main.innerHTML=`<div class="top" id="topbar"><h1>VoxChat</h1><span class="icon" id="topcam">📷</span><span class="icon" id="dots">⋮</span></div>
 
 <div class="search" onclick="location.href='ai.html'">🔍 Ask VoxChat AI or Search</div>
+<div id="reelShareNotice" style="${pendingReelShare?'display:block':'display:none'};margin:10px 14px;padding:12px;border:1px solid #00a884;border-radius:12px;color:#d8eee7">Reel link ready. Open a conversation to prepare the message.</div>
+<div id="reelShareNotice" style="display:none;margin:10px 14px;padding:12px;border:1px solid #00a884;border-radius:12px;color:#d8eee7">Reel link ready to share. Open a conversation to prepare the message.</div>
 <div id="recent"><p class="muted">Your conversations will appear here. Syncing updates in the background…</p></div><div id="menu"></div><button class="fab" id="new">＋</button>`;
 
 const menu=h=>$('menu').innerHTML=h,close=`<button onclick="document.getElementById('menu').innerHTML=''">Close</button>`;
@@ -308,6 +310,7 @@ if(data.type==='text'&&(!data.text||!data.text.trim()))return;
 if(data.type==='text'&&data.text.length>5000)throw new Error('Message is too long. Maximum is 5,000 characters.');
 const chatSettings=(await getDoc(doc(db,'chats',chatId))).data()||{};const ttl=Number(chatSettings.disappearingSeconds)||0;await addDoc(collection(db,'chats',chatId,'messages'),{from:me,status:'sent',time:serverTimestamp(),...(ttl?{expiresAt:new Date(Date.now()+ttl*1000)}:{}),...(replyTo?{replyTo}:{}),...data});replyTo=null;const rp=$('replyPreview');if(rp)rp.remove();
 await setDoc(doc(db,'chats',chatId),{participants,lastFrom:me,lastText:data.text||(data.type==='audio'?'🎤 Voice message':data.type==='image'?'📷 Photo':data.type==='video'?'🎥 Video':'Attachment'),updated:serverTimestamp()},{merge:true})};
+if(pendingReelShare){inp.value='Check out this Reel: '+pendingReelShare;inp.focus();pendingReelShare='';const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete('share');history.replaceState({},'',cleanUrl.pathname+cleanUrl.search+cleanUrl.hash);}
 btn.onclick=async()=>{if(btn.dataset.busy==='1')return;const t=inp.value.trim();if(!t)return;btn.dataset.busy='1';btn.disabled=true;try{await sendMsg({type:'text',text:t});inp.value='';btn.textContent='➤'}catch(e){alert('Message not sent: '+(e.message||'Check your connection and try again.'))}finally{btn.dataset.busy='0';btn.disabled=false;inp.focus()}};
 voiceNoteBtn.onclick=async()=>{if(rec&&rec.state==='recording'){rec.stop();voiceNoteBtn.textContent='🎙️';return}if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){alert('Microphone unavailable. Allow microphone access in Chrome site settings.');return}try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];rec=new MediaRecorder(stream);rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};rec.onstop=async()=>{stream.getTracks().forEach(x=>x.stop());voiceNoteBtn.textContent='🎙️';const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});if(!blob.size)return alert('No voice was recorded. Try again.');if(blob.size>20*1024*1024)return alert('Voice note is too large');try{await uploadMedia(new File([blob],'voice-note.webm',{type:blob.type}),'audio')}catch(e){alert('Voice message failed: '+e.message)}};rec.start();voiceNoteBtn.textContent='■'}catch(e){alert('Microphone access failed: '+(e.message||'Allow microphone permission.'))}};
 inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();btn.click()}};if(unsub)unsub();

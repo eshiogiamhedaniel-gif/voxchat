@@ -505,6 +505,46 @@ service cloud.firestore {
       }
     }
 
+    // Public VoxChat Reels: authenticated members can view, but only the creator can edit/remove.
+    match /reels/{reelId} {
+      allow get, list: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid','creatorName','caption','overlay','audience','videoUrl','storagePath','likesCount','commentsCount','createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.creatorName is string && request.resource.data.creatorName.size() > 0 && request.resource.data.creatorName.size() <= 80
+        && request.resource.data.caption is string && request.resource.data.caption.size() <= 1500
+        && request.resource.data.overlay is string && request.resource.data.overlay.size() <= 100
+        && request.resource.data.audience in ['public','followers']
+        && request.resource.data.videoUrl is string && request.resource.data.videoUrl.size() <= 2048
+        && request.resource.data.storagePath is string
+        && request.resource.data.storagePath.matches('^videoMedia/' + request.auth.uid + '/.*')
+        && request.resource.data.likesCount == 0 && request.resource.data.commentsCount == 0;
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption','overlay','audience']);
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      match /likes/{userId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && userId == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid','createdAt'])
+          && request.resource.data.uid == request.auth.uid;
+        allow delete: if signedIn() && userId == request.auth.uid;
+        allow update: if false;
+      }
+      match /comments/{commentId} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['uid','creatorName','text','createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.creatorName is string && request.resource.data.creatorName.size() <= 80
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500;
+        allow update: if signedIn() && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text'])
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500;
+        allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      }
+    }
+
     match /reports/{reportId} {
       allow create: if signedIn();
       allow read, update, delete: if isAdmin();

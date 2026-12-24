@@ -277,7 +277,9 @@ exports.saveBusinessPage = onCall({region: REGION, enforceAppCheck: false}, asyn
   const d = request.data || {};
   const name = required(d.name, 'Business name', 80);
   const category = required(d.category, 'Category', 60);
-  const country = required(d.country, 'Country', 80);
+  const countries = (Array.isArray(d.countries) ? d.countries : (d.country ? [d.country] : [])).map(v => text(v, 100)).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).slice(0, 250);
+  if (!countries.length) throw new HttpsError('invalid-argument', 'Select at least one business country.');
+  const country = countries.length === 1 ? required(countries[0], 'Country', 80) : countries.length + ' countries selected';
   const about = text(d.about, 700);
   const contact = text(d.contact, 160);
   const imageUrl = (value, label) => { const url = text(value, 1000); if (url && !url.toLowerCase().startsWith('https://')) throw new HttpsError('invalid-argument', label + ' must be a public HTTPS image URL.'); return url; };
@@ -287,7 +289,7 @@ exports.saveBusinessPage = onCall({region: REGION, enforceAppCheck: false}, asyn
   const ref = db.doc('businessPages/' + safeId(uid));
   const existing = await ref.get();
   const record = {
-    ownerUid: uid, name, category, country, about, publicContact: contact,
+    ownerUid: uid, name, category, country, countries, about, publicContact: contact,
     profilePhoto, coverPhoto, productsServices,
     status: existing.exists && existing.data().status === 'published' ? 'published' : 'pending_review',
     updatedAt: FieldValue.serverTimestamp()

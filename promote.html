@@ -316,7 +316,7 @@ if(videoToBoost){
  <button type="button" class="btn alt" id="closeBoostPayment">Back to edit campaign</button></div>
 </div>
 <script>
-(function(){
+document.addEventListener('DOMContentLoaded',function(){
 'use strict';
 const $=id=>document.getElementById(id);
 const countryBox=$('countryList'),allToggle=$('allCountries');
@@ -377,6 +377,6 @@ $('closeBoostPayment')?.addEventListener('click',closeSummary);overlay?.addEvent
 $('continueBoostPayment')?.addEventListener('click',()=>{closeSummary();location.href='orders.html?tab=payments&source=boost';});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay?.style.display==='flex')closeSummary()});
 refreshMoney();
-})();
+});
 </script>
 </body></html>

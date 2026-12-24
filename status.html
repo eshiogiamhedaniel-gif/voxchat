@@ -49,6 +49,8 @@ main.innerHTML=`
 <button class="btn" id="post">Post status</button>
 <p id="msg" class="muted"></p></div>
 <div class="card"><h3>Recent updates</h3><div id="list">Loading...</div></div>`;
+const reelShareURL=new URLSearchParams(location.search).get('share')||'';
+if(reelShareURL){$('text').value='Check out this Reel: '+reelShareURL;$('count').textContent=$('text').value.length+'/280';$('msg').textContent='Reel link added. Review your status, then tap Post status when ready.';}
 $('text').oninput=()=>{$('count').textContent=$('text').value.length+'/280'};
 $('attach').onclick=()=>$('media').click();
 function previewSelected(){const f=$('media').files[0],box=$('mediaPreview');box.replaceChildren();if(!f){box.style.display='none';$('selected').textContent='Tap the button or this preview area to choose a picture or video from your phone gallery (up to 30 MB).';return;}const url=URL.createObjectURL(f),el=document.createElement(f.type.startsWith('video/')?'video':'img');el.src=url;if(el.tagName==='VIDEO'){el.controls=true;el.muted=true;el.playsInline=true;el.style.width='100%';el.style.maxHeight='300px';}else{el.alt='Selected status photo';el.style.width='100%';el.style.maxHeight='300px';el.style.objectFit='contain';}box.appendChild(el);box.style.display='flex';$('selected').textContent='Ready to post: '+f.name;} 

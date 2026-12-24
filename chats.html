@@ -81,8 +81,8 @@ function showIncomingCall(call){
 function watchIncomingCalls(){
  if(incomingCallsUnsub)incomingCallsUnsub();
  if(!me)return;
- incomingCallsUnsub=onSnapshot(query(collection(db,'calls'),where('callee','==',me),where('status','in',['calling','ringing'])),snap=>{
-  const active=snap.docs.find(d=>{const v=d.data()||{};return v.caller&&v.caller!==me});
+ incomingCallsUnsub=onSnapshot(query(collection(db,'calls'),where('callee','==',me)),snap=>{
+  const active=snap.docs.find(d=>{const v=d.data()||{};return v.caller&&v.caller!==me&&['calling','ringing'].includes(v.status)});
   const old=document.getElementById('voxIncomingCall');
   if(!active){if(old)old.remove();return;}
   const call={id:active.id,...active.data()};

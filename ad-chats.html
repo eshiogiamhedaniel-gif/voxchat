@@ -1,0 +1,382 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ads &amp; Promotion Messages · VoxChat</title><style>
+*{box-sizing:border-box;-webkit-touch-callout:default}body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial;user-select:text;-webkit-user-select:text}
+input{user-select:text}.top{position:sticky;top:0;background:#1f2c34;padding:14px;display:flex;align-items:center;gap:15px;z-index:5}
+.top h1{font-size:21px;margin:0;flex:1}.icon{font-size:19px;cursor:pointer}
+.search{margin:10px 14px;background:#1f2c34;border-radius:24px;padding:12px;color:#8696a0}
+.item{display:flex;gap:13px;padding:13px 16px}.item.selected{background:#005c4b}
+.av{width:50px;height:50px;border-radius:50%;background:#00a884;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.av.s{width:40px;height:40px;overflow:hidden}.av img{width:100%;height:100%;object-fit:cover;border-radius:50%}.name{font-size:17px}.last{color:#8696a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58vw}
+.time{margin-left:auto;color:#8696a0;font-size:12px}.fab{position:fixed;right:14px;bottom:82px;z-index:120;width:auto;min-width:64px;height:56px;padding:0 18px;border-radius:17px;border:0;background:#00a884;color:#fff;font-size:25px;font-weight:700;box-shadow:0 5px 18px #0008}
+.sheet{position:fixed;left:12px;right:12px;bottom:140px;background:#1f2c34;border-radius:16px;padding:10px;z-index:9;max-height:75vh;overflow:auto}
+.sheet.topmenu{bottom:auto;top:62px;left:auto;width:280px}.sheet button{width:100%;text-align:left;background:none;border:0;color:#fff;padding:15px;font-size:16px}
+.sheet .danger{color:#ff6b6b}.sheet h3{margin:10px 14px}.sheet p{margin:0 14px;color:#8696a0}
+.sheet input{width:calc(100% - 28px);margin:10px 14px;background:#0b141a;border:1px solid #fff3;border-radius:10px;color:#fff;padding:14px}
+.sheet .go{background:#00a884;text-align:center;font-weight:700;width:calc(100% - 28px);margin:4px 14px}
+.walls{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:12px}.wall{height:80px;border-radius:12px}
+#msgs{padding:14px 12px 92px;min-height:72vh;background-size:cover;background-position:center}.boot-loading{display:flex;align-items:center;justify-content:center;gap:10px;min-height:55vh;color:#9fb0bb}.boot-loading i{width:20px;height:20px;border:2px solid #ffffff30;border-top-color:#00a884;border-radius:50%;animation:voxspin .8s linear infinite}@keyframes voxspin{to{transform:rotate(360deg)}}
+.msg{max-width:82%;width:fit-content;padding:7px;border-radius:9px;margin:5px 0;background:#1f2c34;word-break:break-word}
+.me{margin-left:auto;background:#005c4b}.meta{text-align:right;color:#fff9;font-size:11px}.blue{color:#53bdeb}
+.sender{color:#00a884;font-size:12px;font-weight:700}.msg img,.msg video{max-width:250px;width:100%;border-radius:7px}.msg audio{width:210px}
+.bar{position:fixed;left:0;right:0;bottom:64px;display:flex;gap:6px;padding:7px;background:#0b141a}
+.box{flex:1;min-width:0;background:#1f2c34;border-radius:26px;display:flex;align-items:center;padding:0 10px;gap:8px}
+.box input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;padding:14px 0;font-size:16px}
+.send{width:46px;height:46px;border-radius:50%;border:0;background:#00a884;color:#fff;flex:none;font-size:18px}.chat-media-option{width:100%;border:0;border-radius:12px;padding:14px;background:#31434c;color:#fff;text-align:left;font-size:15px}.muted{color:#8696a0;padding:16px}
+.blockbar{background:#2a1215;color:#ffb3b3;padding:14px;text-align:center}
+.blockbar button{background:#c0392b;color:#fff;border:0;border-radius:8px;padding:10px 18px;margin-top:8px;font-weight:700}
+.status-head{display:flex;align-items:center;justify-content:space-between;padding:13px 16px 7px;background:#0b141a}
+.status-head h2{font-size:19px;margin:0}
+.status-strip{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:8px 14px 14px;background:#0b141a}
+.status-strip::-webkit-scrollbar{display:none}
+.story-card{position:relative;display:block;flex:0 0 124px;width:124px;height:190px;overflow:hidden;border-radius:17px;background:#1b292f;color:#fff;text-decoration:none}
+.story-card:before{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,#000b);z-index:1;pointer-events:none}
+.story-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.story-preview{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:13px 9px 34px;text-align:center;white-space:normal;overflow:hidden;overflow-wrap:anywhere;font-size:13px;line-height:1.35;background:linear-gradient(145deg,#263c45,#101a20)}
+.story-avatar-ring{position:absolute;z-index:2;top:10px;left:10px;width:48px;height:48px;padding:3px;border:3px solid #00d26a;border-radius:50%;background:#0b141a}
+.story-avatar{width:100%;height:100%;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#33464e;font-size:18px;font-weight:700}
+.story-avatar img{width:100%;height:100%;object-fit:cover}
+.story-name{position:absolute;z-index:2;left:10px;right:7px;bottom:10px;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.story-add{position:absolute;z-index:3;left:57px;top:55px;width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:50%;background:#00d26a;color:#07140d;font-size:27px;line-height:1}
+.story-card.own{background:#23313a}
+</style></head><body oncontextmenu="return false"><main id="main"><div class="top"><h1>VoxChat</h1></div><div class="muted">Your chats are ready.</div></main><script>
+(function(){
+ const main=document.getElementById('main');
+ function showBootError(message){
+  if(!main)return;
+  main.innerHTML='<div class="top"><h1>VoxChat</h1></div><section style="padding:22px;color:#e9edef"><h2>Chat screen could not start</h2><p style="color:#9fb0bb;line-height:1.5">VoxChat could not load its chat engine. This is a startup error, not a missing microphone button.</p><pre id="voxBootError" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#1f2c34;padding:12px;border-radius:10px;color:#ffb3b3;font-size:12px"></pre><button type="button" id="voxBootRetry" style="background:#00a884;color:white;border:0;border-radius:10px;padding:13px 18px;font-weight:bold">Reload VoxChat</button></section>';
+  const box=document.getElementById('voxBootError');if(box)box.textContent=String(message||'Unknown startup error').slice(0,700);
+  const btn=document.getElementById('voxBootRetry');if(btn)btn.onclick=()=>location.replace('chats.html?refresh='+Date.now());
+ }
+ window.addEventListener('error',e=>{if(e.target&&e.target.tagName==='SCRIPT')showBootError('Script failed to load: '+(e.target.src||'inline script'));else showBootError(e.message||'JavaScript error')},true);
+ window.addEventListener('unhandledrejection',e=>showBootError(e.reason?.message||e.reason||'Module startup rejected'));
+ setTimeout(()=>{if(main&&main.textContent.includes('Your chats are ready.'))showBootError('Chat engine did not start. Check network access to Firebase modules and reload.');},10000);
+})();
+</script>
+<input id="cam" type="file" accept="image/*" capture="environment" hidden><input id="videoCam" type="file" accept="video/*" capture="environment" hidden>
+<input id="file" type="file" accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip" hidden><input id="gallery" type="file" accept="image/*,video/*" multiple hidden>
+<input id="wallfile" type="file" accept="image/*" hidden>
+<script type="module">
+import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import{getAuth,onAuthStateChanged,signOut}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getFirestore,enableIndexedDbPersistence,collection,doc,setDoc,addDoc,updateDoc,deleteDoc,getDoc,getDocs,query,where,onSnapshot,orderBy,serverTimestamp,arrayRemove,arrayUnion}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import{getStorage,ref as storageRef,uploadBytes,getDownloadURL}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
+const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',storageBucket:'voxchat-813d2.firebasestorage.app',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
+const auth=getAuth(app),db=getFirestore(app),storage=getStorage(app),main=document.getElementById('main'),$=i=>document.getElementById(i);
+// Keep chats and messages on this device so the inbox can render from cache immediately.
+enableIndexedDbPersistence(db).catch(e=>console.warn('Offline cache is unavailable in this browser/tab:',e.code||e.message));
+document.addEventListener('contextmenu',e=>{if(e.target.closest('.msg')||e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;});
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice(1):d};
+const tm=t=>t?.toDate?t.toDate().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
+let me='',other='',chatId='',unsub=null,unsubP=null,unsubChatMeta=null,sendMsg=null,rec=null,chunks=[],isGroup=false,groupName='',participants=[],online=false,selected=null,lastOwn=null,replyTo=null,contactProfile={};
+let deviceSessionUnsub=null;
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}},save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const contactBook=load('vox_contacts').filter(x=>x&&typeof x==='object');
+function contactFor(number){const n=clean(number||'');return contactBook.find(x=>clean(x.number||'')===n)||null}
+function saveContact(item){const n=clean(item?.number||'');if(n.length<10||n===me)return false;const old=contactBook.findIndex(x=>clean(x.number||'')===n);const next={number:n,name:String(item?.name||'').trim().slice(0,80),photo:typeof item?.photo==='string'?item.photo:''};if(old>=0)contactBook[old]={...contactBook[old],...next};else contactBook.push(next);save('vox_contacts',contactBook);return true}
+async function pickDeviceContact(){if(!('contacts'in navigator)||!navigator.contacts?.select){alert('Contact picking is not supported in this browser. Use Chrome on Android or enter the number manually.');return}try{const chosen=await navigator.contacts.select(['name','tel','icon'],{multiple:false});if(!chosen?.length)return;const c=chosen[0],number=(c.tel||[]).map(clean).find(n=>n.length>=10&&n!==me);if(!number)return alert('This contact has no valid phone number.');let photo='';const icon=c.icon?.[0];if(icon instanceof Blob&&icon.size<=1024*1024){photo=await new Promise(resolve=>{const fr=new FileReader();fr.onload=()=>resolve(String(fr.result||''));fr.onerror=()=>resolve('');fr.readAsDataURL(icon)})}saveContact({number,name:(c.name||[])[0]||'',photo});const num=$('num'),hint=$('contactHint');if(num)num.value=number;if(hint)hint.textContent='Saved '+((c.name||[])[0]||'contact')+' on this device.'}catch(e){if(e.name!=='AbortError')alert('Could not read that contact: '+e.message)}}
+let pinned=load('vox_pinned'),muted=load('vox_muted'),archived=load('vox_archived'),favs=load('vox_favs'),locked=load('vox_locked'),blocked=load('vox_blocked');
+function presence(on){if(me)setDoc(doc(db,'users',me),{online:on,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})}
+async function verifyDevicePin(){const saved=localStorage.getItem('vox_device_pin_hash');if(!saved){alert('Set a 6-digit Device PIN in Settings first.');return false}const pin=prompt('Enter your 6-digit device PIN to open this locked chat:');if(pin===null)return false;const bytes=new TextEncoder().encode(pin);const digest=await crypto.subtle.digest('SHA-256',bytes);const hash=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('');if(hash!==saved){alert('Incorrect device PIN.');return false}return true}
+setInterval(()=>{if(!document.hidden)presence(true)},20000);
+async function uploadMedia(file,kind){if(!file||!sendMsg)return;if(file.size>100*1024*1024)return alert('This file is over 100MB. Choose a smaller file for now.');const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(0,100)||'attachment';const path='chatMedia/'+chatId+'/'+Date.now()+'_'+safeName;const target=storageRef(storage,path);try{await uploadBytes(target,file,{contentType:file.type||'application/octet-stream'});const url=await getDownloadURL(target);const viewOnce=(kind==='image'||kind==='video')&&confirm('Send this media as View Once? OK = view once, Cancel = normal media.');await sendMsg({type:kind,media:url,fileName:file.name,fileSize:file.size,mimeType:file.type||'application/octet-stream',...(viewOnce?{viewOnce:true}:{}),text:kind==='image'?'📷 Photo':kind==='video'?'🎥 Video':kind==='audio'?'🎤 Voice message':'📎 '+file.name})}catch(e){const code=e.code||'';if(code==='storage/quota-exceeded')throw new Error('Firebase blocked this upload because Cloud Storage requires the Blaze plan. On Spark, chat photos, videos, voice notes and files cannot upload.');if(code==='storage/unknown'||code==='storage/bucket-not-found')throw new Error('VoxChat could not reach its Firebase Storage bucket. If this project is on Spark, Storage is blocked until the project is linked to Blaze; otherwise check the bucket name and published Storage rules.');if(code==='storage/unauthorized')throw new Error('Firebase Storage rules denied this upload. Confirm you are signed in and publish the latest storage.rules.');if(code==='storage/retry-limit-exceeded'||code==='storage/canceled')throw new Error('Upload was interrupted. Check your internet connection and try again.');throw new Error((code?code+': ':'')+(e.message||'Upload failed'))}}
+async function handleFile(f){if(!f||!sendMsg)return;try{const kind=f.type.startsWith('image/')?'image':f.type.startsWith('video/')?'video':'document';await uploadMedia(f,kind)}catch(e){alert('Upload failed: '+(e.message||'Check your connection and Firebase Storage rules.'))}}
+async function handleGallery(files){if(!files||!files.length||!sendMsg)return;for(const f of Array.from(files)){await handleFile(f)} }
+function sendLocation(){if(!navigator.geolocation)return alert('Location is not supported on this device.');navigator.geolocation.getCurrentPosition(async p=>{try{await sendMsg({type:'location',latitude:p.coords.latitude,longitude:p.coords.longitude,text:'📍 Shared location'})}catch(e){alert('Could not share location: '+e.message)}},()=>alert('Allow location access to share your location.'),{enableHighAccuracy:true,timeout:12000,maximumAge:30000})}
+$('cam').onchange=e=>{handleFile(e.target.files[0]);e.target.value=''};$('videoCam').onchange=e=>{handleFile(e.target.files[0]);e.target.value=''};$('file').onchange=e=>{handleFile(e.target.files[0]);e.target.value=''};$('gallery').onchange=e=>{handleGallery(e.target.files);e.target.value=''};
+function applyWall(el){const w=localStorage.getItem('vox_wallpaper')||'';if(!w)return;
+if(w.startsWith('gradient:'))el.style.background=w.slice(9);else{el.style.backgroundImage='url("'+w+'")';el.style.backgroundSize='cover'}}
+function setWall(v){localStorage.setItem('vox_wallpaper',v);alert('Wallpaper don set ✅')}
+$('wallfile').onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.src=URL.createObjectURL(f);
+i.onload=()=>{const s=Math.min(1,900/i.width),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);setWall(c.toDataURL('image/jpeg',.7))}};
+async function editMessage(m){if(!m)return alert('Send message first, then edit am');
+const t=prompt('✏️ Edit your message:',m.text);if(!t||!t.trim()||t.trim()==m.text)return;
+await updateDoc(doc(db,'chats',chatId,'messages',m.id),{text:t.trim(),edited:true});
+await setDoc(doc(db,'chats',chatId),{lastText:t.trim(),updated:serverTimestamp()},{merge:true});alert('Edited ✅')}
+function list(){if(unsub)unsub();if(unsubP)unsubP();if(unsubChatMeta)unsubChatMeta();selected=null;sendMsg=null;presence(true);
+main.innerHTML=`<div class="top" id="topbar"><h1>Ads &amp; Promotion</h1><a class="icon" href="ad-inbox.html" style="color:#fff;text-decoration:none">📣</a><span class="icon" id="dots">⋮</span></div>
+
+<div class="search" onclick="location.href='ad-inbox.html'">📣 Promotion conversations · separate from personal chats</div>
+<div id="recent"><p class="muted">Your conversations will appear here. Syncing updates in the background…</p></div><div id="menu"></div><button class="fab" id="new">＋</button>`;
+
+const menu=h=>$('menu').innerHTML=h,close=`<button onclick="document.getElementById('menu').innerHTML=''">Close</button>`;
+function showMenu(){menu(`<div class="sheet"><button id="mchat">💬 Add new chat</button><button id="mgroup">👥 Create group</button>${close}</div>`);
+$('mchat').onclick=()=>showNew(false);$('mgroup').onclick=showGroup}
+async function showDots(){let isAdmin=false;try{
+ const adminSnap=await getDoc(doc(db,'users',me));
+ const uidSnap=await getDoc(doc(db,'users',auth.currentUser.uid));
+ isAdmin=(adminSnap.exists()&&adminSnap.data().isAdmin===true)||(uidSnap.exists()&&uidSnap.data().isAdmin===true);
+ if(!isAdmin){const matches=await getDocs(query(collection(db,'users'),where('uid','==',auth.currentUser.uid)));isAdmin=matches.docs.some(d=>d.data().isAdmin===true)}
+ }catch(e){console.error('Admin permission check failed:',e)}
+ menu(`<div class="sheet topmenu"><button id="dgroup">👥 New group</button>
+<button id="dbroadcast">📣 New broadcast</button><button id="dlinked">🔗 Linked devices</button>
+<button id="dstarred">⭐ Starred messages</button><button onclick="location.href='translate.html'">🌐 Translate</button><button id="dreadall">✓✓ Read all</button><button id="devents">📅 Events</button>
+<button onclick="location.href='community.html'">👥 New community</button><button id="dwall">🖼️ Wallpaper</button>
+<button id="darch">Archived (${archived.length})</button><button id="dblock">🚫 Blocked (${blocked.length})</button>
+${isAdmin?'<button id="dadmin">🛡️ Admin Dashboard</button>':''}<button id="dout">Log out</button></div>`);
+ const adminButton=$('dadmin');if(adminButton)adminButton.onclick=()=>location.href='admin.html';
+ $('dgroup').onclick=showGroup;$('dwall').onclick=showWall;
+ $('dbroadcast').onclick=()=>{menu(`<div class="sheet"><h3>📣 New broadcast</h3><p>Send the same message privately to multiple VoxChat numbers.</p><input id="bnums" placeholder="Numbers separated by commas"><input id="btext" placeholder="Write your broadcast message"><button class="go" id="bsend">Send broadcast</button>${close}</div>`);$('bsend').onclick=async()=>{const nums=[...new Set(($('bnums').value||'').split(',').map(clean).filter(n=>n.length>=10&&n!==me))],msg=$('btext').value.trim();if(!nums.length)return alert('Enter at least one valid phone number.');if(!msg)return alert('Write a message first.');const btn=$('bsend');btn.disabled=true;btn.textContent='Sending…';let sent=0,failed=[];for(const n of nums){try{const id=[me,n].sort().join('_');await setDoc(doc(db,'chats',id),{participants:[me,n],lastFrom:me,lastText:msg,updated:serverTimestamp()},{merge:true});await addDoc(collection(db,'chats',id,'messages'),{from:me,text:msg,type:'text',status:'sent',time:serverTimestamp(),broadcast:true});sent++}catch(e){failed.push(n)}}menu('');alert('Broadcast sent to '+sent+' contact(s).'+(failed.length?' Failed: '+failed.join(', '):''));}};
+ $('dlinked').onclick=()=>location.href='settings.html#linked-devices';
+ $('dstarred').onclick=showStarred;
+ $('dreadall').onclick=async()=>{if(!confirm('Mark all messages in your chats as read?'))return;let count=0;try{const cs=await getDocs(query(collection(db,'chats'),where('participants','array-contains',me)));for(const c of cs.docs){const ms=await getDocs(collection(db,'chats',c.id,'messages'));for(const m of ms.docs){const v=m.data();if(v.from!==me&&v.status!=='read'&&!(v.hiddenFor||[]).includes(me)){await updateDoc(m.ref,{status:'read'});count++}}}menu('');alert('All chats marked as read. '+count+' message(s) updated.')}catch(e){alert('Could not mark all messages as read: '+e.message)}};
+ $('devents').onclick=()=>location.href='events.html';
+ $('darch').onclick=()=>{archived=[];save('vox_archived',archived);list()};
+$('dblock').onclick=()=>{if(!blocked.length)return alert('No blocked contact');
+if(confirm('Blocked:\n'+blocked.map(n=>'+'+n).join('\n')+'\nUnblock all?')){blocked=[];save('vox_blocked',blocked);list()}};
+$('dset').onclick=()=>location.href='settings.html';
+$('dout').onclick=async()=>{if(confirm('Log out?')){localStorage.removeItem('voxuid');localStorage.removeItem('voxnumber');localStorage.removeItem('voxname');await signOut(auth);location.href='index.html'}}}
+async function showStarred(){
+ menu('<div class="sheet"><h3>⭐ Starred messages</h3><p>Loading…</p><button id="starClose">Close</button></div>');
+ $('starClose').onclick=()=>menu('');
+ try{
+  const cs=await getDocs(query(collection(db,'chats'),where('participants','array-contains',me))),rows=[];
+  for(const c of cs.docs){const ms=await getDocs(collection(db,'chats',c.id,'messages'));ms.forEach(m=>{const v=m.data();if((v.starredBy||[]).includes(me)&&!(v.hiddenFor||[]).includes(me))rows.push({chat:c.id,id:m.id,...v})})}
+  rows.sort((a,b)=>(b.time?.seconds||0)-(a.time?.seconds||0));
+  const box=$('menu');box.innerHTML='<div class="sheet"><h3>⭐ Starred messages</h3>'+(rows.length?rows.map((m,i)=>'<button data-star="'+i+'" style="white-space:normal;border-bottom:1px solid #ffffff18"><b>+'+esc(m.from||'')+'</b><br>'+esc(m.text||m.fileName||'Attachment')+'</button>').join(''):'<p>No starred messages yet. Long-press a message and choose Star.</p>')+'<button id="starClose">Close</button></div>';
+  rows.forEach((m,i)=>{const b=box.querySelector('[data-star="'+i+'"]');if(b)b.onclick=async()=>{chatId=m.chat;const chatSnap=await getDoc(doc(db,'chats',chatId)),chatData=chatSnap.exists()?chatSnap.data():{};isGroup=!!chatData.isGroup;groupName=chatData.name||'Group';participants=chatData.participants||[me];other=isGroup?'':participants.find(x=>x!==me)||'';menu('');openChat();}});
+  $('starClose').onclick=()=>menu('');
+ }catch(e){menu('<div class="sheet"><h3>Starred messages</h3><p>Could not load: '+esc(e.message)+'</p><button id="starClose">Close</button></div>');$('starClose').onclick=()=>menu('')}
+}
+function showWall(){const g=['linear-gradient(160deg,#0b141a,#005c4b)','linear-gradient(160deg,#1a0533,#7047ff)','linear-gradient(160deg,#330505,#e53935)','linear-gradient(160deg,#001f3f,#0074d9)','linear-gradient(160deg,#3a2a00,#ff851b)','linear-gradient(160deg,#052e16,#00a884)','linear-gradient(160deg,#2b0a2e,#e91e63)','linear-gradient(160deg,#111,#444)'];
+menu(`<div class="sheet"><h3>🖼️ Wallpaper</h3><div class="walls">${g.map((x,i)=>`<div class="wall" data-i="${i}" style="background:${x}"></div>`).join('')}</div>
+<input id="aip" placeholder="AI wallpaper e.g. Lagos beach"><button class="go" id="aiw">🤖 Create AI wallpaper</button>
+<button id="myw">📷 Use my picture</button><button id="now">Remove wallpaper</button>${close}</div>`);
+document.querySelectorAll('.wall').forEach(el=>el.onclick=()=>setWall('gradient:'+g[el.dataset.i]));
+$('aiw').onclick=()=>{const p=$('aip').value.trim();if(p)setWall('https://image.pollinations.ai/prompt/'+encodeURIComponent(p+', wallpaper, no text')+'?width=720&height=1280&seed='+Date.now())};
+$('myw').onclick=()=>$('wallfile').click();$('now').onclick=()=>localStorage.removeItem('vox_wallpaper')}
+
+function showNew(camera){menu(`<div class="sheet"><h3>Add new chat</h3><button class="go" id="pickContact">👤 Choose from phone contacts</button><p id="contactHint" style="color:#9fb0bb;padding:8px 14px"></p><input id="num" type="tel" placeholder="0803..."><button class="go" id="start">Start chat</button></div>`);
+$('pickContact').onclick=pickDeviceContact;
+$('start').onclick=async()=>{other=clean($('num').value);if(other.length<10||other==me)return alert('Enter correct number');
+isGroup=false;participants=[me,other];chatId=[me,other].sort().join('_');menu('');await openChat();if(camera)$('cam').click()}}
+function showGroup(){menu(`<div class="sheet"><h3>Create group</h3><input id="gname" placeholder="Group name">
+<input id="gnums" placeholder="Members, comma separate"><button class="go" id="gstart">Create group</button></div>`);
+$('gstart').onclick=async()=>{const name=$('gname').value.trim();if(!name)return alert('Write group name');
+const mem=[...new Set($('gnums').value.split(',').map(clean).filter(n=>n.length>=10&&n!=me))];
+if(!mem.length)return alert('Add correct number');
+isGroup=true;groupName=name;participants=[me,...mem];chatId='group_'+Date.now();menu('');
+await setDoc(doc(db,'chats',chatId),{isGroup:true,name,participants,lastText:'Group created',lastFrom:me,updated:serverTimestamp()});openChat()}}
+$('new').onclick=showMenu;$('dots').onclick=showDots;$('topcam').onclick=()=>showNew(true);
+function selectMode(c,div){selected=c;div.classList.add('selected');if(navigator.vibrate)navigator.vibrate(40);
+$('topbar').innerHTML=`<span class="icon" id="sb">←</span><h1>1</h1><span class="icon" id="spin">📌</span><span class="icon" id="sdel">🗑️</span><span class="icon" id="smute">🔕</span><span class="icon" id="sarch">🗄️</span><span class="icon" id="sdots">⋮</span>`;
+$('sb').onclick=list;
+$('spin').onclick=()=>{pinned=pinned.includes(c.id)?pinned.filter(x=>x!=c.id):[c.id,...pinned];save('vox_pinned',pinned);list()};
+$('sdel').onclick=async()=>{if(confirm('Delete chat?')){await deleteDoc(doc(db,'chats',c.id));list()}};
+$('smute').onclick=()=>{muted=muted.includes(c.id)?muted.filter(x=>x!=c.id):[...muted,c.id];save('vox_muted',muted);list()};
+$('sarch').onclick=()=>{if(!archived.includes(c.id))archived.push(c.id);save('vox_archived',archived);list()};
+$('sdots').onclick=()=>{menu(`<div class="sheet topmenu">
+${c.isGroup?'<button id="xleave">Leave group</button>':''}
+<button id="xinfo">${c.isGroup?'Group info':'View contact'}</button><button id="xread">Mark as read</button>
+<button id="xlock">${locked.includes(c.id)?'Unlock chat':'Lock chat'}</button>
+<button id="xfav">${favs.includes(c.id)?'Remove from Favorites':'Add to Favorites'}</button>
+<button id="xwall">🖼️ Wallpaper</button><button id="xclear">Clear chat</button>
+${!c.isGroup?'<button class="danger" id="xblock">🚫 Block / Report</button>':''}</div>`);
+const lv=$('xleave');if(lv)lv.onclick=async()=>{if(confirm('Leave group?')){await updateDoc(doc(db,'chats',c.id),{participants:arrayRemove(me)});list()}};
+$('xinfo').onclick=async()=>{if(c.isGroup)return alert(c.name+'\n'+(c.participants||[]).join(', '));try{const snap=await getDoc(doc(db,'users',c.other));if(!snap.exists())return alert('Contact profile is unavailable.');const p=snap.data()||{},privacy=p.privacy||{},name=p.name||('+'+c.other),about=privacy.about==='Nobody'?'About hidden by this contact':(p.about||'No About added'),photo=privacy.photo==='Nobody'?'Profile photo hidden by this contact':(p.photoURL||p.avatarUrl?'Profile photo available':'No profile photo');alert(name+'\n+'+c.other+'\n\nAbout: '+about+'\n'+photo);}catch(e){alert('Could not load contact profile: '+e.message)}};
+$('xread').onclick=list;
+$('xlock').onclick=()=>{locked=locked.includes(c.id)?locked.filter(x=>x!=c.id):[...locked,c.id];save('vox_locked',locked);list()};
+$('xfav').onclick=()=>{favs=favs.includes(c.id)?favs.filter(x=>x!=c.id):[...favs,c.id];save('vox_favs',favs);list()};
+$('xwall').onclick=showWall;
+$('xclear').onclick=async()=>{if(!confirm('Clear messages?'))return;
+const s=await getDocs(collection(db,'chats',c.id,'messages'));for(const d of s.docs)await deleteDoc(d.ref);list()};
+const xb=$('xblock');if(xb)xb.onclick=()=>{other=c.other;chatId=c.id;isGroup=false;participants=c.participants||[me,other];openChat(true)}}}
+unsub=onSnapshot(query(collection(db,'chats'),where('participants','array-contains',me)),s=>{
+let chats=[];s.forEach(d=>{const c={id:d.id,...d.data()};if(c.adLead!==true)return;c.other=(c.participants||[]).find(p=>p!=me)||'';chats.push(c)});
+chats=chats.filter(c=>!archived.includes(c.id)).sort((a,b)=>(pinned.includes(b.id)-pinned.includes(a.id))||((b.updated?.seconds||0)-(a.updated?.seconds||0)));
+const box=$('recent');if(!box)return;box.innerHTML=chats.length?'':'<p class="muted">No chat yet. Tap +</p>';
+chats.forEach(c=>{const div=document.createElement('div');div.className='item';
+const savedContact=c.isGroup?null:contactFor(c.other),fallback=c.isGroup?'👥':(savedContact?.name||'+'+c.other);
+div.innerHTML=`<div class="av">${savedContact?.photo?'<img alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%" src="'+esc(savedContact.photo)+'">':(c.isGroup?'👥':esc((savedContact?.name||c.other).slice(0,2).toUpperCase()))}</div><div style="min-width:0;flex:1"><div class="name">${esc(c.isGroup?c.name:fallback)}${pinned.includes(c.id)?' 📌':''}${muted.includes(c.id)?' 🔕':''}${blocked.includes(c.other)?' 🚫':''}</div>${!c.isGroup?`<div class="phone-number" style="font-size:12px;color:#9fb0bb;margin-top:3px">+${esc(c.other)}</div>`:''}<div class="last">${esc(c.lastText||'Tap to open')}</div></div><div class="time">${tm(c.updated)}</div>`;
+if(!c.isGroup)getDoc(doc(db,'users',c.other)).then(ps=>{if(!ps.exists())return;const p=ps.data()||{},privacy=p.privacy||{},name=p.name||savedContact?.name||fallback,nameEl=div.querySelector('.name'),av=div.querySelector('.av');if(nameEl)nameEl.textContent=name+(pinned.includes(c.id)?' 📌':'')+(muted.includes(c.id)?' 🔕':'')+(blocked.includes(c.other)?' 🚫':'');const phoneEl=div.querySelector('.phone-number');if(phoneEl)phoneEl.textContent='+'+c.other;if(av&&privacy.photo!=='Nobody'&&(p.photoURL||p.avatarUrl))av.innerHTML='<img alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%" src="'+esc(p.photoURL||p.avatarUrl)+'">';}).catch(()=>{});
+let timer,long=false;
+div.onpointerdown=e=>{e.preventDefault();long=false;timer=setTimeout(()=>{long=true;selectMode(c,div)},450)};
+div.onpointerup=div.onpointerleave=()=>clearTimeout(timer);
+div.onclick=async()=>{if(long||selected)return;
+if(locked.includes(c.id)&&!(await verifyDevicePin()))return;
+chatId=c.id;isGroup=!!c.isGroup;groupName=c.name||'';participants=c.participants||[];other=c.other;openChat()};
+box.appendChild(div)})},e=>{const b=$('recent');if(b)b.innerHTML='<p class="muted">Error: '+esc(e.message)+'</p>'})}
+function showMessageActions(m){
+ const menuEl=$('menu'); if(!menuEl)return;
+ menuEl.innerHTML='<div class="sheet"><h3>Message options</h3><button id="maTranslate">🌐 Translate message</button><button id="maCopy">📋 Copy text</button><button id="maSelect">☑ Select all chat text</button><button id="maReply">↩ Reply</button><button id="maForward">↪ Forward</button><button id="maReact">😊 React</button><button id="maStar">☆ Star / unstar</button><button id="maPin">📌 Pin / unpin</button>'+'<button class="danger" id="maDeleteMe">🗑 Delete for me</button>'+(m.from===me?'<button id="maEdit">✏️ Edit</button><button class="danger" id="maDelete">🗑 Delete for everyone</button>':'')+'<button id="maClose">Close</button></div>';
+ $('maClose').onclick=()=>menuEl.innerHTML='';
+ $('maTranslate').onclick=async()=>{const lang=prompt('Translate into which language?','English');if(!lang)return;const key=localStorage.getItem('vox_gemini_key');if(!key){alert('Set your Gemini API key in VoxChat AI first.');menuEl.innerHTML='';return;}const btn=$('maTranslate');btn.disabled=true;btn.textContent='Translating…';try{const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:'Identify the source language, then translate the message into '+lang+'. Preserve meaning, names and tone. If the source language is uncertain or is a poorly documented local language (including Okpella), do not guess or invent meanings; say the language/meaning could not be verified. Return concise plain text with source language and translation. Message: '+(m.text||'')}]}],generationConfig:{temperature:0.1,maxOutputTokens:512}})});const data=await res.json();if(!res.ok)throw new Error(data.error?.message||'Translation failed');const translated=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'No translation returned.';menuEl.innerHTML='<div class="sheet"><h3>🌐 Translation</h3><p style="white-space:pre-wrap">'+esc(translated)+'</p><button id="maClose">Close</button></div>';$('maClose').onclick=()=>menuEl.innerHTML='';}catch(e){alert('Translation failed: '+e.message);menuEl.innerHTML=''}};
+ $('maCopy').onclick=async()=>{try{await navigator.clipboard.writeText(m.text||m.fileName||m.media||'');alert('Copied.')}catch(e){prompt('Copy this message:',m.text||m.fileName||m.media||'')}menuEl.innerHTML=''};
+ $('maSelect').onclick=()=>{menuEl.innerHTML='';const range=document.createRange();range.selectNodeContents($('msgs'));const sel=getSelection();sel.removeAllRanges();sel.addRange(range)};
+ $('maReply').onclick=()=>{replyTo={id:m.id,from:m.from,text:m.text||m.fileName||'Attachment'};menuEl.innerHTML='';let old=$('replyPreview');if(old)old.remove();let p=document.createElement('div');p.id='replyPreview';p.style.cssText='position:fixed;bottom:122px;left:8px;right:8px;background:#263943;padding:10px;border-left:3px solid #00a884;border-radius:8px;z-index:8';p.textContent='Replying to +'+m.from+': '+(m.text||m.fileName||'Attachment');let x=document.createElement('button');x.textContent='×';x.style.cssText='float:right;background:none;border:0;color:white';x.onclick=()=>{replyTo=null;p.remove()};p.appendChild(x);document.body.appendChild(p);$('text').focus()};
+ $('maForward').onclick=async()=>{let raw=prompt('Forward to phone number:');if(!raw)return;let n=clean(raw);if(n.length<10)return alert('Invalid number');let id=[me,n].sort().join('_');try{await setDoc(doc(db,'chats',id),{participants:[me,n]},{merge:true});let data={from:me,status:'sent',time:serverTimestamp(),type:m.type||'text',text:m.text||'Forwarded message',forwarded:true};['media','fileName','fileSize','mimeType','latitude','longitude'].forEach(k=>{if(m[k]!==undefined)data[k]=m[k]});await addDoc(collection(db,'chats',id,'messages'),data);await setDoc(doc(db,'chats',id),{participants:[me,n],lastFrom:me,lastText:'↪ Forwarded message',updated:serverTimestamp()},{merge:true});menuEl.innerHTML='';alert('Message forwarded')}catch(e){alert('Forward failed: '+e.message)}};
+ $('maReact').onclick=async()=>{let emoji=prompt('Choose one emoji reaction:','❤️');if(!emoji)return;try{let users=m.reactions?.[emoji]||[];await updateDoc(doc(db,'chats',chatId,'messages',m.id),{['reactions.'+emoji]:users.includes(me)?arrayRemove(me):arrayUnion(me)});menuEl.innerHTML=''}catch(e){alert('Reaction failed: '+e.message)}};
+ $('maStar').onclick=async()=>{try{let users=m.starredBy||[];await updateDoc(doc(db,'chats',chatId,'messages',m.id),{starredBy:users.includes(me)?arrayRemove(me):arrayUnion(me)});menuEl.innerHTML=''}catch(e){alert('Star failed: '+e.message)}};
+ $('maPin').onclick=async()=>{try{await updateDoc(doc(db,'chats',chatId,'messages',m.id),{pinned:!m.pinned});await setDoc(doc(db,'chats',chatId),{pinnedMessage:m.pinned?null:{id:m.id,text:m.text||m.fileName||'Attachment',from:m.from}},{merge:true});menuEl.innerHTML=''}catch(e){alert('Pin failed: '+e.message)}};
+ const edit=$('maEdit');if(edit)edit.onclick=()=>{menuEl.innerHTML='';editMessage(m)};
+ const delMe=$('maDeleteMe');if(delMe)delMe.onclick=async()=>{if(!confirm('Delete this message only from your chat?'))return;try{await updateDoc(doc(db,'chats',chatId,'messages',m.id),{hiddenFor:arrayUnion(me)});menuEl.innerHTML=''}catch(e){alert('Delete failed: '+e.message)}};
+ const del=$('maDelete');if(del)del.onclick=async()=>{if(!confirm('Delete this message for everyone?'))return;try{await updateDoc(doc(db,'chats',chatId,'messages',m.id),{deleted:true,text:'This message was deleted',media:null,fileName:null});menuEl.innerHTML=''}catch(e){alert('Delete failed: '+e.message)}};
+}
+async function openChat(openBlock){lastOwn=null;
+if(!isGroup)await setDoc(doc(db,'chats',chatId),{participants:[me,other],updated:serverTimestamp()},{merge:true});
+main.innerHTML=`<div class="top"><span class="icon" id="back">←</span><div class="av s" id="contactAvatar">${isGroup?'👥':esc(other.slice(-2))}</div>
+<div style="flex:1;min-width:0"><div class="name" id="contactName">${esc(isGroup?groupName:'+'+other)}</div><div id="pres" style="color:#8696a0;font-size:12px">${isGroup?participants.length+' members':'...'}</div></div>
+<span class="icon" id="editbtn">✏️</span><span class="icon" onclick="location.href='call.html?to=${encodeURIComponent(other)}&type=video'">📹</span>
+<span class="icon" onclick="location.href='call.html?to=${encodeURIComponent(other)}&type=voice'">📞</span><span class="icon" id="cdots">⋮</span></div>
+<div id="menu"></div><div id="blockbar"></div><div id="msgs">Loading...</div>
+<div class="bar"><div class="box"><span>😊</span><input id="text" placeholder="Message">
+<span class="icon" id="attach" title="Attach a file">📎</span><span class="icon" id="galleryBtn" title="Choose photos or videos from phone">🖼️</span><span class="icon" id="location">📍</span><span class="icon" id="camera" title="Take a picture or record a video">📷</span></div><button class="send" id="voiceNote" type="button" title="Record voice message">🎙️</button><button class="send" id="send" type="button" title="Send message">➤</button></div><div id="chatMediaChooser" style="display:none;position:fixed;inset:0;z-index:10040;background:#000b;align-items:flex-end;justify-content:center;padding:12px"><div style="width:100%;max-width:520px;background:#1f2c34;border-radius:18px;padding:16px;display:grid;gap:10px"><b>Share photos and videos</b><button class="chat-media-option" id="chatTakePhoto">📷 Take a picture</button><button class="chat-media-option" id="chatRecordVideo">🎥 Record a video</button><button class="chat-media-option" id="chatChooseGallery">🖼️ Choose from gallery</button><button class="chat-media-option" id="chatCloseChooser">Cancel</button></div></div>`;
+applyWall($('msgs'));$('back').onclick=list;
+const mediaSheet=$('chatMediaChooser');
+$('camera').onclick=()=>{mediaSheet.style.display='flex'};
+$('chatCloseChooser').onclick=()=>mediaSheet.style.display='none';
+mediaSheet.addEventListener('click',e=>{if(e.target===mediaSheet)mediaSheet.style.display='none'});
+$('chatTakePhoto').onclick=()=>{mediaSheet.style.display='none';$('cam').click()};
+$('chatRecordVideo').onclick=()=>{mediaSheet.style.display='none';$('videoCam').click()};
+$('chatChooseGallery').onclick=()=>{mediaSheet.style.display='none';$('gallery').click()};
+$('galleryBtn').onclick=()=>$('gallery').click();$('location').onclick=sendLocation;
+$('attach').onclick=()=>$('file').click();$('editbtn').onclick=()=>editMessage(lastOwn);
+function showBlockBar(){const b=$('blockbar');if(!b)return;
+if(!isGroup&&blocked.includes(other)){b.innerHTML=`<div class="blockbar">🚫 You blocked +${esc(other)}<br><button id="unblock">Unblock</button></div>`;
+$('unblock').onclick=()=>{blocked=blocked.filter(x=>x!=other);save('vox_blocked',blocked);showBlockBar()}}
+else b.innerHTML=''}
+showBlockBar();
+if(unsubChatMeta)unsubChatMeta();
+unsubChatMeta=onSnapshot(doc(db,'chats',chatId),snap=>{const d=snap.data()||{},el=$('pres');if(!el)return;const typing=!!d.typingBy&&d.typingBy!==me&&Date.now()-Number(d.typingAt||0)<5000;if(typing){el.textContent=isGroup?'A member is typing…':'typing…';}else if(isGroup){el.textContent=(d.participants||participants).length+' members';}else{el.textContent=blocked.includes(other)?'blocked':online?'online':(contactProfile.privacy?.lastSeen||'Everyone')==='Nobody'?'':contactProfile.lastSeen?'last seen '+tm(contactProfile.lastSeen):'offline';}});
+function doBlock(reason){if(!blocked.includes(other))blocked.push(other);save('vox_blocked',blocked);
+$('menu').innerHTML='';showBlockBar();alert('🚫 Blocked'+(reason?'\nReason: '+reason:''))}
+function showReport(){const reasons=['Spam','Scam / fraud','Harassment or bullying','Hate speech','Sexual content','Violence or threats','Fake account','Selling illegal items','Other'];
+$('menu').innerHTML=`<div class="sheet"><h3>🚩 Report +${esc(other)}</h3><p>Why you dey report this person?</p>
+${reasons.map(r=>`<button class="reason" data-r="${r}">○ ${r}</button>`).join('')}
+<button onclick="document.getElementById('menu').innerHTML=''">Cancel</button></div>`;
+document.querySelectorAll('.reason').forEach(el=>el.onclick=async()=>{const reason=el.dataset.r;
+try{await addDoc(collection(db,'reports'),{from:me,reported:other,chatId,reason,time:serverTimestamp()})}catch(e){}
+if(confirm('Report sent ✅\nReason: '+reason+'\nBlock too?'))doBlock(reason);
+else{$('menu').innerHTML='';alert('Report sent ✅')}})}
+function showBlock(){
+if(blocked.includes(other)){$('menu').innerHTML=`<div class="sheet"><h3>🚫 Blocked</h3>
+<button id="bunblock">Unblock</button><button onclick="document.getElementById('menu').innerHTML=''">Cancel</button></div>`;
+$('bunblock').onclick=()=>{blocked=blocked.filter(x=>x!=other);save('vox_blocked',blocked);$('menu').innerHTML='';showBlockBar()};return}
+$('menu').innerHTML=`<div class="sheet"><h3>🚫 Block +${esc(other)}?</h3>
+<p>Blocked person no fit message you for this phone.</p>
+<button class="danger" id="breport">🚩 Report and block</button>
+<button class="danger" id="bonly">🚫 Block only</button>
+<button onclick="document.getElementById('menu').innerHTML=''">Cancel</button></div>`;
+$('breport').onclick=showReport;$('bonly').onclick=()=>doBlock('')}
+$('cdots').onclick=()=>{$('menu').innerHTML=`<div class="sheet topmenu">
+<button id="cinfo">${isGroup?'Group info':'View contact'}</button><button id="cedit">✏️ Edit last message</button>
+<button id="cmute">Mute notifications</button><button id="cdisappear">⏳ Disappearing messages</button>
+${!isGroup?`<button class="danger" id="cblock">${blocked.includes(other)?'Unblock':'🚫 Block'}</button>
+<button class="danger" id="creport">🚩 Report</button>`:''}
+<button onclick="document.getElementById('menu').innerHTML=''">Close</button></div>`;
+$('cinfo').onclick=()=>{if(isGroup)return alert(groupName+'\n'+participants.join(', '));const privacy=contactProfile.privacy||{},aboutAllowed=(privacy.about||'Everyone')!=='Nobody',about=aboutAllowed?(contactProfile.about||'No About available'):'About hidden by this contact';alert((contactProfile.name||contactProfile.displayName||'+'+other)+'\n+'+other+'\n\n'+about)};
+$('cedit').onclick=()=>{$('menu').innerHTML='';editMessage(lastOwn)};
+$('cmute').onclick=()=>{if(!muted.includes(chatId))muted.push(chatId);save('vox_muted',muted);alert('Muted 🔕')};
+$('cdisappear').onclick=async()=>{const current=(await getDoc(doc(db,'chats',chatId))).data()||{};const choices=['Off','24 hours','7 days','90 days'];const choice=prompt('Disappearing messages for this chat:\n1. Off\n2. 24 hours\n3. 7 days\n4. 90 days',String(({0:1,86400:2,604800:3,7776000:4}[current.disappearingSeconds]||1)));if(choice===null)return;const seconds=({'1':0,'2':86400,'3':604800,'4':7776000})[choice.trim()];if(seconds===undefined)return alert('Choose 1, 2, 3 or 4.');await updateDoc(doc(db,'chats',chatId),{disappearingSeconds:seconds});alert(seconds?'Disappearing messages enabled. New messages will expire after '+choices[Number(choice)-1]+'.':'Disappearing messages turned off.');$('menu').innerHTML=''};
+const cb=$('cblock');if(cb)cb.onclick=showBlock;
+const cr=$('creport');if(cr)cr.onclick=showReport;
+const stickerBtn=document.createElement('button');stickerBtn.textContent='🎭 Send a sticker';$('menu').querySelector('.sheet').insertBefore(stickerBtn,$('menu').querySelector('.sheet').lastElementChild);stickerBtn.onclick=async()=>{const stickers=['😀','😃','😄','😁','😆','😂','🤣','🥹','😊','😍','🥰','😘','😗','😚','😋','😜','🤪','🤗','🤭','🤔','😎','🥳','😭','😢','😤','😡','🤯','😴','🙏','👏','👍','👎','🤝','💪','🫶','❤️','🧡','💛','💚','💙','💜','🤍','🖤','💔','💕','💞','💯','🔥','✨','🎉','🎊','🌹','🌸','🌺','🌻','🌼','🌷','💐','🪷','🦋','🍏','🍎','🍓','🍒','🍉','🍇','🍍','🥑','☀️','🌈','⭐','🌟','🚀','🎁','🎂','⚽','🎵','🐱','🐶','🦁','🐼','🦄'];const saved=JSON.parse(localStorage.getItem('vox_saved_stickers')||'[]');const all=[...new Set([...saved,...stickers])];const pick=prompt('Choose sticker number (⭐ saved stickers included):\\n'+all.map((v,i)=>(i+1)+'. '+v).join('  '));if(pick===null)return;const n=Number(pick);if(!Number.isInteger(n)||n<1||n>all.length)return alert('Invalid sticker number.');const chosen=all[n-1],action=prompt('Sticker: '+chosen+'\\n1. Send sticker\\n2. Save to favourites','1');if(action===null)return;if(action.trim()==='2'){const current=JSON.parse(localStorage.getItem('vox_saved_stickers')||'[]');if(!current.includes(chosen)){current.push(chosen);localStorage.setItem('vox_saved_stickers',JSON.stringify(current));}alert('Sticker saved to favourites ⭐');$('menu').innerHTML='';return;}if(action.trim()!=='1')return alert('Choose 1 or 2.');try{await sendMsg({type:'sticker',text:chosen});$('menu').innerHTML=''}catch(e){alert('Sticker failed: '+e.message)}};
+const pollBtn=document.createElement('button');pollBtn.textContent='📊 Create a poll';$('menu').querySelector('.sheet').insertBefore(pollBtn,$('menu').querySelector('.sheet').lastElementChild);pollBtn.onclick=async()=>{const question=prompt('Poll question:');if(!question||!question.trim())return;const raw=prompt('Enter 2–8 options, separated by commas:');if(!raw)return;const options=raw.split(',').map(x=>x.trim()).filter(Boolean).slice(0,8);if(options.length<2)return alert('A poll needs at least two options.');try{await sendMsg({type:'poll',text:question.trim(),pollOptions:options,pollVotes:{}});$('menu').innerHTML=''}catch(e){alert('Poll failed: '+e.message)}};
+const cs=document.createElement('button');cs.id='csearch';cs.textContent='🔎 Search messages';$('menu').querySelector('.sheet').insertBefore(cs,$('menu').querySelector('.sheet').lastElementChild);cs.onclick=()=>{const term=prompt('Search this chat:');if(!term)return;let found=0;document.querySelectorAll('#msgs .msg').forEach(el=>{const hit=el.textContent.toLowerCase().includes(term.toLowerCase());el.style.display=hit?'':'none';if(hit)found++});alert(found+' matching message(s). Tap Close search in the chat menu to show all.');const reset=document.createElement('button');reset.textContent='Show all messages';reset.onclick=()=>document.querySelectorAll('#msgs .msg').forEach(el=>el.style.display='');$('menu').querySelector('.sheet').appendChild(reset)}};
+if(openBlock&&!isGroup)showBlock();
+if(unsubP)unsubP();contactProfile={};if(!isGroup)unsubP=onSnapshot(doc(db,'users',other),s=>{const u=s.data()||{},privacy=u.privacy||{},visibility=privacy.lastSeen||'Everyone';contactProfile=u;
+online=visibility!=='Nobody'&&!!(u.online&&u.lastSeen?.toDate&&(Date.now()-u.lastSeen.toDate())<45000);
+const nameEl=$('contactName');if(nameEl)nameEl.textContent=u.name||u.displayName||contactFor(other)?.name||'+'+other;
+const avatar=$('contactAvatar');if(avatar){avatar.innerHTML='';const photoAllowed=(privacy.photo||'Everyone')!=='Nobody',photo=u.photoURL||u.avatarUrl||'';if(photoAllowed&&photo){const img=document.createElement('img');img.alt='Contact profile photo';img.src=photo;avatar.appendChild(img)}else if(contactFor(other)?.photo){const img=document.createElement('img');img.alt='Saved phone contact photo';img.src=contactFor(other).photo;avatar.appendChild(img)}else avatar.textContent=(contactFor(other)?.name||other).slice(0,2).toUpperCase()}
+const el=$('pres');if(el)el.textContent=blocked.includes(other)?'blocked':online?'online':visibility==='Nobody'?'':u.lastSeen?'last seen '+tm(u.lastSeen):'offline'});
+const inp=$('text'),btn=$('send'),voiceNoteBtn=$('voiceNote');let typingTimer;inp.oninput=()=>{btn.textContent='➤';setDoc(doc(db,'chats',chatId),{typingBy:me,typingAt:Date.now()},{merge:true}).catch(()=>{});clearTimeout(typingTimer);typingTimer=setTimeout(()=>setDoc(doc(db,'chats',chatId),{typingBy:'',typingAt:0},{merge:true}).catch(()=>{}),1800)};
+sendMsg=async(data)=>{if(!navigator.onLine)throw new Error('No internet connection. Connect to the internet before sending messages, media or voice notes.');if(!isGroup&&blocked.includes(other))throw new Error('Unblock this contact before sending a message.');
+if(data.type==='text'&&(!data.text||!data.text.trim()))return;
+if(data.type==='text'&&data.text.length>5000)throw new Error('Message is too long. Maximum is 5,000 characters.');
+const chatSettings=(await getDoc(doc(db,'chats',chatId))).data()||{};const ttl=Number(chatSettings.disappearingSeconds)||0;await addDoc(collection(db,'chats',chatId,'messages'),{from:me,status:'sent',time:serverTimestamp(),...(ttl?{expiresAt:new Date(Date.now()+ttl*1000)}:{}),...(replyTo?{replyTo}:{}),...data});replyTo=null;const rp=$('replyPreview');if(rp)rp.remove();
+await setDoc(doc(db,'chats',chatId),{participants,lastFrom:me,lastText:data.text||(data.type==='audio'?'🎤 Voice message':data.type==='image'?'📷 Photo':data.type==='video'?'🎥 Video':'Attachment'),updated:serverTimestamp()},{merge:true})};
+btn.onclick=async()=>{if(btn.dataset.busy==='1')return;const t=inp.value.trim();if(!t)return;btn.dataset.busy='1';btn.disabled=true;try{await sendMsg({type:'text',text:t});inp.value='';btn.textContent='➤'}catch(e){alert('Message not sent: '+(e.message||'Check your connection and try again.'))}finally{btn.dataset.busy='0';btn.disabled=false;inp.focus()}};
+voiceNoteBtn.onclick=async()=>{if(rec&&rec.state==='recording'){rec.stop();voiceNoteBtn.textContent='🎙️';return}if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){alert('Microphone unavailable. Allow microphone access in Chrome site settings.');return}try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];rec=new MediaRecorder(stream);rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};rec.onstop=async()=>{stream.getTracks().forEach(x=>x.stop());voiceNoteBtn.textContent='🎙️';const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});if(!blob.size)return alert('No voice was recorded. Try again.');if(blob.size>20*1024*1024)return alert('Voice note is too large');try{await uploadMedia(new File([blob],'voice-note.webm',{type:blob.type}),'audio')}catch(e){alert('Voice message failed: '+e.message)}};rec.start();voiceNoteBtn.textContent='■'}catch(e){alert('Microphone access failed: '+(e.message||'Allow microphone permission.'))}};
+inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();btn.click()}};if(unsub)unsub();
+unsub=onSnapshot(query(collection(db,'chats',chatId,'messages'),orderBy('time')),s=>{
+const box=$('msgs');if(!box)return;
+box.innerHTML='';applyWall(box);lastOwn=null;
+s.forEach(d=>{const m={id:d.id,...d.data()};if((m.hiddenFor||[]).includes(me))return;if(m.expiresAt?.toDate&&m.expiresAt.toDate().getTime()<=Date.now())return;const div=document.createElement('div');
+div.className='msg'+(m.from==me?' me':'');
+if(m.from==me&&(!m.type||m.type=='text'))lastOwn=m;
+if(m.from===me&&m.status==='sent'&&!isGroup&&online)updateDoc(doc(db,'chats',chatId,'messages',d.id),{status:'delivered'}).catch(()=>{});
+if(m.from!=me&&m.status!='read'&&document.visibilityState==='visible')updateDoc(doc(db,'chats',chatId,'messages',d.id),{status:'read'}).catch(()=>{});
+let body=esc(m.text);
+if(m.type=='image')body=m.viewOnce&&m.from!==me?(m.viewedBy?.includes(me)?'👁️ View-once photo opened':`<button class="viewonce" style="background:#00a884;color:#fff;border:0;border-radius:9px;padding:12px">👁️ View photo once</button>`):`<img src="${m.media}">`;
+if(m.type=='video')body=m.viewOnce&&m.from!==me?(m.viewedBy?.includes(me)?'👁️ View-once video opened':`<button class="viewonce" style="background:#00a884;color:#fff;border:0;border-radius:9px;padding:12px">👁️ View video once</button>`):`<video src="${m.media}" controls></video>`;
+if(m.type=='audio')body=`🎤 <audio src="${m.media}" controls></audio>`;
+if(m.type=='document')body=`📎 <a href="${m.media}" target="_blank" rel="noopener" style="color:#9de7d3">${esc(m.fileName||'Open document')}</a> <small>${m.fileSize?Math.ceil(m.fileSize/1024)+' KB':''}</small>`;
+if(m.deleted)body='This message was deleted';
+if(m.type=='location')body=`📍 <a style="color:#9de7d3" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${m.latitude},${m.longitude}">Open shared location in Maps</a>`;
+if(m.type==='sticker')body='<div style="font-size:58px;padding:8px">'+esc(m.text||'✨')+'</div>';
+if(m.type==='poll'){const votes=m.pollVotes||{};const total=Object.values(votes).reduce((n,a)=>n+(Array.isArray(a)?a.length:0),0);body='<div style="min-width:210px"><b>📊 '+esc(m.text||'Poll')+'</b>'+ (m.pollOptions||[]).map((opt,j)=>{const voters=votes[String(j)]||[];return '<button class="pollvote" data-option="'+j+'" style="display:block;width:100%;text-align:left;background:#34434c;color:#fff;border:0;border-radius:8px;padding:9px;margin-top:6px">'+esc(opt)+' · '+voters.length+'</button>'}).join('')+'<small>'+total+' vote(s)</small></div>'}
+const tick=m.from==me?(m.status==='read'?'<span class="blue">✓✓</span>':m.status==='delivered'?'<span>✓✓</span>':'<span>✓</span>'):'';
+const reactionSummary=Object.entries(m.reactions||{}).filter(([emoji,users])=>Array.isArray(users)&&users.length).map(([emoji,users])=>emoji+' '+users.length).join('  ');
+div.innerHTML=(isGroup&&m.from!=me?`<div class="sender">${esc(contactFor(m.from)?.name||("+"+m.from))}</div>`:'')+(m.replyTo?`<div style="border-left:3px solid #00a884;padding:4px 7px;margin-bottom:5px;background:#0002;font-size:12px;color:#b8c9c5">↪ ${esc(m.replyTo.from)}: ${esc(m.replyTo.text||'Message')}</div>`:'')+body+
+`<div class="meta">${m.edited?'edited ':''}${tm(m.time)} ${tick}</div>${reactionSummary?`<div style="font-size:12px;padding-top:3px">${esc(reactionSummary)}</div>`:''}`;
+if(m.from==me&&(!m.type||m.type=='text')){let timer;
+// Only use press-and-hold editing with a mouse. Touch long-press is reserved for the message actions menu below.
+div.onpointerdown=e=>{if(e.pointerType==='mouse')timer=setTimeout(()=>editMessage(m),550)};
+div.onpointerup=div.onpointerleave=()=>clearTimeout(timer)}
+div.addEventListener('contextmenu',e=>{e.preventDefault();showMessageActions(m)});let holdTimer;div.addEventListener('touchstart',()=>{holdTimer=setTimeout(()=>showMessageActions(m),600)},{passive:true});['touchend','touchmove','touchcancel'].forEach(ev=>div.addEventListener(ev,()=>clearTimeout(holdTimer),{passive:true}));div.innerHTML+='<button class="msgmore" aria-label="Message options" style="float:right;border:0;background:transparent;color:#b7c7c5">⋯</button>';div.querySelector('.msgmore').onclick=e=>{e.stopPropagation();showMessageActions(m)};div.querySelectorAll('.pollvote').forEach(b=>b.onclick=async e=>{e.stopPropagation();const option=b.dataset.option;try{const fresh=(await getDoc(doc(db,'chats',chatId,'messages',m.id))).data()||{},votes=fresh.pollVotes||{};for(const k of Object.keys(votes))votes[k]=(votes[k]||[]).filter(uid=>uid!==me);votes[option]=[...(votes[option]||[]),me];await updateDoc(doc(db,'chats',chatId,'messages',m.id),{pollVotes:votes});}catch(err){alert('Vote failed: '+err.message)}});const once=div.querySelector('.viewonce');if(once)once.onclick=async()=>{if(!confirm('Open this view-once media? You can only open it once in VoxChat.'))return;try{await updateDoc(doc(db,'chats',chatId,'messages',m.id),{viewedBy:arrayUnion(me)});const media=m.type==='image'?`<img src="${m.media}">`:`<video src="${m.media}" controls autoplay></video>`;once.outerHTML=media}catch(e){alert('Could not open media: '+e.message)}};box.appendChild(div)});window.scrollTo(0,document.body.scrollHeight)})}
+async function openRequestedChat(){
+ const requested=new URLSearchParams(location.search).get('open');
+ if(!requested)return;
+ try{
+  const snap=await getDoc(doc(db,'chats',requested));
+  if(!snap.exists())throw new Error('This conversation could not be found.');
+  const data=snap.data()||{};
+  if(!(data.participants||[]).includes(me))throw new Error('You are not a participant in this conversation.');
+  chatId=requested;isGroup=!!data.isGroup;groupName=data.name||'';participants=data.participants||[];other=participants.find(p=>p!==me)||'';
+  await openChat();
+ }catch(e){alert('Could not open this message: '+e.message);history.replaceState({},'',location.pathname)}
+}
+window.addEventListener('offline',()=>{const n=document.getElementById('networkNotice');if(n)n.textContent='You are offline. You can view cached content, but sending messages and voice notes is disabled.';});
+window.addEventListener('online',()=>{const n=document.getElementById('networkNotice');if(n)n.textContent='Back online.';});
+onAuthStateChanged(auth,async u=>{
+ if(!u){main.innerHTML='<div class="top"><h1>VoxChat</h1></div><section style="padding:22px"><h2>Sign in required</h2><p class="muted">Please sign in to open your chats.</p><a href="index.html" style="color:#00a884">Go to sign in</a></section>';return}
+ // Refresh Firebase's verification flag before rendering any cached conversations.
+ try{await u.reload();u=auth.currentUser;}catch(error){main.innerHTML='<div class="top"><h1>VoxChat</h1></div><p class="muted">Could not verify your account session. Check your internet connection and reload.</p>';return;}
+ if(!u||!u.emailVerified){main.innerHTML='<div class="top"><h1>VoxChat</h1></div><section style="padding:22px"><h2>Verify your email</h2><p class="muted">Open the verification link sent to your email address, then sign in again.</p><a href="index.html" style="color:#00a884">Return to sign in</a></section>';return;}
+ // Render from the last saved account immediately; refresh account data in the background.
+ const cached=localStorage.getItem('voxuid')===u.uid?clean(localStorage.getItem('voxnumber')||''):'';
+ if(cached){me=cached;presence(true);list();}
+ try{
+  const uidSnap=await getDoc(doc(db,'users',u.uid));
+  let profile=uidSnap.exists()?uidSnap.data():{};
+  if(!profile.number&&!profile.phone&&!profile.phoneNumber){
+   const matches=await getDocs(query(collection(db,'users'),where('uid','==',u.uid)));
+   if(!matches.empty)profile={...profile,...matches.docs[0].data()};
+  }
+  const resolved=clean(profile.number||profile.phone||profile.phoneNumber||u.phoneNumber||cached||'');
+  if(!resolved){
+   main.innerHTML='<div class="top"><h1>VoxChat</h1></div><section style="padding:22px"><h2>Restore your phone number</h2><p class="muted">Your account is signed in, but its phone number is missing. Add the number registered to your VoxChat account to continue.</p><label for="voxRestoreNumber">Phone number</label><input id="voxRestoreNumber" type="tel" inputmode="tel" placeholder="0803 123 4567" style="display:block;width:100%;padding:14px;margin:10px 0;background:#1f2c34;color:#fff;border:1px solid #52616b;border-radius:10px"><button id="voxRestoreSave" style="padding:14px 20px;background:#00a884;color:white;border:0;border-radius:10px;font-weight:bold">Save number</button><p id="voxRestoreStatus" class="muted"></p><a href="index.html" style="color:#00a884">Back to sign in</a></section>';
+   document.getElementById('voxRestoreSave').onclick=async()=>{
+    const status=document.getElementById('voxRestoreStatus');let n=clean(document.getElementById('voxRestoreNumber').value||'');
+    if(n.length<8||n.length>15){status.textContent='Enter a valid phone number.';return;}
+    const ref=doc(db,'users',n),existing=await getDoc(ref);
+    if(existing.exists()&&existing.data().uid&&existing.data().uid!==u.uid){status.textContent='That number is already linked to another account.';return;}
+    const data={uid:u.uid,number:n,email:u.email||'',status:'active',...(profile.name?{name:profile.name}:{})};
+    try{await setDoc(doc(db,'users',u.uid),data,{merge:true});await setDoc(ref,data,{merge:true});localStorage.setItem('voxnumber',n);localStorage.setItem('voxuid',u.uid);location.reload();}
+    catch(err){status.textContent='Could not save: '+err.message;}
+   };
+   return;
+  }
+  const changed=me!==resolved;me=resolved;
+  await setDoc(doc(db,'users',u.uid),{uid:u.uid,number:me},{merge:true});
+  localStorage.setItem('voxnumber',me);localStorage.setItem('voxuid',u.uid);
+  // Register this browser session and listen for a remote sign-out request.
+  let deviceId=localStorage.getItem('vox_device_id');if(!deviceId){deviceId=crypto.randomUUID?crypto.randomUUID():'vox-'+Date.now()+'-'+Math.random().toString(36).slice(2);localStorage.setItem('vox_device_id',deviceId)}
+  const deviceRef=doc(db,'users',me,'devices',deviceId);
+  const deviceName=(navigator.userAgent.match(/Android|iPhone|iPad|Windows|Macintosh|Linux/i)||['This device'])[0]+' · '+(navigator.language||'');
+  try{
+   const existingDevice=await getDoc(deviceRef);
+   if(existingDevice.exists()&&existingDevice.data().revoked===true){await signOut(auth);location.replace('index.html');return;}
+   await setDoc(deviceRef,{deviceId,name:deviceName,active:true,revoked:false,lastSeen:serverTimestamp(),updatedAt:serverTimestamp(),uid:u.uid},{merge:true});
+   if(deviceSessionUnsub)deviceSessionUnsub();
+   deviceSessionUnsub=onSnapshot(deviceRef,async snap=>{if(snap.exists()&&snap.data().revoked===true){if(deviceSessionUnsub)deviceSessionUnsub();await signOut(auth);localStorage.removeItem('voxuid');localStorage.removeItem('voxnumber');location.replace('index.html')}});
+  }catch(e){console.warn('Linked-device session registration unavailable:',e.message)}
+
+  if(profile.name)localStorage.setItem('voxname',profile.name);
+  if(changed||!cached){presence(true);list();}
+  await openRequestedChat();
+ }catch(e){
+  if(!cached)main.innerHTML='<p class="muted">Could not load your account: '+esc(e.message)+'</p>';
+  else console.warn('VoxChat profile refresh delayed; showing cached chat list:',e.message);
+ }
+});
+</script><script src="nav.js?v=25"></script></body></html>

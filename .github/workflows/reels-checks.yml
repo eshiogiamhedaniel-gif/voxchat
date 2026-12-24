@@ -1,0 +1,35 @@
+name: VoxChat Reels checks
+
+on:
+  push:
+    branches:
+      - voxchat-stabilization
+    paths:
+      - "reels.html"
+      - "scripts/test-reels.mjs"
+      - ".github/workflows/reels-checks.yml"
+  pull_request:
+    branches:
+      - voxchat-stabilization
+    paths:
+      - "reels.html"
+      - "scripts/test-reels.mjs"
+      - ".github/workflows/reels-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  reels-static-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Reels JavaScript syntax
+        run: |
+          node --input-type=module -e "import {readFileSync,writeFileSync} from 'node:fs'; const h=readFileSync('reels.html','utf8'); const m=[...h.matchAll(/<script type=\"module\">([\\s\\S]*?)<\\/script>/g)]; if(m.length!==1) throw Error('Expected one module script'); writeFileSync('/tmp/reels.mjs',m[0][1]);"
+          node --check /tmp/reels.mjs
+      - name: Check Reels HTML script tags and element IDs
+        run: node scripts/test-reels.mjs

@@ -121,7 +121,6 @@ main.innerHTML=`<div class="top" id="topbar"><h1>VoxChat</h1><span class="icon" 
 
 <div class="search" onclick="location.href='ai.html'">🔍 Ask VoxChat AI or Search</div>
 <div id="reelShareNotice" style="${pendingReelShare?'display:block':'display:none'};margin:10px 14px;padding:12px;border:1px solid #00a884;border-radius:12px;color:#d8eee7">Reel link ready. Open a conversation to prepare the message.</div>
-<div id="reelShareNotice" style="display:none;margin:10px 14px;padding:12px;border:1px solid #00a884;border-radius:12px;color:#d8eee7">Reel link ready to share. Open a conversation to prepare the message.</div>
 <div id="recent"><p class="muted">Your conversations will appear here. Syncing updates in the background…</p></div><div id="menu"></div><button class="fab" id="new">＋</button>`;
 
 const menu=h=>$('menu').innerHTML=h,close=`<button onclick="document.getElementById('menu').innerHTML=''">Close</button>`;

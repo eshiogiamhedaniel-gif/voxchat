@@ -69,30 +69,6 @@ const clean=p=>{let d=String(p).replace(/\D/g,'');return d[0]=='0'?'234'+d.slice
 const tm=t=>t?.toDate?t.toDate().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
 let pendingReelShare=new URLSearchParams(location.search).get('share')||'';let me='',other='',chatId='',unsub=null,unsubP=null,unsubChatMeta=null,sendMsg=null,rec=null,chunks=[],isGroup=false,groupName='',participants=[],online=false,selected=null,lastOwn=null,replyTo=null,contactProfile={};
 let deviceSessionUnsub=null,incomingCallsUnsub=null,shownCallAlerts=new Set();
-function callUrl(call){return 'call.html?to='+encodeURIComponent(call.caller)+'&incoming=1&type='+encodeURIComponent(call.type||'voice');}
-function showIncomingCall(call){
- let box=document.getElementById('voxIncomingCall');
- if(!box){box=document.createElement('section');box.id='voxIncomingCall';box.style.cssText='position:fixed;z-index:99999;left:14px;right:14px;top:calc(env(safe-area-inset-top,0px) + 12px);max-width:520px;margin:auto;padding:16px;background:#1f2c34;color:#fff;border:1px solid #00a884;border-radius:16px;box-shadow:0 8px 30px #0009;font:15px Arial';document.body.appendChild(box);}
- const callerName=String(call.callerName||call.caller||'VoxChat contact').replace(/[<>]/g,'');
- box.innerHTML='<div style="font-weight:bold;font-size:17px">📞 Incoming '+(call.type==='video'?'video':'voice')+' call</div><div style="margin:8px 0 14px;color:#cbd5da">'+callerName+' is calling you</div><div style="display:flex;gap:10px"><button id="voxAcceptCall" style="flex:1;padding:13px;background:#00a884;color:white;border:0;border-radius:10px;font-weight:bold">Answer</button><button id="voxDeclineCall" style="flex:1;padding:13px;background:#d94b4b;color:white;border:0;border-radius:10px;font-weight:bold">Decline</button></div>';
- document.getElementById('voxAcceptCall').onclick=()=>{location.href=callUrl(call)};
- document.getElementById('voxDeclineCall').onclick=async()=>{try{await updateDoc(doc(db,'calls',call.id),{status:'missed',missedReason:'declined',missedAt:serverTimestamp()})}catch(e){console.warn('Could not decline call:',e)}box.remove()};
-}
-function watchIncomingCalls(){
- if(incomingCallsUnsub)incomingCallsUnsub();
- if(!me)return;
- incomingCallsUnsub=onSnapshot(query(collection(db,'calls'),where('callee','==',me)),snap=>{
-  const active=snap.docs.find(d=>{const v=d.data()||{};return v.caller&&v.caller!==me&&['calling','ringing'].includes(v.status)});
-  const old=document.getElementById('voxIncomingCall');
-  if(!active){if(old)old.remove();return;}
-  const call={id:active.id,...active.data()};
-  showIncomingCall(call);
-  if(document.hidden&&'Notification'in window&&Notification.permission==='granted'&&!shownCallAlerts.has(call.id)){
-   shownCallAlerts.add(call.id);
-   try{const n=new Notification('Incoming VoxChat '+(call.type==='video'?'video':'voice')+' call',{body:(call.callerName||call.caller)+' is calling you',icon:'icon.png',tag:'vox-call-'+call.id});n.onclick=()=>{window.focus();location.href=callUrl(call);n.close()}}catch(e){console.warn('Call notification unavailable:',e)}
-  }
- },e=>console.warn('Incoming call listener failed:',e));
-}
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}},save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const contactBook=load('vox_contacts').filter(x=>x&&typeof x==='object');
 function contactFor(number){const n=clean(number||'');return contactBook.find(x=>clean(x.number||'')===n)||null}
@@ -385,7 +361,7 @@ onAuthStateChanged(auth,async u=>{
   const changed=me!==resolved;me=resolved;
   await setDoc(doc(db,'users',u.uid),{uid:u.uid,number:me},{merge:true});
   localStorage.setItem('voxnumber',me);localStorage.setItem('voxuid',u.uid);
-  watchIncomingCalls();
+  // nav.js owns the single shared incoming-call banner and notification listener.
   // Register this browser session and listen for a remote sign-out request.
   let deviceId=localStorage.getItem('vox_device_id');if(!deviceId){deviceId=crypto.randomUUID?crypto.randomUUID():'vox-'+Date.now()+'-'+Math.random().toString(36).slice(2);localStorage.setItem('vox_device_id',deviceId)}
   const deviceRef=doc(db,'users',me,'devices',deviceId);

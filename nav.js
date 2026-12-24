@@ -109,9 +109,11 @@ const startVoxBackgroundListeners=()=>{(async()=>{
    if(!token)return false;
    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
    const tokenId=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');
-   await setDoc(doc(db,'users',auth.currentUser.uid,'fcmTokens',tokenId),{
-    token,platform:'web',updatedAt:serverTimestamp(),createdAt:serverTimestamp()
-   },{merge:true});
+   const tokenRef=doc(db,'users',auth.currentUser.uid,'fcmTokens',tokenId);
+   const existingToken=await getDoc(tokenRef);
+   const tokenData={token,platform:'web',updatedAt:serverTimestamp()};
+   if(!existingToken.exists())tokenData.createdAt=serverTimestamp();
+   await setDoc(tokenRef,tokenData,{merge:true});
    return true;
   };
   let firstChats=true,firstCalls=true,sessionCleanup=()=>{},sessionVersion=0;

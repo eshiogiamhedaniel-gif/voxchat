@@ -182,11 +182,11 @@ service cloud.firestore {
         request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80 &&
         request.resource.data.username is string && request.resource.data.username.matches('^[a-z0-9_]{3,30}$') &&
         request.resource.data.category is string && request.resource.data.country is string &&
-        request.resource.data.keys().hasOnly(['ownerUid','name','username','category','description','country','contact','address','phone','email','openingHours','cta','ctaUrl','website','profilePhoto','coverPhoto','status','followers','following','createdAt','updatedAt']);
+        request.resource.data.keys().hasOnly(['ownerUid','name','username','category','description','country','contact','address','phone','email','openingHours','cta','ctaUrl','website','profilePhoto','coverPhoto','status','visibility','geoControls','countryRestrictionMode','restrictedCountries','preferredAudience','followers','following','createdAt','updatedAt']);
       allow update: if (
         request.auth != null && resource.data.ownerUid == request.auth.uid &&
         request.resource.data.ownerUid == resource.data.ownerUid &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','category','description','country','contact','address','phone','email','openingHours','cta','ctaUrl','website','profilePhoto','coverPhoto','pinnedPostId','updatedAt'])
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','category','description','country','contact','address','phone','email','openingHours','cta','ctaUrl','website','profilePhoto','coverPhoto','pinnedPostId','visibility','geoControls','countryRestrictionMode','restrictedCountries','preferredAudience','updatedAt'])
       ) || (
         request.resource.data.ownerUid == resource.data.ownerUid &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['followers']) &&

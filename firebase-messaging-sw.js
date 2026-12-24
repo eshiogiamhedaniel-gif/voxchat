@@ -12,21 +12,33 @@ firebase.initializeApp({
 const messaging=firebase.messaging();
 
 messaging.onBackgroundMessage(payload=>{
-  const title=payload.notification?.title||payload.data?.title||'VoxChat';
-  const body=payload.notification?.body||payload.data?.body||'New message';
-  const url=payload.data?.url||'/voxchat/chats.html';
+  const data=payload.data||{};
+  const isCall=data.kind==='incoming_call';
+  const title=payload.notification?.title||data.title||(isCall?'Incoming VoxChat call':'VoxChat');
+  const body=payload.notification?.body||data.body||(isCall?'Someone is calling you':'New message');
+  const target=data.url||(isCall?'calls.html':'chats.html');
+  const url=new URL(target,self.registration.scope).href;
   self.registration.showNotification(title,{
     body,
-    icon:'/voxchat/icon.png',
-    badge:'/voxchat/icon.png',
-    tag:'voxchat',
+    icon:new URL('icon.png',self.registration.scope).href,
+    badge:new URL('icon.png',self.registration.scope).href,
+    tag:isCall?'vox-call-'+(data.callId||Date.now()):'voxchat-message',
     renotify:true,
-    data:{url}
+    requireInteraction:isCall,
+    vibrate:isCall?[400,180,400,180,700]:[200,100,200],
+    data:{url,kind:data.kind||'message',callId:data.callId||''}
   });
 });
 
 self.addEventListener('notificationclick',e=>{
   e.notification.close();
-  const url=e.notification.data?.url||'/voxchat/chats.html';
-  e.waitUntil(clients.openWindow(url));
+  const target=e.notification.data?.url||new URL('chats.html',self.registration.scope).href;
+  const url=new URL(target,self.registration.scope).href;
+  e.waitUntil((async()=>{
+    const windows=await clients.matchAll({type:'window',includeUncontrolled:true});
+    for(const client of windows){
+      if('focus' in client){await client.focus();if('navigate' in client)await client.navigate(url);return;}
+    }
+    await clients.openWindow(url);
+  })());
 });

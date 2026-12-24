@@ -85,23 +85,22 @@ bindNetworks('dataNetworks',network=>{dataNetwork=network;selectNetwork('dataNet
 bindNetworks('airNetworks',network=>{airNetwork=network;selectNetwork('airNetworks',network);});
 
 async function addTransaction(type,amount,extra={}){
- await addDoc(collection(db,'transactions'),{userId:user.uid,type,amount,status:'successful',reference:makeRef(),createdAt:serverTimestamp(),...extra});
+ const key='voxWalletTransactions_'+user.uid;
+ const items=JSON.parse(localStorage.getItem(key)||'[]');
+ items.unshift({type,amount,status:'successful',reference:makeRef(),createdAt:Date.now(),...extra});
+ localStorage.setItem(key,JSON.stringify(items.slice(0,100)));
 }
 async function loadHistory(){
- $('history').textContent='Loading...';
- try{
-  const q=query(collection(db,'transactions'),where('userId','==',user.uid),orderBy('createdAt','desc'),limit(20));
-  const snap=await getDocs(q);
-  if(snap.empty){$('history').textContent='No transaction yet.';return;}
-  $('history').innerHTML=snap.docs.map(item=>{
-   const t=item.data(),detail=[t.network||'',t.phoneNumber||'',t.reference||''].filter(Boolean).join(' • ');
-   const row=document.createElement('div');row.className='tx';
-   const title=document.createElement('strong');title.textContent=String(t.type||'Transaction');
-   const amount=document.createElement('div');amount.textContent=money(t.amount);
-   const meta=document.createElement('div');meta.className='muted small';meta.textContent=detail;
-   row.append(title,amount,meta);return row.outerHTML;
-  }).join('');
- }catch(error){$('history').textContent='History error: '+(error.message||String(error));}
+ const items=JSON.parse(localStorage.getItem('voxWalletTransactions_'+user.uid)||'[]');
+ if(!items.length){$('history').textContent='No transaction yet.';return;}
+ $('history').innerHTML=items.slice(0,20).map(t=>{
+  const detail=[t.network||'',t.phoneNumber||'',t.reference||''].filter(Boolean).join(' • ');
+  const row=document.createElement('div');row.className='tx';
+  const title=document.createElement('strong');title.textContent=String(t.type||'Transaction');
+  const amount=document.createElement('div');amount.textContent=money(t.amount);
+  const meta=document.createElement('div');meta.className='muted small';meta.textContent=detail;
+  row.append(title,amount,meta);return row.outerHTML;
+ }).join('');
 }
 async function initializeWallet(account){
  const userRef=doc(db,'users',account.uid);
@@ -178,7 +177,7 @@ $('send').addEventListener('click',async()=>{
   if(!receiverSnap.exists()||!receiverSnap.data().uid)throw new Error('No VoxChat user was found with that phone number.');
   const receiverUid=receiverSnap.data().uid;
   if(receiverUid===user.uid)throw new Error('You cannot send money to your own account.');
-  const receiverUidRef=doc(db,'users',receiverUid),senderTx=doc(collection(db,'transactions')),receiverTx=doc(collection(db,'transactions')),reference=makeRef();
+  const receiverUidRef=doc(db,'users',receiverUid);
   await runTransaction(db,async transaction=>{
    const senderSnap=await transaction.get(senderRef),recipientSnap=await transaction.get(receiverUidRef);
    if(!senderSnap.exists()||!recipientSnap.exists())throw new Error('Sender or receiver wallet was not found.');
@@ -186,10 +185,9 @@ $('send').addEventListener('click',async()=>{
    if(senderBalance<amount)throw new Error('Insufficient wallet balance. Tap Test Fund to add test money.');
    transaction.update(senderRef,{walletBalance:senderBalance-amount,updatedAt:serverTimestamp()});
    transaction.update(receiverUidRef,{walletBalance:recipientBalance+amount,updatedAt:serverTimestamp()});
-   transaction.set(senderTx,{userId:user.uid,type:'Money Sent',amount,status:'successful',phoneNumber:target,reference,createdAt:serverTimestamp()});
-   transaction.set(receiverTx,{userId:receiverUid,type:'Money Received',amount,status:'successful',phoneNumber:myNumber,reference,createdAt:serverTimestamp()});
   });
   const refreshed=await getDoc(senderRef);balance=Number(refreshed.data().walletBalance||0);showBalance();
+  await addTransaction('Money Sent',amount,{phoneNumber:target});
   $('sphone').value='';$('samount').value='';await loadHistory();message('Money sent successfully in TEST MODE.','success');
  }catch(error){message('Send money error: '+error.message,'error');}
  finally{setBusy(false);}

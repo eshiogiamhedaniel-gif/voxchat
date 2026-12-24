@@ -15,6 +15,7 @@ button:disabled{opacity:.55;cursor:not-allowed}.wide{width:100%}.blue{background
 .networks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 4px}
 .network{margin:0;padding:12px 4px;background:#2a3942;border:1px solid #ffffff20;color:#dce5e9}
 .network.active{background:#00a884;border:1px solid #5de0bd;color:#fff;box-shadow:0 0 0 2px #00a88433}
+.durations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0}.duration{margin:0;padding:11px 3px;background:#2a3942;border:1px solid #ffffff20;color:#dce5e9;font-size:13px}.duration.active{background:#00a884;border:1px solid #5de0bd;color:#fff;box-shadow:0 0 0 2px #00a88433}.plans{display:grid;grid-template-columns:1fr;gap:8px;margin:8px 0}.plan{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:8px;width:100%;margin:0;background:#2a3942;border:1px solid #ffffff20;color:#e9edef;padding:13px}.plan.active{border:2px solid #00a884;background:#123b34}.plan small{display:block;color:#9aabb5;font-weight:400;margin-top:4px}.plan-price{white-space:nowrap;color:#77e4bd;font-weight:700}
 #msg{max-width:460px;margin:0 auto 12px;min-height:22px;text-align:center;color:#ffcc80;overflow-wrap:anywhere}
 #msg.error{color:#ff8b8b}#msg.success{color:#77e4bd}
 .tx{border-bottom:1px solid #ffffff18;padding:11px 0;overflow-wrap:anywhere}.tx:last-child{border:0}
@@ -43,7 +44,14 @@ button:disabled{opacity:.55;cursor:not-allowed}.wide{width:100%}.blue{background
 <button type="button" class="network" data-network="Glo">Glo</button>
 <button type="button" class="network" data-network="9mobile">9mobile</button>
 </div>
-<select id="dplan" aria-label="Data plan"><option value="350">1GB - ₦350</option><option value="700">2GB - ₦700</option><option value="1050">3GB - ₦1,050</option><option value="1750">5GB - ₦1,750</option></select>
+<p class="muted small">First choose duration, then choose your data plan</p>
+<div class="durations" id="dataDurations" role="group" aria-label="Plan duration">
+<button type="button" class="duration active" data-duration="Daily" aria-pressed="true">Daily</button>
+<button type="button" class="duration" data-duration="Weekly" aria-pressed="false">Weekly</button>
+<button type="button" class="duration" data-duration="Monthly" aria-pressed="false">Monthly</button>
+<button type="button" class="duration" data-duration="Yearly" aria-pressed="false">Yearly</button>
+</div>
+<div class="plans" id="dataPlans" aria-label="Available data plans"></div>
 <input id="dphone" placeholder="Phone number" inputmode="tel" autocomplete="tel">
 <button id="buyData" class="wide">Buy Data</button></div>
 <div class="card"><h3>📞 Buy Airtime</h3>
@@ -71,6 +79,13 @@ import {getFirestore,doc,getDoc,setDoc,collection,addDoc,query,where,orderBy,lim
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
 const auth=getAuth(app),db=getFirestore(app),$=id=>document.getElementById(id);
 let user=null,balance=0,myNumber='',dataNetwork='MTN',airNetwork='MTN',busy=false;
+const dataPlans={
+ Daily:[['100MB',100,1],['200MB',200,1],['500MB',350,1],['1GB',500,1],['2GB',900,2],['3GB',1200,2]],
+ Weekly:[['1GB',700,7],['2GB',1200,7],['3GB',1800,7],['5GB',2500,7],['10GB',4500,7]],
+ Monthly:[['1GB',1000,30],['2GB',1800,30],['3GB',2500,30],['5GB',3500,30],['10GB',6000,30],['15GB',8500,30],['20GB',11000,30],['40GB',18000,30],['75GB',28000,30],['100GB',35000,30]],
+ Yearly:[['100GB',60000,365],['200GB',110000,365],['500GB',250000,365],['1TB',450000,365]]
+};
+let dataDuration='Daily',selectedDataPlan=dataPlans.Daily[0];
 const money=n=>'₦'+Number(n||0).toLocaleString('en-NG');
 const makeRef=()=>'VOX'+Date.now()+Math.random().toString(36).slice(2,7);
 function message(text,type=''){ $('msg').textContent=text; $('msg').className=type; }
@@ -81,6 +96,31 @@ function validPhone(value){const n=phoneNumber(value);if(n.length<10||n.length>1
 function setBusy(value){busy=value;['fund','buyData','buyAir','send'].forEach(id=>$(id).disabled=value);}
 function selectNetwork(containerId,network){$(containerId).querySelectorAll('.network').forEach(button=>{const active=button.dataset.network===network;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});}
 function bindNetworks(containerId,onSelect){$(containerId).querySelectorAll('.network').forEach(button=>button.addEventListener('click',()=>onSelect(button.dataset.network)));}
+
+function renderDataPlans(){
+ $('dataDurations').querySelectorAll('.duration').forEach(button=>{
+  const active=button.dataset.duration===dataDuration;
+  button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));
+ });
+ const list=dataPlans[dataDuration];
+ if(!list.some(plan=>plan===selectedDataPlan))selectedDataPlan=list[0];
+ $('dataPlans').replaceChildren();
+ list.forEach(plan=>{
+  const [size,price,days]=plan,button=document.createElement('button');
+  button.type='button';button.className='plan'+(plan===selectedDataPlan?' active':'');
+  button.setAttribute('aria-pressed',String(plan===selectedDataPlan));
+  const info=document.createElement('span');info.textContent=size;
+  const validity=document.createElement('small');validity.textContent=days+' '+(days===1?'day':'days');info.append(validity);
+  const cost=document.createElement('span');cost.className='plan-price';cost.textContent=money(price);
+  button.append(info,cost);
+  button.addEventListener('click',()=>{selectedDataPlan=plan;renderDataPlans();});
+  $('dataPlans').append(button);
+ });
+}
+$('dataDurations').querySelectorAll('.duration').forEach(button=>button.addEventListener('click',()=>{
+ dataDuration=button.dataset.duration;selectedDataPlan=dataPlans[dataDuration][0];renderDataPlans();
+}));
+renderDataPlans();
 bindNetworks('dataNetworks',network=>{dataNetwork=network;selectNetwork('dataNetworks',network);});
 bindNetworks('airNetworks',network=>{airNetwork=network;selectNetwork('airNetworks',network);});
 
@@ -94,7 +134,7 @@ async function loadHistory(){
  const items=JSON.parse(localStorage.getItem('voxWalletTransactions_'+user.uid)||'[]');
  if(!items.length){$('history').textContent='No transaction yet.';return;}
  $('history').innerHTML=items.slice(0,20).map(t=>{
-  const detail=[t.network||'',t.phoneNumber||'',t.reference||''].filter(Boolean).join(' • ');
+  const detail=[t.network||'',t.plan||'',t.duration||'',t.phoneNumber||'',t.reference||''].filter(Boolean).join(' • ');
   const row=document.createElement('div');row.className='tx';
   const title=document.createElement('strong');title.textContent=String(t.type||'Transaction');
   const amount=document.createElement('div');amount.textContent=money(t.amount);
@@ -156,7 +196,7 @@ $('fund').addEventListener('click',async()=>{
 });
 $('buyData').addEventListener('click',async()=>{
  if(busy)return;setBusy(true);
- try{const amount=Number($('dplan').value);await purchase('Buy Data',amount,dataNetwork,$('dphone').value,{plan:$('dplan').selectedOptions[0].textContent});}
+ try{const [size,amount,days]=selectedDataPlan;const planLabel=size+' - '+money(amount)+' - '+days+' '+(days===1?'day':'days');await purchase('Buy Data',amount,dataNetwork,$('dphone').value,{plan:planLabel,duration:dataDuration,validityDays:days,dataSize:size});}
  catch(error){message('Buy Data error: '+error.message,'error');}
  finally{setBusy(false);}
 });

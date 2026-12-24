@@ -55,9 +55,15 @@ document.body.insertAdjacentHTML('beforeend',`<style>#voxIncoming{display:none;p
 <a id="voxAdminLink" href="admin.html" style="display:none;flex:1;color:#f5c542;text-decoration:none;text-align:center;padding-top:8px;font:12px Arial;font-weight:700">🛡️<br>Admin</a>
 </nav>`);
 
-// Ask notification permission when person tap screen first time
-document.addEventListener('click',()=>{
- if('Notification' in window&&Notification.permission=='default')Notification.requestPermission();
+// Web Push requires the public VAPID key from Firebase Console > Project settings >
+// Cloud Messaging > Web Push certificates. Keep blank until the real public key is supplied.
+const VOX_FCM_VAPID_KEY='';
+let voxRegisterPush=async()=>{};
+document.addEventListener('click',async()=>{
+ if('Notification' in window&&Notification.permission==='default'){
+  try{await Notification.requestPermission()}catch(e){}
+ }
+ if('Notification' in window&&Notification.permission==='granted')voxRegisterPush().catch(e=>console.warn('VoxChat push registration:',e.message));
 },{once:true});
 
 let voxToneContext=null;
@@ -90,14 +96,33 @@ const startVoxBackgroundListeners=()=>{(async()=>{
   const{getAuth,onAuthStateChanged}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js');
   const{getFirestore,collection,query,where,onSnapshot,getDoc,getDocs,doc,updateDoc,setDoc,serverTimestamp}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
   const{getFunctions,httpsCallable}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js');
+  const{getMessaging,getToken}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js');
   const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'},'notify');
-  const auth=getAuth(app),db=getFirestore(app);
+  const auth=getAuth(app),db=getFirestore(app),messaging=getMessaging(app);
+  voxRegisterPush=async()=>{
+   if(!auth.currentUser||!('serviceWorker' in navigator)||!('Notification' in window)||
+      Notification.permission!=='granted'||!VOX_FCM_VAPID_KEY)return false;
+   const swUrl=new URL('firebase-messaging-sw.js',location.href);
+   const scope=new URL('./',location.href).pathname;
+   const registration=await navigator.serviceWorker.register(swUrl.href,{scope});
+   const token=await getToken(messaging,{vapidKey:VOX_FCM_VAPID_KEY,serviceWorkerRegistration:registration});
+   if(!token)return false;
+   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
+   const tokenId=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');
+   await setDoc(doc(db,'users',auth.currentUser.uid,'fcmTokens',tokenId),{
+    token,platform:'web',updatedAt:serverTimestamp(),createdAt:serverTimestamp()
+   },{merge:true});
+   return true;
+  };
   let firstChats=true,firstCalls=true,sessionCleanup=()=>{},sessionVersion=0;
   onAuthStateChanged(auth,async u=>{
    sessionCleanup();const sessionId=++sessionVersion;const adminLinkAtStart=document.getElementById('voxAdminLink');if(adminLinkAtStart)adminLinkAtStart.style.display='none';
    const sessionUnsubs=[];let presenceTimer=null;const presenceHandler=()=>updatePresence();
    sessionCleanup=()=>{sessionUnsubs.splice(0).forEach(stop=>{try{stop()}catch(e){}});if(presenceTimer)clearInterval(presenceTimer);document.removeEventListener('visibilitychange',presenceHandler);window.removeEventListener('pagehide',markOffline);const box=document.getElementById('voxIncoming');if(box)box.style.display='none';};
    if(!u)return;
+   if(VOX_FCM_VAPID_KEY&&'Notification' in window&&Notification.permission==='granted'){
+    voxRegisterPush().catch(e=>console.warn('VoxChat push registration:',e.message));
+   }
    try{
     // The configured owner claims the initial Super Admin role through a server-verified callable.
     if(u.uid==='YM1u3kd2duUpvyRFUAsZR4uk1Mi2'){

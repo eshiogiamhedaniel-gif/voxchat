@@ -55,6 +55,20 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Push tokens are private to the owning Firebase UID. Cloud Functions use Admin SDK
+    // to read these records when delivering call and message notifications.
+    match /users/{userId}/fcmTokens/{tokenId} {
+      allow get, list: if signedIn() && request.auth.uid == userId;
+      allow create, update: if signedIn() &&
+        request.auth.uid == userId &&
+        request.resource.data.keys().hasOnly(['token','platform','createdAt','updatedAt']) &&
+        request.resource.data.token is string &&
+        request.resource.data.token.size() > 20 &&
+        request.resource.data.token.size() < 4096 &&
+        request.resource.data.platform in ['web','android','ios'];
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+
     // Chat documents are readable/writable only by authenticated phone-number participants.
     match /chats/{chatId} {
       allow get, list: if signedIn() && myNumber() in resource.data.participants;

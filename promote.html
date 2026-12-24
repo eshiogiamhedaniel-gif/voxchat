@@ -301,7 +301,7 @@ $('saveAd').onclick=async()=>{
   }else{notice('adResult','Admin campaign submitted. Payment is waived; it is awaiting review.');}
  }catch(e){fail('adResult',e)}finally{btn.disabled=false}
 };
-</script><script src="nav.js">
+</script><script src="nav.js"></script><script>
 const videoToBoost=new URLSearchParams(location.search).get('videoId');
 if(videoToBoost){
  $('adType').value='post';

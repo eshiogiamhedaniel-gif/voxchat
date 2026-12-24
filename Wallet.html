@@ -1,0 +1,60 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vox Wallet</title><style>
+body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial;padding:18px 16px 90px}
+h1{color:#00a884;text-align:center}.card{background:#1f2c34;border-radius:14px;padding:18px;max-width:460px;margin:14px auto}
+.balance{font-size:34px;font-weight:700;text-align:center;margin:10px}
+input,select{width:100%;box-sizing:border-box;background:#0b141a;border:1px solid #ffffff22;border-radius:9px;color:#fff;padding:14px;margin:7px 0;font-size:16px}
+button{width:100%;border:0;border-radius:9px;padding:14px;margin-top:10px;background:#00a884;color:#fff;font-weight:700;font-size:16px}
+.blue{background:#1976d2}.grey{background:#2a3942}.muted{color:#8696a0}.tx{border-bottom:1px solid #ffffff18;padding:10px 0}
+#msg{color:#ffb74d;min-height:22px;text-align:center}
+</style></head><body>
+<h1>💰 Vox Wallet</h1><p id="msg">Loading wallet...</p>
+<div class="card">
+<div class="muted" style="text-align:center">Wallet Balance</div>
+<div class="balance" id="bal">₦0</div>
+<button id="fund">➕ Test Fund ₦10,000</button>
+<p class="muted">TEST MODE: This is fake money for testing only.</p>
+</div>
+<div class="card"><h3>📶 Buy Data</h3>
+<select id="dnet"><option>MTN</option><option>Airtel</option><option>Glo</option><option>9mobile</option></select>
+<select id="dplan"><option value="350">1GB - ₦350</option><option value="700">2GB - ₦700</option><option value="1050">3GB - ₦1,050</option><option value="1750">5GB - ₦1,750</option></select>
+<input id="dphone" placeholder="Phone number" inputmode="tel">
+<button id="buyData">Buy Data</button></div>
+<div class="card"><h3>📞 Buy Airtime</h3>
+<select id="anet"><option>MTN</option><option>Airtel</option><option>Glo</option><option>9mobile</option></select>
+<input id="aamount" placeholder="Amount e.g. 500" inputmode="numeric">
+<input id="aphone" placeholder="Phone number" inputmode="tel">
+<button id="buyAir" class="blue">Buy Airtime</button></div>
+<div class="card"><h3>💸 Send to VoxChat User</h3>
+<input id="sphone" placeholder="Receiver phone number e.g. 0803..." inputmode="tel">
+<input id="samount" placeholder="Amount" inputmode="numeric">
+<button id="send" class="grey">Send Money</button></div>
+<div class="card"><h3>🧾 Transaction History</h3><div id="history">Loading...</div></div>
+<script type="module">
+import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getFirestore,doc,getDoc,updateDoc,setDoc,collection,addDoc,query,where,orderBy,limit,getDocs,serverTimestamp,increment}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
+const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i);
+let user=null,balance=0,myNumber='';
+const money=n=>'₦'+Number(n||0).toLocaleString();
+const ref=()=>'VOX'+Date.now();
+function show(){ $('bal').textContent=money(balance); }
+async function record(type,amount,extra={}){
+ await addDoc(collection(db,'transactions'),{userId:user.uid,type,amount,status:'successful',reference:ref(),createdAt:serverTimestamp(),...extra});
+ loadHistory();
+}
+async function changeBalance(amount){
+ balance+=amount; show();
+ await updateDoc(doc(db,'users',user.uid),{walletBalance:balance});
+}
+async function loadHistory(){
+ try{
+  const q=query(collection(db,'transactions'),where('userId','==',user.uid),orderBy('createdAt','desc'),limit(20));
+  const s=await getDocs(q);
+  $('history').innerHTML=s.empty?'No transaction yet.':s.docs.map(d=>{const t=d.data();
+   return `<div class="tx"><b>${t.type}</b> - ${money(t.amount)}<br><span class="muted">${t.network||''} ${t.phoneNumber||''} ${t.reference||''}</span></div>`}).join('');
+ }catch(e){ $('history').textContent='History error: '+e.message; }
+}
+onAuthStateChanged

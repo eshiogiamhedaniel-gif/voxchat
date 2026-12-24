@@ -1,0 +1,30 @@
+name: VoxChat call and push checks
+
+on:
+  push:
+    branches:
+      - voxchat-stabilization
+  pull_request:
+    branches:
+      - voxchat-stabilization
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Cloud Functions syntax
+        run: node --check functions/index.js
+      - name: Check shared navigation syntax
+        run: node --check nav.js
+      - name: Check messaging service worker syntax
+        run: node --check firebase-messaging-sw.js
+      - name: Check call page module syntax
+        run: |
+          node -e "const fs=require('fs');const html=fs.readFileSync('call.html','utf8');const match=html.match(/<script type=\"module\">([\\s\\S]*?)<\\/script>/);if(!match)throw new Error('Call module script not found');fs.writeFileSync('/tmp/voxchat-call-check.mjs',match[1]);"
+          node --check /tmp/voxchat-call-check.mjs

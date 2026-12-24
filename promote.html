@@ -103,15 +103,20 @@ function renderCountryList(){
  if(!countryList)return;
  const visible=allCountryNames;
  countryList.style.display='block';countryList.style.minHeight='180px';countryList.style.maxHeight='290px';countryList.style.overflowY='auto';
- countryList.innerHTML=visible.length?visible.map(name=>'<label style="display:flex;align-items:center;gap:10px;padding:7px 5px;margin:0;border-bottom:1px solid #ffffff10;color:#e9edef;font-size:14px"><input type="checkbox" data-country-choice value="'+name.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')+'" '+(pendingTargetCountries.includes(name)?'checked':'')+' style="width:18px;height:18px;flex:0 0 auto;accent-color:#00a884"><span>'+name.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span></label>').join(''):'<p class="muted">No matching country found.</p>';
+ countryList.innerHTML=visible.length?visible.map(name=>{const code=countryCodes.find(code=>(displayNames?.of(code)||code)===name)||'';const flag=code?String.fromCodePoint(...code.toUpperCase().split('').map(ch=>127397+ch.charCodeAt(0))):'🌐';const safeName=name.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');return '<label style="display:flex;align-items:center;gap:10px;padding:9px 7px;margin:0;border-bottom:1px solid #ffffff10;color:#e9edef;font-size:14px"><input type="checkbox" data-country-choice value="'+safeName+'" '+(pendingTargetCountries.includes(name)?'checked':'')+' style="width:19px;height:19px;flex:0 0 auto;accent-color:#00a884"><span style="font-size:18px;line-height:1">'+flag+'</span><span>'+safeName+'</span></label>'}).join(''):'<p class="muted">No matching country found.</p>';
  countryList.querySelectorAll('[data-country-choice]').forEach(box=>box.addEventListener('change',()=>{const name=box.value;if(box.checked&&!pendingTargetCountries.includes(name))pendingTargetCountries.push(name);if(!box.checked)pendingTargetCountries=pendingTargetCountries.filter(x=>x!==name);updateCountryStatus()}));
  updateCountryStatus();
 }
 function updateCountryStatus(){const chosen=pendingTargetCountries.slice().sort((a,b)=>a.localeCompare(b));if(allCountriesToggle)allCountriesToggle.checked=chosen.length===0;$('countrySelectionStatus').textContent=chosen.length?chosen.length+' selected (not saved yet): '+chosen.join(', '):'All Countries selected.'}
 function setCountrySelection(values){pendingTargetCountries=[...new Set(values||[])];renderCountryList()}
 allCountriesToggle?.addEventListener('change',()=>{if(allCountriesToggle.checked){pendingTargetCountries=[];renderCountryList()}else if(!pendingTargetCountries.length){allCountriesToggle.checked=true}});
-$('saveCountries').onclick=()=>{savedTargetCountries=pendingTargetCountries.slice();$('countrySelectionStatus').textContent=savedTargetCountries.length?savedTargetCountries.length+' countries saved: '+savedTargetCountries.join(', '):'All Countries selected.'};
-$('cancelCountries').onclick=()=>{setCountrySelection(savedTargetCountries);$('countrySelectionStatus').textContent=savedTargetCountries.length?savedTargetCountries.length+' countries saved: '+savedTargetCountries.join(', '):'No countries selected — all countries.'};
+const countrySearchBox=document.createElement('input');countrySearchBox.type='search';countrySearchBox.id='countrySearch';countrySearchBox.placeholder='Search countries...';countrySearchBox.setAttribute('aria-label','Search target countries');countrySearchBox.style.margin='8px 0';countryList.parentNode.insertBefore(countrySearchBox,countryList);
+countrySearchBox.addEventListener('input',()=>{const q=countrySearchBox.value.trim().toLocaleLowerCase();countryList.querySelectorAll('label').forEach(row=>row.style.display=row.textContent.toLocaleLowerCase().includes(q)?'flex':'none')});
+const editCountries=document.createElement('button');editCountries.type='button';editCountries.className='btn alt';editCountries.textContent='Change countries';editCountries.style.display='none';editCountries.style.marginTop='9px';countryList.parentNode.insertBefore(editCountries,countryList.nextSibling);
+function collapseCountryPicker(){countryList.style.display='none';countrySearchBox.style.display='none';editCountries.style.display='block'}
+editCountries.addEventListener('click',()=>{countryList.style.display='block';countrySearchBox.style.display='block';editCountries.style.display='none'});
+$('saveCountries').onclick=()=>{savedTargetCountries=pendingTargetCountries.slice();updateCountryStatus();$('countrySelectionStatus').textContent=savedTargetCountries.length?savedTargetCountries.length+' countries saved: '+savedTargetCountries.join(', '):'All countries selected';collapseCountryPicker()};
+$('cancelCountries').onclick=()=>{setCountrySelection(savedTargetCountries);$('countrySelectionStatus').textContent=savedTargetCountries.length?savedTargetCountries.length+' countries saved: '+savedTargetCountries.join(', '):'All countries selected';collapseCountryPicker()};
 setCountrySelection(savedTargetCountries);
 const ageMax=$('adAgeMax');for(let age=18;age<=65;age++){const option=document.createElement('option');option.value=age;option.textContent=age;ageMax.appendChild(option)}ageMax.value='65';
 $('adAgeMin').addEventListener('change',()=>{const min=Number($('adAgeMin').value);[...ageMax.options].forEach(o=>o.disabled=Number(o.value)<min);if(Number(ageMax.value)<min)ageMax.value=String(min)});
@@ -336,7 +341,183 @@ allToggle.addEventListener('change',e=>{e.stopImmediatePropagation();const boxes
 const saveCountries=$('saveCountries');if(saveCountries)saveCountries.addEventListener('click',()=>setTimeout(syncCount,0));
 syncCount();
 // Budget/currency display.
-const symbols={NGN:'₦',USD:',GBP:'£',EUR:'€',GHS:'₵',KES:'KSh',ZAR:'R',CAD:'C,AUD:'A,INR:'₹',JPY:'¥',CNY:'¥',BRL:'R,TRY:'₺'};
+const symbols={NGN:'₦',USD:'
+function currency(){return $('adCurrency')?.value||'NGN'}
+function money(n){try{return new Intl.NumberFormat(undefined,{style:'currency',currency:currency(),maximumFractionDigits:2}).format(Number(n)||0)}catch(e){return (symbols[currency()]||currency()+' ')+(Number(n)||0).toLocaleString()}}
+function refreshMoney(){const c=currency(),label=$('budgetCurrencyLabel');if(label)label.textContent=c;const total=Number($('adBudget')?.value)||0,days=Math.max(1,Number($('adDays')?.value)||1);const daily=total/days;const spend=$('dailySpend');if(spend)spend.textContent=money(daily)+' per day';}
+$('adBudget')?.addEventListener('input',refreshMoney);$('adDays')?.addEventListener('input',refreshMoney);$('adCurrency')?.addEventListener('change',refreshMoney);
+// Keep at least one placement selected.
+const placementIds=['placementFeed','placementReels','placementStories','placementSearch','placementMessages','placementProfile'];
+const placementWrap=$('placementVox')?.closest('.boost-section');
+if(placementWrap){
+ const old=placementWrap.querySelectorAll('.placement-option');old.forEach(x=>x.remove());
+ placementWrap.insertAdjacentHTML('beforeend',[
+ ['placementFeed','VoxChat Feed',true],['placementReels','VoxChat Reels',true],['placementStories','VoxChat Stories',true],['placementSearch','VoxChat Search',false],['placementMessages','VoxChat Messages',false],['placementProfile','VoxChat Profile',true]
+ ].map(([id,label,checked])=>'<label class="placement-option"><input type="checkbox" id="'+id+'" '+(checked?'checked':'')+'> '+label+'</label>').join(''));
+ placementWrap.addEventListener('change',e=>{if(!e.target.matches('.placement-option input'))return;const all=[...placementWrap.querySelectorAll('.placement-option input')];if(!all.some(x=>x.checked)){e.target.checked=true;alert('At least one placement must remain selected.')}});
+}
+// Local device drafts, saved as the form changes; this works whether or not Firebase is signed in.
+const draftKey='voxchat_boost_campaign_drafts_v1';
+function readDrafts(){try{return JSON.parse(localStorage.getItem(draftKey)||'[]')}catch(e){return []}}
+function snapshot(){const selected=[...countryBox.querySelectorAll('input[data-country-choice]:checked')].map(x=>x.value);return {id:'local-'+Date.now(),name:$('adName')?.value.trim()||'Untitled campaign',goal:$('adGoal')?.value||'Automatic',budget:Number($('adBudget')?.value)||0,currency:currency(),days:Number($('adDays')?.value)||1,countries:allToggle.checked?[]:selected,placements:placementWrap?[...placementWrap.querySelectorAll('input:checked')].map(x=>x.parentElement.textContent.trim()):[],type:$('adType')?.value||'profile',content:$('adContent')?.value||'',destination:$('adDestination')?.value||'',interests:$('adInterests')?.value||'',updatedAt:new Date().toISOString(),status:'Draft'};}
+function renderLocalDrafts(){const host=$('drafts');if(!host)return;const drafts=readDrafts();const old=host.querySelector('[data-local-drafts]');const section=old||document.createElement('div');section.dataset.localDrafts='1';section.innerHTML=drafts.length?drafts.map(d=>'<article class="draft"><b>'+esc(d.name)+'</b> <span class="pill">Draft</span><p class="muted">'+esc(d.goal)+' · '+esc(money(d.budget))+' · '+esc(d.days)+' days</p><div class="draft-actions"><button type="button" class="btn alt" data-edit-draft="'+esc(d.id)+'">Edit</button><button type="button" class="btn alt" data-delete-draft="'+esc(d.id)+'">Delete</button></div></article>').join('') :'<p class="muted">No saved drafts yet. Your campaign changes will be saved automatically on this device.</p>';if(!old)host.appendChild(section);}
+let draftTimer;
+function saveLocalDraft(){clearTimeout(draftTimer);draftTimer=setTimeout(()=>{const d=snapshot(),items=readDrafts();const index=items.findIndex(x=>x.id==='active-draft');d.id='active-draft';if(index>=0)items[index]=d;else items.unshift(d);try{localStorage.setItem(draftKey,JSON.stringify(items.slice(0,20)));renderLocalDrafts()}catch(e){console.warn('Could not save campaign draft',e)}},250)}
+['adName','adGoal','adType','adContent','adDestination','adBudget','adDays','adCurrency','adInterests'].forEach(id=>{const el=$(id);el?.addEventListener('input',saveLocalDraft);el?.addEventListener('change',saveLocalDraft)});
+document.querySelectorAll('input[name="boostGoal"]').forEach(el=>el.addEventListener('change',()=>{document.querySelectorAll('.goal-option').forEach(x=>x.classList.toggle('selected',x.querySelector('input')?.checked));saveLocalDraft()}));
+placementWrap?.addEventListener('change',saveLocalDraft);countryBox.addEventListener('change',saveLocalDraft);allToggle.addEventListener('change',saveLocalDraft);
+$('saveCountries')?.addEventListener('click',saveLocalDraft);
+const draftsHost=$('drafts');draftsHost?.addEventListener('click',e=>{const edit=e.target.closest('[data-edit-draft]'),del=e.target.closest('[data-delete-draft]');if(edit){const d=readDrafts().find(x=>x.id===edit.dataset.editDraft);if(!d)return;$('adName').value=d.name;$('adGoal').value=d.goal;$('adType').value=d.type;$('adContent').value=d.content;$('adDestination').value=d.destination;$('adBudget').value=d.budget;$('adDays').value=d.days;$('adCurrency').value=d.currency;$('adInterests').value=d.interests;document.querySelectorAll('input[name="boostGoal"]').forEach(x=>x.checked=x.value===d.goal);const all=countryBox.querySelectorAll('input[data-country-choice]');all.forEach(x=>x.checked=d.countries.includes(x.value));allToggle.checked=!d.countries.length;refreshMoney();$('adName').scrollIntoView({behavior:'smooth',block:'center'});}if(del){const next=readDrafts().filter(x=>x.id!==del.dataset.deleteDraft);localStorage.setItem(draftKey,JSON.stringify(next));renderLocalDrafts();}});
+renderLocalDrafts();
+const draftsObserver=$('drafts')?new MutationObserver(()=>{if(!$('drafts').querySelector('[data-local-drafts]'))renderLocalDrafts()}):null;if(draftsObserver)draftsObserver.observe($('drafts'),{childList:true});
+// Payment summary gate. Terms are validated before showing summary; no payment is initiated here.
+const overlay=$('boostPaymentOverlay'),summary=$('boostPaymentSummary'),boost=$('saveAd');
+function showSummary(){const terms=$('adTerms');if(!terms?.checked){const msg=$('adResult');if(msg){msg.textContent='Tick the box to agree first';msg.style.display='block'}terms?.scrollIntoView({behavior:'smooth',block:'center'});terms?.focus();return;}
+ const total=Number($('adBudget')?.value)||0,days=Math.max(1,Number($('adDays')?.value)||1),chosen=[...countryBox.querySelectorAll('input[data-country-choice]:checked')].map(x=>x.value),places=placementWrap?[...placementWrap.querySelectorAll('input:checked')].map(x=>x.parentElement.textContent.trim()):[];
+ if(!places.length){alert('Select at least one placement.');return;}
+ const lines=[['Total budget',money(total)],['Duration',days+' days'],['Daily spend',money(total/days)],['Currency',currency()],['Countries',allToggle.checked?'All Countries':(chosen.join(', ')||'None selected')],['Placements',places.join(', ')]];
+ summary.innerHTML=lines.map(x=>'<div class="payment-line"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');overlay.style.display='flex';document.body.style.overflow='hidden';}
+function closeSummary(){overlay.style.display='none';document.body.style.overflow='';}
+if(boost)boost.onclick=e=>{e.preventDefault();showSummary()};
+$('closeBoostPayment')?.addEventListener('click',closeSummary);overlay?.addEventListener('click',e=>{if(e.target===overlay)closeSummary()});
+$('continueBoostPayment')?.addEventListener('click',()=>{closeSummary();location.href='orders.html?tab=payments&source=boost';});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay?.style.display==='flex')closeSummary()});
+refreshMoney();
+});
+</script>
+</body></html>,GBP:'£',EUR:'€',GHS:'₵',KES:'KSh',ZAR:'R',CAD:'C
+function currency(){return $('adCurrency')?.value||'NGN'}
+function money(n){try{return new Intl.NumberFormat(undefined,{style:'currency',currency:currency(),maximumFractionDigits:2}).format(Number(n)||0)}catch(e){return (symbols[currency()]||currency()+' ')+(Number(n)||0).toLocaleString()}}
+function refreshMoney(){const c=currency(),label=$('budgetCurrencyLabel');if(label)label.textContent=c;const total=Number($('adBudget')?.value)||0,days=Math.max(1,Number($('adDays')?.value)||1);const daily=total/days;const spend=$('dailySpend');if(spend)spend.textContent=money(daily)+' per day';}
+$('adBudget')?.addEventListener('input',refreshMoney);$('adDays')?.addEventListener('input',refreshMoney);$('adCurrency')?.addEventListener('change',refreshMoney);
+// Keep at least one placement selected.
+const placementIds=['placementFeed','placementReels','placementStories','placementSearch','placementMessages','placementProfile'];
+const placementWrap=$('placementVox')?.closest('.boost-section');
+if(placementWrap){
+ const old=placementWrap.querySelectorAll('.placement-option');old.forEach(x=>x.remove());
+ placementWrap.insertAdjacentHTML('beforeend',[
+ ['placementFeed','VoxChat Feed',true],['placementReels','VoxChat Reels',true],['placementStories','VoxChat Stories',true],['placementSearch','VoxChat Search',false],['placementMessages','VoxChat Messages',false],['placementProfile','VoxChat Profile',true]
+ ].map(([id,label,checked])=>'<label class="placement-option"><input type="checkbox" id="'+id+'" '+(checked?'checked':'')+'> '+label+'</label>').join(''));
+ placementWrap.addEventListener('change',e=>{if(!e.target.matches('.placement-option input'))return;const all=[...placementWrap.querySelectorAll('.placement-option input')];if(!all.some(x=>x.checked)){e.target.checked=true;alert('At least one placement must remain selected.')}});
+}
+// Local device drafts, saved as the form changes; this works whether or not Firebase is signed in.
+const draftKey='voxchat_boost_campaign_drafts_v1';
+function readDrafts(){try{return JSON.parse(localStorage.getItem(draftKey)||'[]')}catch(e){return []}}
+function snapshot(){const selected=[...countryBox.querySelectorAll('input[data-country-choice]:checked')].map(x=>x.value);return {id:'local-'+Date.now(),name:$('adName')?.value.trim()||'Untitled campaign',goal:$('adGoal')?.value||'Automatic',budget:Number($('adBudget')?.value)||0,currency:currency(),days:Number($('adDays')?.value)||1,countries:allToggle.checked?[]:selected,placements:placementWrap?[...placementWrap.querySelectorAll('input:checked')].map(x=>x.parentElement.textContent.trim()):[],type:$('adType')?.value||'profile',content:$('adContent')?.value||'',destination:$('adDestination')?.value||'',interests:$('adInterests')?.value||'',updatedAt:new Date().toISOString(),status:'Draft'};}
+function renderLocalDrafts(){const host=$('drafts');if(!host)return;const drafts=readDrafts();const old=host.querySelector('[data-local-drafts]');const section=old||document.createElement('div');section.dataset.localDrafts='1';section.innerHTML=drafts.length?drafts.map(d=>'<article class="draft"><b>'+esc(d.name)+'</b> <span class="pill">Draft</span><p class="muted">'+esc(d.goal)+' · '+esc(money(d.budget))+' · '+esc(d.days)+' days</p><div class="draft-actions"><button type="button" class="btn alt" data-edit-draft="'+esc(d.id)+'">Edit</button><button type="button" class="btn alt" data-delete-draft="'+esc(d.id)+'">Delete</button></div></article>').join('') :'<p class="muted">No saved drafts yet. Your campaign changes will be saved automatically on this device.</p>';if(!old)host.appendChild(section);}
+let draftTimer;
+function saveLocalDraft(){clearTimeout(draftTimer);draftTimer=setTimeout(()=>{const d=snapshot(),items=readDrafts();const index=items.findIndex(x=>x.id==='active-draft');d.id='active-draft';if(index>=0)items[index]=d;else items.unshift(d);try{localStorage.setItem(draftKey,JSON.stringify(items.slice(0,20)));renderLocalDrafts()}catch(e){console.warn('Could not save campaign draft',e)}},250)}
+['adName','adGoal','adType','adContent','adDestination','adBudget','adDays','adCurrency','adInterests'].forEach(id=>{const el=$(id);el?.addEventListener('input',saveLocalDraft);el?.addEventListener('change',saveLocalDraft)});
+document.querySelectorAll('input[name="boostGoal"]').forEach(el=>el.addEventListener('change',()=>{document.querySelectorAll('.goal-option').forEach(x=>x.classList.toggle('selected',x.querySelector('input')?.checked));saveLocalDraft()}));
+placementWrap?.addEventListener('change',saveLocalDraft);countryBox.addEventListener('change',saveLocalDraft);allToggle.addEventListener('change',saveLocalDraft);
+$('saveCountries')?.addEventListener('click',saveLocalDraft);
+const draftsHost=$('drafts');draftsHost?.addEventListener('click',e=>{const edit=e.target.closest('[data-edit-draft]'),del=e.target.closest('[data-delete-draft]');if(edit){const d=readDrafts().find(x=>x.id===edit.dataset.editDraft);if(!d)return;$('adName').value=d.name;$('adGoal').value=d.goal;$('adType').value=d.type;$('adContent').value=d.content;$('adDestination').value=d.destination;$('adBudget').value=d.budget;$('adDays').value=d.days;$('adCurrency').value=d.currency;$('adInterests').value=d.interests;document.querySelectorAll('input[name="boostGoal"]').forEach(x=>x.checked=x.value===d.goal);const all=countryBox.querySelectorAll('input[data-country-choice]');all.forEach(x=>x.checked=d.countries.includes(x.value));allToggle.checked=!d.countries.length;refreshMoney();$('adName').scrollIntoView({behavior:'smooth',block:'center'});}if(del){const next=readDrafts().filter(x=>x.id!==del.dataset.deleteDraft);localStorage.setItem(draftKey,JSON.stringify(next));renderLocalDrafts();}});
+renderLocalDrafts();
+const draftsObserver=$('drafts')?new MutationObserver(()=>{if(!$('drafts').querySelector('[data-local-drafts]'))renderLocalDrafts()}):null;if(draftsObserver)draftsObserver.observe($('drafts'),{childList:true});
+// Payment summary gate. Terms are validated before showing summary; no payment is initiated here.
+const overlay=$('boostPaymentOverlay'),summary=$('boostPaymentSummary'),boost=$('saveAd');
+function showSummary(){const terms=$('adTerms');if(!terms?.checked){const msg=$('adResult');if(msg){msg.textContent='Tick the box to agree first';msg.style.display='block'}terms?.scrollIntoView({behavior:'smooth',block:'center'});terms?.focus();return;}
+ const total=Number($('adBudget')?.value)||0,days=Math.max(1,Number($('adDays')?.value)||1),chosen=[...countryBox.querySelectorAll('input[data-country-choice]:checked')].map(x=>x.value),places=placementWrap?[...placementWrap.querySelectorAll('input:checked')].map(x=>x.parentElement.textContent.trim()):[];
+ if(!places.length){alert('Select at least one placement.');return;}
+ const lines=[['Total budget',money(total)],['Duration',days+' days'],['Daily spend',money(total/days)],['Currency',currency()],['Countries',allToggle.checked?'All Countries':(chosen.join(', ')||'None selected')],['Placements',places.join(', ')]];
+ summary.innerHTML=lines.map(x=>'<div class="payment-line"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');overlay.style.display='flex';document.body.style.overflow='hidden';}
+function closeSummary(){overlay.style.display='none';document.body.style.overflow='';}
+if(boost)boost.onclick=e=>{e.preventDefault();showSummary()};
+$('closeBoostPayment')?.addEventListener('click',closeSummary);overlay?.addEventListener('click',e=>{if(e.target===overlay)closeSummary()});
+$('continueBoostPayment')?.addEventListener('click',()=>{closeSummary();location.href='orders.html?tab=payments&source=boost';});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay?.style.display==='flex')closeSummary()});
+refreshMoney();
+});
+</script>
+</body></html>,AUD:'A
+function currency(){return $('adCurrency')?.value||'NGN'}
+function money(n){try{return new Intl.NumberFormat(undefined,{style:'currency',currency:currency(),maximumFractionDigits:2}).format(Number(n)||0)}catch(e){return (symbols[currency()]||currency()+' ')+(Number(n)||0).toLocaleString()}}
+function refreshMoney(){const c=currency(),label=$('budgetCurrencyLabel');if(label)label.textContent=c;const total=Number($('adBudget')?.value)||0,days=Math.max(1,Number($('adDays')?.value)||1);const daily=total/days;const spend=$('dailySpend');if(spend)spend.textContent=money(daily)+' per day';}
+$('adBudget')?.addEventListener('input',refreshMoney);$('adDays')?.addEventListener('input',refreshMoney);$('adCurrency')?.addEventListener('change',refreshMoney);
+// Keep at least one placement selected.
+const placementIds=['placementFeed','placementReels','placementStories','placementSearch','placementMessages','placementProfile'];
+const placementWrap=$('placementVox')?.closest('.boost-section');
+if(placementWrap){
+ const old=placementWrap.querySelectorAll('.placement-option');old.forEach(x=>x.remove());
+ placementWrap.insertAdjacentHTML('beforeend',[
+ ['placementFeed','VoxChat Feed',true],['placementReels','VoxChat Reels',true],['placementStories','VoxChat Stories',true],['placementSearch','VoxChat Search',false],['placementMessages','VoxChat Messages',false],['placementProfile','VoxChat Profile',true]
+ ].map(([id,label,checked])=>'<label class="placement-option"><input type="checkbox" id="'+id+'" '+(checked?'checked':'')+'> '+label+'</label>').join(''));
+ placementWrap.addEventListener('change',e=>{if(!e.target.matches('.placement-option input'))return;const all=[...placementWrap.querySelectorAll('.placement-option input')];if(!all.some(x=>x.checked)){e.target.checked=true;alert('At least one placement must remain selected.')}});
+}
+// Local device drafts, saved as the form changes; this works whether or not Firebase is signed in.
+const draftKey='voxchat_boost_campaign_drafts_v1';
+function readDrafts(){try{return JSON.parse(localStorage.getItem(draftKey)||'[]')}catch(e){return []}}
+function snapshot(){const selected=[...countryBox.querySelectorAll('input[data-country-choice]:checked')].map(x=>x.value);return {id:'local-'+Date.now(),name:$('adName')?.value.trim()||'Untitled campaign',goal:$('adGoal')?.value||'Automatic',budget:Number($('adBudget')?.value)||0,currency:currency(),days:Number($('adDays')?.value)||1,countries:allToggle.checked?[]:selected,placements:placementWrap?[...placementWrap.querySelectorAll('input:checked')].map(x=>x.parentElement.textContent.trim()):[],type:$('adType')?.value||'profile',content:$('adContent')?.value||'',destination:$('adDestination')?.value||'',interests:$('adInterests')?.value||'',updatedAt:new Date().toISOString(),status:'Draft'};}
+function renderLocalDrafts(){const host=$('drafts');if(!host)return;const drafts=readDrafts();const old=host.querySelector('[data-local-drafts]');const section=old||document.createElement('div');section.dataset.localDrafts='1';section.innerHTML=drafts.length?drafts.map(d=>'<article class="draft"><b>'+esc(d.name)+'</b> <span class="pill">Draft</span><p class="muted">'+esc(d.goal)+' · '+esc(money(d.budget))+' · '+esc(d.days)+' days</p><div class="draft-actions"><button type="button" class="btn alt" data-edit-draft="'+esc(d.id)+'">Edit</button><button type="button" class="btn alt" data-delete-draft="'+esc(d.id)+'">Delete</button></div></article>').join('') :'<p class="muted">No saved drafts yet. Your campaign changes will be saved automatically on this device.</p>';if(!old)host.appendChild(section);}
+let draftTimer;
+function saveLocalDraft(){clearTimeout(draftTimer);draftTimer=setTimeout(()=>{const d=snapshot(),items=readDrafts();const index=items.findIndex(x=>x.id==='active-draft');d.id='active-draft';if(index>=0)items[index]=d;else items.unshift(d);try{localStorage.setItem(draftKey,JSON.stringify(items.slice(0,20)));renderLocalDrafts()}catch(e){console.warn('Could not save campaign draft',e)}},250)}
+['adName','adGoal','adType','adContent','adDestination','adBudget','adDays','adCurrency','adInterests'].forEach(id=>{const el=$(id);el?.addEventListener('input',saveLocalDraft);el?.addEventListener('change',saveLocalDraft)});
+document.querySelectorAll('input[name="boostGoal"]').forEach(el=>el.addEventListener('change',()=>{document.querySelectorAll('.goal-option').forEach(x=>x.classList.toggle('selected',x.querySelector('input')?.checked));saveLocalDraft()}));
+placementWrap?.addEventListener('change',saveLocalDraft);countryBox.addEventListener('change',saveLocalDraft);allToggle.addEventListener('change',saveLocalDraft);
+$('saveCountries')?.addEventListener('click',saveLocalDraft);
+const draftsHost=$('drafts');draftsHost?.addEventListener('click',e=>{const edit=e.target.closest('[data-edit-draft]'),del=e.target.closest('[data-delete-draft]');if(edit){const d=readDrafts().find(x=>x.id===edit.dataset.editDraft);if(!d)return;$('adName').value=d.name;$('adGoal').value=d.goal;$('adType').value=d.type;$('adContent').value=d.content;$('adDestination').value=d.destination;$('adBudget').value=d.budget;$('adDays').value=d.days;$('adCurrency').value=d.currency;$('adInterests').value=d.interests;document.querySelectorAll('input[name="boostGoal"]').forEach(x=>x.checked=x.value===d.goal);const all=countryBox.querySelectorAll('input[data-country-choice]');all.forEach(x=>x.checked=d.countries.includes(x.value));allToggle.checked=!d.countries.length;refreshMoney();$('adName').scrollIntoView({behavior:'smooth',block:'center'});}if(del){const next=readDrafts().filter(x=>x.id!==del.dataset.deleteDraft);localStorage.setItem(draftKey,JSON.stringify(next));renderLocalDrafts();}});
+renderLocalDrafts();
+const draftsObserver=$('drafts')?new MutationObserver(()=>{if(!$('drafts').querySelector('[data-local-drafts]'))renderLocalDrafts()}):null;if(draftsObserver)draftsObserver.observe($('drafts'),{childList:true});
+// Payment summary gate. Terms are validated before showing summary; no payment is initiated here.
+const overlay=$('boostPaymentOverlay'),summary=$('boostPaymentSummary'),boost=$('saveAd');
+function showSummary(){const terms=$('adTerms');if(!terms?.checked){const msg=$('adResult');if(msg){msg.textContent='Tick the box to agree first';msg.style.display='block'}terms?.scrollIntoView({behavior:'smooth',block:'center'});terms?.focus();return;}
+ const total=Number($('adBudget')?.value)||0,days=Math.max(1,Number($('adDays')?.value)||1),chosen=[...countryBox.querySelectorAll('input[data-country-choice]:checked')].map(x=>x.value),places=placementWrap?[...placementWrap.querySelectorAll('input:checked')].map(x=>x.parentElement.textContent.trim()):[];
+ if(!places.length){alert('Select at least one placement.');return;}
+ const lines=[['Total budget',money(total)],['Duration',days+' days'],['Daily spend',money(total/days)],['Currency',currency()],['Countries',allToggle.checked?'All Countries':(chosen.join(', ')||'None selected')],['Placements',places.join(', ')]];
+ summary.innerHTML=lines.map(x=>'<div class="payment-line"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');overlay.style.display='flex';document.body.style.overflow='hidden';}
+function closeSummary(){overlay.style.display='none';document.body.style.overflow='';}
+if(boost)boost.onclick=e=>{e.preventDefault();showSummary()};
+$('closeBoostPayment')?.addEventListener('click',closeSummary);overlay?.addEventListener('click',e=>{if(e.target===overlay)closeSummary()});
+$('continueBoostPayment')?.addEventListener('click',()=>{closeSummary();location.href='orders.html?tab=payments&source=boost';});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay?.style.display==='flex')closeSummary()});
+refreshMoney();
+});
+</script>
+</body></html>,INR:'₹',JPY:'¥',CNY:'¥',BRL:'R
+function currency(){return $('adCurrency')?.value||'NGN'}
+function money(n){try{return new Intl.NumberFormat(undefined,{style:'currency',currency:currency(),maximumFractionDigits:2}).format(Number(n)||0)}catch(e){return (symbols[currency()]||currency()+' ')+(Number(n)||0).toLocaleString()}}
+function refreshMoney(){const c=currency(),label=$('budgetCurrencyLabel');if(label)label.textContent=c;const total=Number($('adBudget')?.value)||0,days=Math.max(1,Number($('adDays')?.value)||1);const daily=total/days;const spend=$('dailySpend');if(spend)spend.textContent=money(daily)+' per day';}
+$('adBudget')?.addEventListener('input',refreshMoney);$('adDays')?.addEventListener('input',refreshMoney);$('adCurrency')?.addEventListener('change',refreshMoney);
+// Keep at least one placement selected.
+const placementIds=['placementFeed','placementReels','placementStories','placementSearch','placementMessages','placementProfile'];
+const placementWrap=$('placementVox')?.closest('.boost-section');
+if(placementWrap){
+ const old=placementWrap.querySelectorAll('.placement-option');old.forEach(x=>x.remove());
+ placementWrap.insertAdjacentHTML('beforeend',[
+ ['placementFeed','VoxChat Feed',true],['placementReels','VoxChat Reels',true],['placementStories','VoxChat Stories',true],['placementSearch','VoxChat Search',false],['placementMessages','VoxChat Messages',false],['placementProfile','VoxChat Profile',true]
+ ].map(([id,label,checked])=>'<label class="placement-option"><input type="checkbox" id="'+id+'" '+(checked?'checked':'')+'> '+label+'</label>').join(''));
+ placementWrap.addEventListener('change',e=>{if(!e.target.matches('.placement-option input'))return;const all=[...placementWrap.querySelectorAll('.placement-option input')];if(!all.some(x=>x.checked)){e.target.checked=true;alert('At least one placement must remain selected.')}});
+}
+// Local device drafts, saved as the form changes; this works whether or not Firebase is signed in.
+const draftKey='voxchat_boost_campaign_drafts_v1';
+function readDrafts(){try{return JSON.parse(localStorage.getItem(draftKey)||'[]')}catch(e){return []}}
+function snapshot(){const selected=[...countryBox.querySelectorAll('input[data-country-choice]:checked')].map(x=>x.value);return {id:'local-'+Date.now(),name:$('adName')?.value.trim()||'Untitled campaign',goal:$('adGoal')?.value||'Automatic',budget:Number($('adBudget')?.value)||0,currency:currency(),days:Number($('adDays')?.value)||1,countries:allToggle.checked?[]:selected,placements:placementWrap?[...placementWrap.querySelectorAll('input:checked')].map(x=>x.parentElement.textContent.trim()):[],type:$('adType')?.value||'profile',content:$('adContent')?.value||'',destination:$('adDestination')?.value||'',interests:$('adInterests')?.value||'',updatedAt:new Date().toISOString(),status:'Draft'};}
+function renderLocalDrafts(){const host=$('drafts');if(!host)return;const drafts=readDrafts();const old=host.querySelector('[data-local-drafts]');const section=old||document.createElement('div');section.dataset.localDrafts='1';section.innerHTML=drafts.length?drafts.map(d=>'<article class="draft"><b>'+esc(d.name)+'</b> <span class="pill">Draft</span><p class="muted">'+esc(d.goal)+' · '+esc(money(d.budget))+' · '+esc(d.days)+' days</p><div class="draft-actions"><button type="button" class="btn alt" data-edit-draft="'+esc(d.id)+'">Edit</button><button type="button" class="btn alt" data-delete-draft="'+esc(d.id)+'">Delete</button></div></article>').join('') :'<p class="muted">No saved drafts yet. Your campaign changes will be saved automatically on this device.</p>';if(!old)host.appendChild(section);}
+let draftTimer;
+function saveLocalDraft(){clearTimeout(draftTimer);draftTimer=setTimeout(()=>{const d=snapshot(),items=readDrafts();const index=items.findIndex(x=>x.id==='active-draft');d.id='active-draft';if(index>=0)items[index]=d;else items.unshift(d);try{localStorage.setItem(draftKey,JSON.stringify(items.slice(0,20)));renderLocalDrafts()}catch(e){console.warn('Could not save campaign draft',e)}},250)}
+['adName','adGoal','adType','adContent','adDestination','adBudget','adDays','adCurrency','adInterests'].forEach(id=>{const el=$(id);el?.addEventListener('input',saveLocalDraft);el?.addEventListener('change',saveLocalDraft)});
+document.querySelectorAll('input[name="boostGoal"]').forEach(el=>el.addEventListener('change',()=>{document.querySelectorAll('.goal-option').forEach(x=>x.classList.toggle('selected',x.querySelector('input')?.checked));saveLocalDraft()}));
+placementWrap?.addEventListener('change',saveLocalDraft);countryBox.addEventListener('change',saveLocalDraft);allToggle.addEventListener('change',saveLocalDraft);
+$('saveCountries')?.addEventListener('click',saveLocalDraft);
+const draftsHost=$('drafts');draftsHost?.addEventListener('click',e=>{const edit=e.target.closest('[data-edit-draft]'),del=e.target.closest('[data-delete-draft]');if(edit){const d=readDrafts().find(x=>x.id===edit.dataset.editDraft);if(!d)return;$('adName').value=d.name;$('adGoal').value=d.goal;$('adType').value=d.type;$('adContent').value=d.content;$('adDestination').value=d.destination;$('adBudget').value=d.budget;$('adDays').value=d.days;$('adCurrency').value=d.currency;$('adInterests').value=d.interests;document.querySelectorAll('input[name="boostGoal"]').forEach(x=>x.checked=x.value===d.goal);const all=countryBox.querySelectorAll('input[data-country-choice]');all.forEach(x=>x.checked=d.countries.includes(x.value));allToggle.checked=!d.countries.length;refreshMoney();$('adName').scrollIntoView({behavior:'smooth',block:'center'});}if(del){const next=readDrafts().filter(x=>x.id!==del.dataset.deleteDraft);localStorage.setItem(draftKey,JSON.stringify(next));renderLocalDrafts();}});
+renderLocalDrafts();
+const draftsObserver=$('drafts')?new MutationObserver(()=>{if(!$('drafts').querySelector('[data-local-drafts]'))renderLocalDrafts()}):null;if(draftsObserver)draftsObserver.observe($('drafts'),{childList:true});
+// Payment summary gate. Terms are validated before showing summary; no payment is initiated here.
+const overlay=$('boostPaymentOverlay'),summary=$('boostPaymentSummary'),boost=$('saveAd');
+function showSummary(){const terms=$('adTerms');if(!terms?.checked){const msg=$('adResult');if(msg){msg.textContent='Tick the box to agree first';msg.style.display='block'}terms?.scrollIntoView({behavior:'smooth',block:'center'});terms?.focus();return;}
+ const total=Number($('adBudget')?.value)||0,days=Math.max(1,Number($('adDays')?.value)||1),chosen=[...countryBox.querySelectorAll('input[data-country-choice]:checked')].map(x=>x.value),places=placementWrap?[...placementWrap.querySelectorAll('input:checked')].map(x=>x.parentElement.textContent.trim()):[];
+ if(!places.length){alert('Select at least one placement.');return;}
+ const lines=[['Total budget',money(total)],['Duration',days+' days'],['Daily spend',money(total/days)],['Currency',currency()],['Countries',allToggle.checked?'All Countries':(chosen.join(', ')||'None selected')],['Placements',places.join(', ')]];
+ summary.innerHTML=lines.map(x=>'<div class="payment-line"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');overlay.style.display='flex';document.body.style.overflow='hidden';}
+function closeSummary(){overlay.style.display='none';document.body.style.overflow='';}
+if(boost)boost.onclick=e=>{e.preventDefault();showSummary()};
+$('closeBoostPayment')?.addEventListener('click',closeSummary);overlay?.addEventListener('click',e=>{if(e.target===overlay)closeSummary()});
+$('continueBoostPayment')?.addEventListener('click',()=>{closeSummary();location.href='orders.html?tab=payments&source=boost';});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay?.style.display==='flex')closeSummary()});
+refreshMoney();
+});
+</script>
+</body></html>,TRY:'₺'};
 function currency(){return $('adCurrency')?.value||'NGN'}
 function money(n){try{return new Intl.NumberFormat(undefined,{style:'currency',currency:currency(),maximumFractionDigits:2}).format(Number(n)||0)}catch(e){return (symbols[currency()]||currency()+' ')+(Number(n)||0).toLocaleString()}}
 function refreshMoney(){const c=currency(),label=$('budgetCurrencyLabel');if(label)label.textContent=c;const total=Number($('adBudget')?.value)||0,days=Math.max(1,Number($('adDays')?.value)||1);const daily=total/days;const spend=$('dailySpend');if(spend)spend.textContent=money(daily)+' per day';}

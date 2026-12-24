@@ -1,60 +1,217 @@
-<!DOCTYPE html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vox Wallet</title><style>
-body{margin:0;background:#0b141a;color:#e9edef;font:15px Arial;padding:18px 16px 90px}
-h1{color:#00a884;text-align:center}.card{background:#1f2c34;border-radius:14px;padding:18px;max-width:460px;margin:14px auto}
-.balance{font-size:34px;font-weight:700;text-align:center;margin:10px}
-input,select{width:100%;box-sizing:border-box;background:#0b141a;border:1px solid #ffffff22;border-radius:9px;color:#fff;padding:14px;margin:7px 0;font-size:16px}
-button{width:100%;border:0;border-radius:9px;padding:14px;margin-top:10px;background:#00a884;color:#fff;font-weight:700;font-size:16px}
-.blue{background:#1976d2}.grey{background:#2a3942}.muted{color:#8696a0}.tx{border-bottom:1px solid #ffffff18;padding:10px 0}
-#msg{color:#ffb74d;min-height:22px;text-align:center}
-</style></head><body>
-<h1>💰 Vox Wallet</h1><p id="msg">Loading wallet...</p>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b141a">
+<title>Vox Wallet</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0b141a;color:#e9edef;font:15px Arial,sans-serif;padding:18px 16px 90px}
+h1{color:#00a884;text-align:center;margin:8px 0 14px}.card{background:#1f2c34;border-radius:14px;padding:18px;max-width:460px;margin:14px auto}
+.balance{font-size:34px;font-weight:700;text-align:center;margin:10px}.muted{color:#9aabb5}.center{text-align:center}
+input,select{width:100%;background:#0b141a;border:1px solid #ffffff22;border-radius:9px;color:#fff;padding:14px;margin:7px 0;font-size:16px}
+button{border:0;border-radius:9px;padding:13px 14px;margin-top:10px;background:#00a884;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}.wide{width:100%}.blue{background:#1976d2}.grey{background:#2a3942}
+.networks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 4px}
+.network{margin:0;padding:12px 4px;background:#2a3942;border:1px solid #ffffff20;color:#dce5e9}
+.network.active{background:#00a884;border:1px solid #5de0bd;color:#fff;box-shadow:0 0 0 2px #00a88433}
+#msg{max-width:460px;margin:0 auto 12px;min-height:22px;text-align:center;color:#ffcc80;overflow-wrap:anywhere}
+#msg.error{color:#ff8b8b}#msg.success{color:#77e4bd}
+.tx{border-bottom:1px solid #ffffff18;padding:11px 0;overflow-wrap:anywhere}.tx:last-child{border:0}
+#signedOut{display:none;max-width:460px;margin:30px auto;text-align:center;background:#1f2c34;border-radius:14px;padding:22px}
+#signedOut button{width:100%}.small{font-size:12px;line-height:1.5}
+</style>
+</head>
+<body>
+<h1>💰 Vox Wallet</h1>
+<p id="msg" role="status" aria-live="polite">Loading wallet...</p>
+<section id="signedOut">
+<h2>Sign in required</h2><p>Please sign in first to open your VoxChat wallet.</p>
+<button class="wide" id="signIn">Go to sign in</button>
+</section>
+<main id="wallet" hidden>
 <div class="card">
-<div class="muted" style="text-align:center">Wallet Balance</div>
-<div class="balance" id="bal">₦0</div>
-<button id="fund">➕ Test Fund ₦10,000</button>
-<p class="muted">TEST MODE: This is fake money for testing only.</p>
+<div class="muted center">Wallet Balance</div><div class="balance" id="bal">₦0</div>
+<button class="wide" id="fund">➕ Test Fund ₦10,000</button>
+<p class="muted small">TEST MODE: This is fake money for testing only. No real payment or airtime/data delivery occurs.</p>
 </div>
 <div class="card"><h3>📶 Buy Data</h3>
-<select id="dnet"><option>MTN</option><option>Airtel</option><option>Glo</option><option>9mobile</option></select>
-<select id="dplan"><option value="350">1GB - ₦350</option><option value="700">2GB - ₦700</option><option value="1050">3GB - ₦1,050</option><option value="1750">5GB - ₦1,750</option></select>
-<input id="dphone" placeholder="Phone number" inputmode="tel">
-<button id="buyData">Buy Data</button></div>
+<p class="muted small">Choose a network</p>
+<div class="networks" id="dataNetworks" role="group" aria-label="Data network">
+<button type="button" class="network active" data-network="MTN">MTN</button>
+<button type="button" class="network" data-network="Airtel">Airtel</button>
+<button type="button" class="network" data-network="Glo">Glo</button>
+<button type="button" class="network" data-network="9mobile">9mobile</button>
+</div>
+<select id="dplan" aria-label="Data plan"><option value="350">1GB - ₦350</option><option value="700">2GB - ₦700</option><option value="1050">3GB - ₦1,050</option><option value="1750">5GB - ₦1,750</option></select>
+<input id="dphone" placeholder="Phone number" inputmode="tel" autocomplete="tel">
+<button id="buyData" class="wide">Buy Data</button></div>
 <div class="card"><h3>📞 Buy Airtime</h3>
-<select id="anet"><option>MTN</option><option>Airtel</option><option>Glo</option><option>9mobile</option></select>
+<p class="muted small">Choose a network</p>
+<div class="networks" id="airNetworks" role="group" aria-label="Airtime network">
+<button type="button" class="network active" data-network="MTN">MTN</button>
+<button type="button" class="network" data-network="Airtel">Airtel</button>
+<button type="button" class="network" data-network="Glo">Glo</button>
+<button type="button" class="network" data-network="9mobile">9mobile</button>
+</div>
 <input id="aamount" placeholder="Amount e.g. 500" inputmode="numeric">
-<input id="aphone" placeholder="Phone number" inputmode="tel">
-<button id="buyAir" class="blue">Buy Airtime</button></div>
+<input id="aphone" placeholder="Phone number" inputmode="tel" autocomplete="tel">
+<button id="buyAir" class="wide blue">Buy Airtime</button></div>
 <div class="card"><h3>💸 Send to VoxChat User</h3>
 <input id="sphone" placeholder="Receiver phone number e.g. 0803..." inputmode="tel">
 <input id="samount" placeholder="Amount" inputmode="numeric">
-<button id="send" class="grey">Send Money</button></div>
-<div class="card"><h3>🧾 Transaction History</h3><div id="history">Loading...</div></div>
+<button id="send" class="wide grey">Send Money</button></div>
+<div class="card"><h3>🧾 Transaction History</h3><div id="history" class="muted">Loading...</div></div>
+</main>
 <script type="module">
-import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import{getFirestore,doc,getDoc,updateDoc,setDoc,collection,addDoc,query,where,orderBy,limit,getDocs,serverTimestamp,increment}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {getFirestore,doc,getDoc,setDoc,collection,addDoc,query,where,orderBy,limit,getDocs,serverTimestamp,runTransaction} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
 const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c6'});
-const auth=getAuth(app),db=getFirestore(app),$=i=>document.getElementById(i);
-let user=null,balance=0,myNumber='';
-const money=n=>'₦'+Number(n||0).toLocaleString();
-const ref=()=>'VOX'+Date.now();
-function show(){ $('bal').textContent=money(balance); }
-async function record(type,amount,extra={}){
- await addDoc(collection(db,'transactions'),{userId:user.uid,type,amount,status:'successful',reference:ref(),createdAt:serverTimestamp(),...extra});
- loadHistory();
-}
-async function changeBalance(amount){
- balance+=amount; show();
- await updateDoc(doc(db,'users',user.uid),{walletBalance:balance});
+const auth=getAuth(app),db=getFirestore(app),$=id=>document.getElementById(id);
+let user=null,balance=0,myNumber='',dataNetwork='MTN',airNetwork='MTN',busy=false;
+const money=n=>'₦'+Number(n||0).toLocaleString('en-NG');
+const makeRef=()=>'VOX'+Date.now()+Math.random().toString(36).slice(2,7);
+function message(text,type=''){ $('msg').textContent=text; $('msg').className=type; }
+function showBalance(){ $('bal').textContent=money(balance); }
+function digits(value){return String(value||'').replace(/\D/g,'');}
+function phoneNumber(value){let n=digits(value);if(n.startsWith('0'))n='234'+n.slice(1);return n;}
+function validPhone(value){const n=phoneNumber(value);if(n.length<10||n.length>15)throw new Error('Enter a valid phone number.');return n;}
+function setBusy(value){busy=value;['fund','buyData','buyAir','send'].forEach(id=>$(id).disabled=value);}
+function selectNetwork(containerId,network){$(containerId).querySelectorAll('.network').forEach(button=>{const active=button.dataset.network===network;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});}
+function bindNetworks(containerId,onSelect){$(containerId).querySelectorAll('.network').forEach(button=>button.addEventListener('click',()=>onSelect(button.dataset.network)));}
+bindNetworks('dataNetworks',network=>{dataNetwork=network;selectNetwork('dataNetworks',network);});
+bindNetworks('airNetworks',network=>{airNetwork=network;selectNetwork('airNetworks',network);});
+
+async function addTransaction(type,amount,extra={}){
+ await addDoc(collection(db,'transactions'),{userId:user.uid,type,amount,status:'successful',reference:makeRef(),createdAt:serverTimestamp(),...extra});
 }
 async function loadHistory(){
+ $('history').textContent='Loading...';
  try{
   const q=query(collection(db,'transactions'),where('userId','==',user.uid),orderBy('createdAt','desc'),limit(20));
-  const s=await getDocs(q);
-  $('history').innerHTML=s.empty?'No transaction yet.':s.docs.map(d=>{const t=d.data();
-   return `<div class="tx"><b>${t.type}</b> - ${money(t.amount)}<br><span class="muted">${t.network||''} ${t.phoneNumber||''} ${t.reference||''}</span></div>`}).join('');
- }catch(e){ $('history').textContent='History error: '+e.message; }
+  const snap=await getDocs(q);
+  if(snap.empty){$('history').textContent='No transaction yet.';return;}
+  $('history').innerHTML=snap.docs.map(item=>{
+   const t=item.data(),detail=[t.network||'',t.phoneNumber||'',t.reference||''].filter(Boolean).join(' • ');
+   const row=document.createElement('div');row.className='tx';
+   const title=document.createElement('strong');title.textContent=String(t.type||'Transaction');
+   const amount=document.createElement('div');amount.textContent=money(t.amount);
+   const meta=document.createElement('div');meta.className='muted small';meta.textContent=detail;
+   row.append(title,amount,meta);return row.outerHTML;
+  }).join('');
+ }catch(error){$('history').textContent='History error: '+(error.message||String(error));}
 }
-onAuthStateChanged
+async function initializeWallet(account){
+ const userRef=doc(db,'users',account.uid);
+ let snap=await getDoc(userRef);
+ let profile=snap.exists()?snap.data():{};
+ if(!profile.number&&!profile.phone&&!profile.phoneNumber){
+  const cachedUid=localStorage.getItem('voxuid');
+  const cachedNumber=cachedUid===account.uid?localStorage.getItem('voxnumber'):'';
+  myNumber=digits(account.phoneNumber||cachedNumber||'');
+ }else myNumber=digits(profile.number||profile.phone||profile.phoneNumber);
+ if(!snap.exists()||profile.walletBalance===undefined||profile.walletBalance===null){
+  balance=10000;
+  await setDoc(userRef,{walletBalance:balance,...(!snap.exists()?{uid:account.uid}:{}),updatedAt:serverTimestamp()},{merge:true});
+ }else{
+  balance=Number(profile.walletBalance);
+  if(!Number.isFinite(balance)||balance<0)throw new Error('Your saved wallet balance is invalid. Please contact support.');
+ }
+ showBalance();
+ $('wallet').hidden=false;$('signedOut').style.display='none';
+ message('Wallet ready. Your test balance is available.','success');
+ await loadHistory();
+}
+async function changeBalance(amount){
+ const userRef=doc(db,'users',user.uid);
+ const next=await runTransaction(db,async transaction=>{
+  const snap=await transaction.get(userRef);
+  if(!snap.exists())throw new Error('Your VoxChat user profile was not found.');
+  const current=Number(snap.data().walletBalance||0);
+  if(!Number.isFinite(current)||current<0)throw new Error('Your wallet balance is invalid.');
+  if(current+amount<0)throw new Error('Insufficient wallet balance.');
+  const updated=current+amount;
+  transaction.update(userRef,{walletBalance:updated,updatedAt:serverTimestamp()});
+  return updated;
+ });
+ balance=next;showBalance();
+}
+async function purchase(kind,amount,network,phone,extra={}){
+ if(!user)throw new Error('Please sign in first.');
+ const target=validPhone(phone),value=Number(amount);
+ if(!Number.isFinite(value)||value<=0)throw new Error('Enter a valid amount.');
+ if(balance<value)throw new Error('Insufficient wallet balance. Tap Test Fund to add test money.');
+ await changeBalance(-value);
+ try{await addTransaction(kind,value,{network,phoneNumber:target,...extra});}
+ catch(error){await changeBalance(value);throw error;}
+ await loadHistory();
+ message(kind+' successful in TEST MODE. No real service was purchased.','success');
+}
+$('fund').addEventListener('click',async()=>{
+ if(busy)return;setBusy(true);
+ try{await changeBalance(10000);await addTransaction('Test Fund',10000);await loadHistory();message('₦10,000 test money added.','success');}
+ catch(error){message('Test Fund error: '+error.message,'error');}
+ finally{setBusy(false);}
+});
+$('buyData').addEventListener('click',async()=>{
+ if(busy)return;setBusy(true);
+ try{const amount=Number($('dplan').value);await purchase('Buy Data',amount,dataNetwork,$('dphone').value,{plan:$('dplan').selectedOptions[0].textContent});}
+ catch(error){message('Buy Data error: '+error.message,'error');}
+ finally{setBusy(false);}
+});
+$('buyAir').addEventListener('click',async()=>{
+ if(busy)return;setBusy(true);
+ try{await purchase('Buy Airtime',Number($('aamount').value),airNetwork,$('aphone').value);}
+ catch(error){message('Buy Airtime error: '+error.message,'error');}
+ finally{setBusy(false);}
+});
+$('send').addEventListener('click',async()=>{
+ if(busy)return;setBusy(true);
+ try{
+  const target=validPhone($('sphone').value),amount=Number($('samount').value);
+  if(!Number.isFinite(amount)||amount<=0)throw new Error('Enter a valid amount.');
+  if(target===myNumber)throw new Error('You cannot send money to your own number.');
+  const receiverRef=doc(db,'users',target),senderRef=doc(db,'users',user.uid);
+  const receiverSnap=await getDoc(receiverRef);
+  if(!receiverSnap.exists()||!receiverSnap.data().uid)throw new Error('No VoxChat user was found with that phone number.');
+  const receiverUid=receiverSnap.data().uid;
+  if(receiverUid===user.uid)throw new Error('You cannot send money to your own account.');
+  const receiverUidRef=doc(db,'users',receiverUid),senderTx=doc(collection(db,'transactions')),receiverTx=doc(collection(db,'transactions')),reference=makeRef();
+  await runTransaction(db,async transaction=>{
+   const senderSnap=await transaction.get(senderRef),recipientSnap=await transaction.get(receiverUidRef);
+   if(!senderSnap.exists()||!recipientSnap.exists())throw new Error('Sender or receiver wallet was not found.');
+   const senderBalance=Number(senderSnap.data().walletBalance||0),recipientBalance=Number(recipientSnap.data().walletBalance||0);
+   if(senderBalance<amount)throw new Error('Insufficient wallet balance. Tap Test Fund to add test money.');
+   transaction.update(senderRef,{walletBalance:senderBalance-amount,updatedAt:serverTimestamp()});
+   transaction.update(receiverUidRef,{walletBalance:recipientBalance+amount,updatedAt:serverTimestamp()});
+   transaction.set(senderTx,{userId:user.uid,type:'Money Sent',amount,status:'successful',phoneNumber:target,reference,createdAt:serverTimestamp()});
+   transaction.set(receiverTx,{userId:receiverUid,type:'Money Received',amount,status:'successful',phoneNumber:myNumber,reference,createdAt:serverTimestamp()});
+  });
+  const refreshed=await getDoc(senderRef);balance=Number(refreshed.data().walletBalance||0);showBalance();
+  $('sphone').value='';$('samount').value='';await loadHistory();message('Money sent successfully in TEST MODE.','success');
+ }catch(error){message('Send money error: '+error.message,'error');}
+ finally{setBusy(false);}
+});
+$('signIn').addEventListener('click',()=>{location.href='index.html';});
+
+let authResolved=false;
+const authTimeout=setTimeout(()=>{if(!authResolved)message('Firebase sign-in check is taking too long. Check your internet connection and reload.','error');},12000);
+onAuthStateChanged(auth,async account=>{
+ authResolved=true;clearTimeout(authTimeout);
+ if(!account){
+  user=null;$('wallet').hidden=true;$('signedOut').style.display='block';
+  $('history').textContent='Sign in to view transactions.';
+  message('Please sign in first.','error');return;
+ }
+ user=account;
+ try{await initializeWallet(account);}
+ catch(error){$('wallet').hidden=false;message('Wallet error: '+(error.code?error.code+' — ':'')+(error.message||String(error)),'error');}
+},error=>{
+ authResolved=true;clearTimeout(authTimeout);
+ message('Firebase login error: '+(error.code?error.code+' — ':'')+(error.message||String(error)),'error');
+});
+</script>
+</body>
+</html>

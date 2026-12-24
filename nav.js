@@ -57,7 +57,7 @@ document.body.insertAdjacentHTML('beforeend',`<style>#voxIncoming{display:none;p
 
 // Web Push requires the public VAPID key from Firebase Console > Project settings >
 // Cloud Messaging > Web Push certificates. Keep blank until the real public key is supplied.
-const VOX_FCM_VAPID_KEY='';
+const VOX_FCM_VAPID_KEY='BNXmds9BaB0HF0vGOnrXGfLQPVeN7qaH61WJmVTA9Mptl-MjgPS_Uw2m8jlYeof2YQAjquvv09S1YQV0sQDhx8k';
 let voxRegisterPush=async()=>{};
 document.addEventListener('click',async()=>{
  if('Notification' in window&&Notification.permission==='default'){

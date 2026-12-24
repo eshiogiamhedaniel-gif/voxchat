@@ -525,16 +525,10 @@ exports.notifyIncomingCall = onDocumentUpdated({
       url: 'call.html?from=' + encodeURIComponent(caller) +
         '&type=' + encodeURIComponent(type) + '&incoming=1'
     },
+    // Send data-only web push. The service worker owns notification display,
+    // preventing the browser's automatic notification from duplicating showNotification().
     webpush: {
-      headers: {Urgency: 'high', TTL: '60'},
-      notification: {
-        title: 'Incoming VoxChat ' + (type === 'video' ? 'video' : 'voice') + ' call',
-        body: callerName + ' is calling you',
-        icon: '/voxchat/icon.png',
-        badge: '/voxchat/icon.png',
-        requireInteraction: true,
-        tag: 'vox-call-' + event.params.callId
-      }
+      headers: {Urgency: 'high', TTL: '60'}
     }
   });
 

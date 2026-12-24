@@ -104,18 +104,19 @@ function renderCountryList(){
  const visible=allCountryNames;
  countryList.style.display='block';countryList.style.minHeight='180px';countryList.style.maxHeight='290px';countryList.style.overflowY='auto';
  countryList.innerHTML=visible.length?visible.map(name=>{const code=countryCodes.find(code=>(displayNames?.of(code)||code)===name)||'';const flag=code?String.fromCodePoint(...code.toUpperCase().split('').map(ch=>127397+ch.charCodeAt(0))):'🌐';const safeName=name.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');return '<label style="display:flex;align-items:center;gap:10px;padding:9px 7px;margin:0;border-bottom:1px solid #ffffff10;color:#e9edef;font-size:14px"><input type="checkbox" data-country-choice value="'+safeName+'" '+(pendingTargetCountries.includes(name)?'checked':'')+' style="width:19px;height:19px;flex:0 0 auto;accent-color:#00a884"><span style="font-size:18px;line-height:1">'+flag+'</span><span>'+safeName+'</span></label>'}).join(''):'<p class="muted">No matching country found.</p>';
- countryList.querySelectorAll('[data-country-choice]').forEach(box=>box.addEventListener('change',()=>{const name=box.value;if(box.checked&&!pendingTargetCountries.includes(name))pendingTargetCountries.push(name);if(!box.checked)pendingTargetCountries=pendingTargetCountries.filter(x=>x!==name);updateCountryStatus()}));
+ countryList.querySelectorAll('[data-country-choice]').forEach(box=>box.addEventListener('change',()=>{const name=box.value;allCountriesSelected=false;if(box.checked&&!pendingTargetCountries.includes(name))pendingTargetCountries.push(name);if(!box.checked)pendingTargetCountries=pendingTargetCountries.filter(x=>x!==name);updateCountryStatus()}));
  updateCountryStatus();
 }
-function updateCountryStatus(){const chosen=pendingTargetCountries.slice().sort((a,b)=>a.localeCompare(b));if(allCountriesToggle)allCountriesToggle.checked=chosen.length===0;$('countrySelectionStatus').textContent=chosen.length?chosen.length+' selected (not saved yet): '+chosen.join(', '):'All Countries selected.'}
-function setCountrySelection(values){pendingTargetCountries=[...new Set(values||[])];renderCountryList()}
-allCountriesToggle?.addEventListener('change',()=>{if(allCountriesToggle.checked){pendingTargetCountries=[];renderCountryList()}else if(!pendingTargetCountries.length){allCountriesToggle.checked=true}});
+let allCountriesSelected=true;
+function updateCountryStatus(){const chosen=pendingTargetCountries.slice().sort((a,b)=>a.localeCompare(b));if(allCountriesToggle)allCountriesToggle.checked=allCountriesSelected;$('countrySelectionStatus').textContent=allCountriesSelected?'All countries selected.':(chosen.length?chosen.length+' selected (not saved yet): '+chosen.join(', '):'Choose at least one country, or tick All Countries.')}
+function setCountrySelection(values){pendingTargetCountries=[...new Set(values||[])];allCountriesSelected=pendingTargetCountries.length===0;renderCountryList()}
+allCountriesToggle?.addEventListener('change',()=>{allCountriesSelected=allCountriesToggle.checked;if(allCountriesSelected)pendingTargetCountries=[];renderCountryList()});
 const countrySearchBox=document.createElement('input');countrySearchBox.type='search';countrySearchBox.id='countrySearch';countrySearchBox.placeholder='Search countries...';countrySearchBox.setAttribute('aria-label','Search target countries');countrySearchBox.style.margin='8px 0';countryList.parentNode.insertBefore(countrySearchBox,countryList);
 countrySearchBox.addEventListener('input',()=>{const q=countrySearchBox.value.trim().toLocaleLowerCase();countryList.querySelectorAll('label').forEach(row=>row.style.display=row.textContent.toLocaleLowerCase().includes(q)?'flex':'none')});
 const editCountries=document.createElement('button');editCountries.type='button';editCountries.className='btn alt';editCountries.textContent='Change countries';editCountries.style.display='none';editCountries.style.marginTop='9px';countryList.parentNode.insertBefore(editCountries,countryList.nextSibling);
 function collapseCountryPicker(){countryList.style.display='none';countrySearchBox.style.display='none';editCountries.style.display='block'}
 editCountries.addEventListener('click',()=>{countryList.style.display='block';countrySearchBox.style.display='block';editCountries.style.display='none'});
-$('saveCountries').onclick=()=>{savedTargetCountries=pendingTargetCountries.slice();updateCountryStatus();$('countrySelectionStatus').textContent=savedTargetCountries.length?savedTargetCountries.length+' countries saved: '+savedTargetCountries.join(', '):'All countries selected';collapseCountryPicker()};
+$('saveCountries').onclick=()=>{if(!allCountriesSelected&&!pendingTargetCountries.length){alert('Choose at least one country or tick All Countries.');return;}savedTargetCountries=allCountriesSelected?[]:pendingTargetCountries.slice();$('countrySelectionStatus').textContent=allCountriesSelected?'All countries selected':savedTargetCountries.length+' countries saved: '+savedTargetCountries.join(', ');collapseCountryPicker()};
 $('cancelCountries').onclick=()=>{setCountrySelection(savedTargetCountries);$('countrySelectionStatus').textContent=savedTargetCountries.length?savedTargetCountries.length+' countries saved: '+savedTargetCountries.join(', '):'All countries selected';collapseCountryPicker()};
 setCountrySelection(savedTargetCountries);
 const ageMax=$('adAgeMax');for(let age=18;age<=65;age++){const option=document.createElement('option');option.value=age;option.textContent=age;ageMax.appendChild(option)}ageMax.value='65';
@@ -328,9 +329,6 @@ const countryBox=$('countryList'),allToggle=$('allCountries');
 if(!countryBox||!allToggle)return;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Make the existing ISO country list searchable without replacing the app's country data.
-const searchWrap=document.createElement('div');searchWrap.className='country-search';
-searchWrap.innerHTML='<input id="countrySearch" type="search" placeholder="Search countries..." aria-label="Search target countries">';
-countryBox.parentNode.insertBefore(searchWrap,countryBox);
 const search=$('countrySearch');
 function rows(){return [...countryBox.querySelectorAll('label')]}
 search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();rows().forEach(row=>row.style.display=row.textContent.toLowerCase().includes(q)?'flex':'none')});

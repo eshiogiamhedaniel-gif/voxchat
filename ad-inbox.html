@@ -4,7 +4,7 @@
 *{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px/1.5 Arial,sans-serif}.wrap{max-width:760px;margin:auto;padding:22px 14px 100px}.top{display:flex;align-items:center;gap:12px;margin:24px 0 18px}.top a{color:#d7e5e9;text-decoration:none;font-size:25px}.top h1{font-size:23px;margin:0}.intro,.item,.empty{background:#202c33;border:1px solid #ffffff12;border-radius:15px;padding:15px;margin:12px 0}.muted{color:#9aabb4;font-size:13px}.item{display:flex;align-items:center;gap:12px;cursor:pointer}.avatar{width:48px;height:48px;border-radius:50%;background:#164c44;display:grid;place-items:center;font-size:20px;flex:none}.details{min-width:0;flex:1}.name{font-weight:700}.last{color:#b6c4c9;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tag{font-size:11px;color:#7bd9c5}.btn{display:inline-block;background:#00a884;color:#fff;border:0;border-radius:10px;padding:10px 14px;text-decoration:none;font-weight:700}
 </style></head><body><main class="wrap">
 <header class="top"><a href="page.html" aria-label="Back to Page">‹</a><h1>📩 Ad Messages</h1></header>
-<section class="intro"><b>Messages about your promotions</b><p class="muted">When someone taps Message on your approved promotion, their private conversation appears here. Open it to reply. Your replies continue in your normal VoxChat chat.</p><a class="btn" href="chats.html">Open all chats</a></section>
+<section class="intro"><b>Messages about your promotions</b><p class="muted">When someone taps Message on your approved promotion, their private conversation appears here. Open it to reply. Your Ads & Promotion conversations stay in this separate inbox and use the full VoxChat messaging tools.</p><a class="btn" href="ad-chats.html">Open Ads & Promotion chats</a></section>
 <div id="inbox"><section class="empty">Sign in to load your promotion messages…</section></div>
 </main>
 <script type="module">
@@ -28,7 +28,7 @@ onAuthStateChanged(auth,async user=>{
   stop=onSnapshot(query(collection(db,'chats'),where('participants','array-contains',phone)),snap=>{
    const rows=snap.docs.map(d=>({id:d.id,...d.data()})).filter(d=>d.adLead===true&&d.adOwnerUid===user.uid).sort((a,b)=>(b.updated?.seconds||0)-(a.updated?.seconds||0));
    box.innerHTML=rows.length?rows.map(c=>{const other=(c.participants||[]).find(n=>n!==phone)||'';return '<article class="item" data-chat="'+esc(c.id)+'"><div class="avatar">💬</div><div class="details"><div class="name">+'+esc(other)+'</div><div class="tag">PROMOTION · '+esc(c.adCampaignName||'Your advert')+'</div><div class="last">'+esc(c.lastText||'Open conversation to reply')+'</div></div><span>›</span></article>'}).join(''):'<section class="empty"><b>No promotion messages yet.</b><p class="muted">When a person messages you from an approved boosted post or advert, the conversation will appear here.</p></section>';
-   box.querySelectorAll('[data-chat]').forEach(el=>el.onclick=()=>location.href='chats.html?open='+encodeURIComponent(el.dataset.chat));
+   box.querySelectorAll('[data-chat]').forEach(el=>el.onclick=()=>location.href='ad-chats.html?open='+encodeURIComponent(el.dataset.chat));
   },error=>{box.innerHTML='<section class="empty">Could not load promotion messages: '+esc(error.message)+'</section>'});
  }catch(e){box.innerHTML='<section class="empty">'+esc(e.message)+'</section>'}
 });

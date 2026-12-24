@@ -527,7 +527,7 @@ exports.getPendingPromotions = onCall({region: REGION, enforceAppCheck: false}, 
       targetCountries: d.targetCountries || [d.country || 'Worldwide'],
       ageMin: d.ageMin || 18, ageMax: d.ageMax || 65,
       totalBudget: d.totalBudget || d.dailyBudget, currency: d.currency || 'NGN',
-      durationDays: d.durationDays, mediaUrl: d.mediaUrl || '',
+      durationDays: d.durationDays, mediaUrl: d.mediaUrl || '', mediaType: d.mediaType || 'image',
       paymentStatus: d.paymentStatus || 'not_started', adminComped: !!d.adminComped,
       createdAt: d.createdAt && d.createdAt.toMillis ? d.createdAt.toMillis() : 0};
   }).sort((a,b)=>b.createdAt-a.createdAt);

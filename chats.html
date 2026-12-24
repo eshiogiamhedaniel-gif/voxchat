@@ -111,7 +111,7 @@ async function showDots(){let isAdmin=false;try{
 <button id="dbroadcast">📣 New broadcast</button><button id="dlinked">🔗 Linked devices</button>
 <button id="dstarred">⭐ Starred messages</button><button onclick="location.href='translate.html'">🌐 Translate</button><button id="dreadall">✓✓ Read all</button><button id="devents">📅 Events</button>
 <button onclick="location.href='community.html'">👥 New community</button><button id="dwall">🖼️ Wallpaper</button>
-<button id="darch">Archived (${archived.length})</button><button id="dblock">🚫 Blocked (${blocked.length})</button>
+<button id="darch">Archived (${archived.length})</button><button id="dblock">🚫 Blocked (${blocked.length})</button><button id="dset">⚙️ Settings</button>
 ${isAdmin?'<button id="dadmin">🛡️ Admin Dashboard</button>':''}<button id="dout">Log out</button></div>`);
  const adminButton=$('dadmin');if(adminButton)adminButton.onclick=()=>location.href='admin.html';
  $('dgroup').onclick=showGroup;$('dwall').onclick=showWall;

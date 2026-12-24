@@ -534,9 +534,7 @@ exports.notifyIncomingCall = onDocumentUpdated({
         badge: '/voxchat/icon.png',
         requireInteraction: true,
         tag: 'vox-call-' + event.params.callId
-      },
-      fcmOptions: {link: 'call.html?from=' + encodeURIComponent(caller) +
-        '&type=' + encodeURIComponent(type) + '&incoming=1'}
+      }
     }
   });
 

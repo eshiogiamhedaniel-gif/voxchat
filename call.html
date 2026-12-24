@@ -510,5 +510,5 @@ $('screenBtn').onclick=async()=>{const version=callAuthVersion,uid=callUserUid;c
  $('local').srcObject=s;$('local').style.display='block';
  $('menu').style.display='none';toast('Sharing screen');
 }catch(e){toast('Screen share no work for this phone')}};
-onAuthStateChanged(auth,u=>{const version=++callAuthVersion;callUserUid=u?.uid||'';stopCallListeners();if(ended===false&&(my||pc||localStream)){finish(false,'ended',false); }if(!u){location.href='index.html';return;}ended=false;start(u,version).catch(e=>{if(callSessionCurrent(version,u.uid)){toast('Could not start call: '+(e.message||'Please try again'));finish(false)}})});
+onAuthStateChanged(auth,u=>{const version=++callAuthVersion;callUserUid=u?.uid||'';stopCallListeners();if(ended===false&&(my||pc||localStream)){finish(false,'ended',false); }if(!u){location.href='index.html';return;}ended=false;start(u,version).catch(async e=>{if(!callSessionCurrent(version,u.uid))return;toast('Could not start call: '+(e.message||'Please try again'));if(room&&my&&peer){try{await updateDoc(doc(db,'calls',room),{status:'missed',failureReason:'call-setup-failed',endedAt:serverTimestamp()})}catch(updateError){console.warn('Could not close failed call record:',updateError)}}if(callSessionCurrent(version,u.uid))finish(false,'missed')})});
 </script></body></html>

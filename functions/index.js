@@ -327,15 +327,18 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
     throw new HttpsError('invalid-argument', 'This currency is not currently supported for checkout. Choose NGN, USD, GHS, ZAR, KES or XOF.');
   if (!Number.isInteger(ageMin) || !Number.isInteger(ageMax) || ageMin < 18 || ageMax > 65 || ageMax < ageMin)
     throw new HttpsError('invalid-argument', 'Choose an audience age between 18 and 65.');
-  if (!Number.isInteger(days) || days < 1 || days > 5)
-    throw new HttpsError('invalid-argument', 'Choose a duration between 1 and 5 days.');
+  if (!Number.isInteger(days) || days < 1 || days > 30)
+    throw new HttpsError('invalid-argument', 'Choose a duration between 1 and 30 days.');
   if (mediaUrl && !/^https:\/\//i.test(mediaUrl))
     throw new HttpsError('invalid-argument', 'The uploaded image URL must use HTTPS.');
   const ref = db.collection('promotions').doc();
   const adminFree = await isAdmin(uid);
   await ref.set({
     ownerUid: uid, name, content, goal, campaignType, destinationUrl, country, targetCountries,
-    age, ageMin, ageMax, interests, mediaUrl, totalBudget: budget, dailyBudget: budget,
+    age, ageMin, ageMax, interests, mediaUrl, mediaType: text(d.mediaType || 'image', 10),
+    placements: {voxchat: !d.placements || d.placements.voxchat !== false, messages: !!(d.placements && d.placements.messages)},
+    callToAction: text(d.callToAction || 'Learn more', 40), specialAdCategory: d.specialAdCategory === true,
+    totalBudget: budget, dailyBudget: budget,
     currency, durationDays: days, impressions: 0, clicks: 0, spentAmount: 0,
     status: 'pending_review', paymentStatus: adminFree ? 'paid' : 'not_started',
     adminComped: adminFree, deliveryStatus: 'not_delivering',
@@ -411,15 +414,17 @@ exports.getSponsoredCampaigns = onCall({region: REGION, enforceAppCheck: false},
       const startsAt = c.startsAt && c.startsAt.toMillis ? c.startsAt.toMillis() : paidAt;
       const endsAt = c.endsAt && c.endsAt.toMillis ? c.endsAt.toMillis() : (startsAt + Number(c.durationDays || 0) * 86400000);
       const targets = Array.isArray(c.targetCountries) ? c.targetCountries.map(v => String(v).toLowerCase()) : [target];
-      const countryMatch = !country || !targets.length || targets.includes('worldwide') || targets.includes(country);
+      const countryMatch = !targets.length || targets.includes('worldwide') || (!!country && targets.includes(country));
       const typeMatch = !campaignType || (c.campaignType || 'business') === campaignType;
       const ownerMatch = !ownerUid || c.ownerUid === ownerUid;
-      return countryMatch && typeMatch && ownerMatch && startsAt <= now && endsAt > now && c.deliveryStatus !== 'paused';
+      const placement = text(request.data && request.data.placement, 20) || 'voxchat';
+      const placementMatch = placement === 'messages' ? !!c.placements?.messages : (placement === 'voxchat' && (!c.placements || c.placements.voxchat !== false));
+      return countryMatch && typeMatch && ownerMatch && placementMatch && startsAt <= now && endsAt > now && c.deliveryStatus !== 'paused';
     }).slice(0, 10);
   return {campaigns: rows.map(c => ({
     id: c.id, ownerUid: c.ownerUid, name: c.name, content: c.content, goal: c.goal,
     campaignType: c.campaignType || 'business', destinationUrl: c.destinationUrl || '',
-    mediaUrl: c.mediaUrl || '', country: c.country || 'Worldwide', targetCountries: c.targetCountries || [c.country || 'Worldwide'], ageMin: c.ageMin || 18, ageMax: c.ageMax || 65
+    mediaUrl: c.mediaUrl || '', mediaType: c.mediaType || 'image', callToAction: c.callToAction || 'Learn more', placements: c.placements || {voxchat:true,messages:false}, country: c.country || 'Worldwide', targetCountries: c.targetCountries || [c.country || 'Worldwide'], ageMin: c.ageMin || 18, ageMax: c.ageMax || 65
   }))};
 });
 

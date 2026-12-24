@@ -163,8 +163,8 @@ async function startTranscription(){
  clearTimeout(scribeRetryTimer);scribeRetryTimer=null;scribeStopping=false;scribeStarting=true;
  if(!SCRIBE_TOKEN_URL){if(startCurrent())scribeStarting=false;ccStatus='⚙️ Scribe token server needs deployment and URL setup.';drawLines();return}
  try{
-  const idToken=await auth.currentUser?.getIdToken();if(!startCurrent())returnif(!idToken)throw new Error('Sign in again to enable transcription.');
-  const r=await fetch(SCRIBE_TOKEN_URL,{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+idToken}});if(!startCurrent())return;const p=await r.json();if(!startCurrent())returnif(!r.ok||!p.token)throw new Error(p.error||'Could not get a Scribe token.');
+  const idToken=await auth.currentUser?.getIdToken();if(!startCurrent())return;if(!idToken)throw new Error('Sign in again to enable transcription.');
+  const r=await fetch(SCRIBE_TOKEN_URL,{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+idToken}});if(!startCurrent())return;const p=await r.json();if(!startCurrent())return;if(!r.ok||!p.token)throw new Error(p.error||'Could not get a Scribe token.');
   if(!startCurrent()||scribeStopping||!ccOn||muted)return
   const u=new URL('wss://api.elevenlabs.io/v1/speech-to-text/realtime');u.searchParams.set('model_id','scribe_v3_live');u.searchParams.set('token',p.token);u.searchParams.set('audio_format','pcm_16000');u.searchParams.set('sample_rate','16000');u.searchParams.set('commit_strategy','vad');u.searchParams.set('keepalive_interval_ms','3000');const transcriptLanguage=languagePicker.value;if(transcriptLanguage&&transcriptLanguage!=='auto')u.searchParams.set('language_code',transcriptLanguage);else u.searchParams.set('multilang_mode','true');
   const ws=new WebSocket(u.toString());scribeSocket=ws;

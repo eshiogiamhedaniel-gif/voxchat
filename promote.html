@@ -399,7 +399,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const search=$('countrySearch');
 function rows(){return [...countryBox.querySelectorAll('label')]}
 search?.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();rows().forEach(row=>row.style.display=row.textContent.toLowerCase().includes(q)?'flex':'none')});
-function syncCount(){const n=countryBox.querySelectorAll('input[data-country-choice]:checked').length;const status=$('countrySelectionStatus');if(status)status.textContent=allToggle.checked?'All Countries selected.':n+' countries selected'+(n?': '+[...countryBox.querySelectorAll('input[data-country-choice]:checked')].map(x=>x.value).join(', '):'. Select at least one.');}
+function syncCount(){const n=countryBox.querySelectorAll('input[data-country-choice]:checked').length;const status=$('countrySelectionStatus');if(status){const names=[...countryBox.querySelectorAll('input[data-country-choice]:checked')].map(x=>x.value);status.textContent=allToggle.checked?'All Countries selected':names.length===1?names[0]+' selected':names.length+' countries selected: '+names.join(', ');}}
 countryBox.addEventListener('change',e=>{if(!e.target.matches('input[data-country-choice]'))return;allToggle.checked=false;syncCount()},true);
 allToggle.addEventListener('change',e=>{e.stopImmediatePropagation();const boxes=countryBox.querySelectorAll('input[data-country-choice]');boxes.forEach(b=>{b.checked=false});if(allToggle.checked){const status=$('countrySelectionStatus');if(status)status.textContent='All Countries selected.';}else syncCount();},true);
 // Preserve the existing Save countries click handler, which persists the selected list for campaign submission.

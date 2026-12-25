@@ -74,12 +74,33 @@ Do these only after Stage 0 and the previously selected feature sequence above. 
 
 Do not add these to the implementation queue unless the owner selects them later.
 
+
+## Additional selected features — Batch 2 (exact requested build order)
+
+These are added to the plan; none of the earlier selected features are removed or reordered. **Do not start this batch until Stage 0 is finished and tested** (Wallet button inside Pages and Send Money button inside chat). Also finish the earlier selected feature queues above before starting this batch. Build one feature at a time in the exact order below.
+
+| Batch order | Feature | Difficulty | Main files likely involved | What it should do |
+|---|---|---|---|---|
+| 1 | **29. Voice status** | Medium | status.html or the existing status page, chats.html/status viewer if shared, Firebase Storage rules | Let a user record and post a voice status up to 30 seconds. Followers can listen to it. Add playback, expiry and upload-size checks; test microphone permission on Android. |
+| 2 | **28. Daily points / streak** | Hard | likely new rewards.html, nav.js or home entry point, chats.html and status/post activity hooks, Firestore rules, secure reward/ledger service, wallet.html for redemption | Give points for approved daily activities and show a streak. Let users redeem eligible points for data/airtime only after secure checks and a real provider flow exist. Prevent repeat claims, fake activity and changing points from the browser. |
+| 3 | **25. Games inside chat — quiz first, then Ludo and Whot** | Medium for quiz; Hard for Ludo/Whot | chats.html, likely new chat-games.html or game modules, Firestore rules; wallet.html only for a safe winner gift | Start with a simple quiz between chat members. Add turn-based Ludo and Whot later as separate game steps. A winner may receive a small Wallet gift only through a secure ledger. No paid entry or chance-based cash prize in the first version. |
+| 4 | **32. Challenge for Page** | Medium–Hard | page.html, page-manage.html, likely new page-challenges.html, video upload/storage rules, Firestore rules, wallet.html/secure gift ledger | A Page owner creates a challenge; followers submit video replies; the Page owner or stated judging method chooses a winner, who can receive a money gift through the secure Wallet ledger. Publish clear rules, deadline, moderation and consent before launch. |
+| 5 | **26. Listen to music together** | Hard | chats.html, likely new listen-together.html, real-time room signalling/state, Firestore rules | Friends or a group listen in sync while chatting. Use music that users are licensed to play or a properly licensed music provider. Do not upload or stream copyrighted tracks without permission. |
+| 6 | **27. Watch video together** | Very Hard | page.html, likely new watch-together.html, video player/synchronisation code, real-time room signalling/state, Firestore rules | Friends watch an eligible Page video together and react live. Use videos VoxChat or the Page owner has permission to show; do not rebroadcast copyrighted videos without rights. Synchronised playback and mobile data use need careful testing. |
+
+## Not selected — additional exclusions
+
+- **30. Make new friends near you** — do not build now.
+- **31. Secret diary** — do not build now.
+
+Keep the earlier exclusions **11. Split bill** and **12. Emergency SOS** unchanged. Do not add any of these four excluded features to the implementation queue unless the owner selects them later.
+
 ## Difficulty guide
 
-- **Easier / Medium:** Scam Shield basic local checks; anonymous Page questions; data saver; group AI summary.
-- **Medium–Hard:** Shop in Page; scheduled messages; local work/service directory; screen sharing (because browser/device support differs).
-- **Hard:** Wallet transfers, creator earnings/payouts, Ajo savings, live voice rooms and gifts.
-- **Very Hard:** Offline nearby chat, because reliable Bluetooth/Wi-Fi peer-to-peer support generally requires a native Android app.
+- **Easier / Medium:** Scam Shield basic local checks; anonymous Page questions; data saver; group AI summary; a simple 30-second voice status; a basic quiz game.
+- **Medium–Hard:** Shop in Page; scheduled messages; local work/service directory; screen sharing (because browser/device support differs); Page challenges.
+- **Hard:** Wallet transfers, creator earnings/payouts, Ajo savings, live voice rooms and gifts; daily points that convert to airtime/data; full Ludo/Whot games; music together.
+- **Very Hard:** Offline nearby chat, because reliable Bluetooth/Wi-Fi peer-to-peer support generally requires a native Android app; watch-together video synchronisation and rights-safe playback.
 
 Difficulty is an estimate, not a promise. Payment, privacy, location and real-time communication features need extra security and device testing.
 

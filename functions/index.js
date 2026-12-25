@@ -427,8 +427,10 @@ exports.getSponsoredCampaigns = onCall({region: REGION, enforceAppCheck: false},
       const countryMatch = !targets.length || targets.includes('worldwide') || (!!country && targets.includes(country));
       const typeMatch = !campaignType || (c.campaignType || 'business') === campaignType;
       const ownerMatch = !ownerUid || c.ownerUid === ownerUid;
-      const placement = text(request.data && request.data.placement, 20) || 'voxchat';
-      const placementMatch = placement === 'messages' ? !!c.placements?.messages : (placement === 'voxchat' && (!c.placements || c.placements.voxchat !== false));
+      const placement = text(request.data && request.data.placement, 20).toLowerCase() || 'feed';
+      const placementMatch = placement === 'messages' ? !!c.placements?.messages :
+        (placement === 'feed' || placement === 'voxchat') ? (!c.placements || c.placements.feed === true || c.placements.voxchat !== false) :
+        ['reels','stories','search','profile'].includes(placement) && c.placements?.[placement] === true;
       return countryMatch && typeMatch && ownerMatch && placementMatch && startsAt <= now && endsAt > now && c.deliveryStatus !== 'paused';
     }).slice(0, 10);
   return {campaigns: rows.map(c => ({

@@ -430,7 +430,7 @@ const draftsHost=$('drafts');draftsHost?.addEventListener('click',e=>{const edit
 renderLocalDrafts();
 const draftsObserver=$('drafts')?new MutationObserver(()=>{if(!$('drafts').querySelector('[data-local-drafts]'))renderLocalDrafts()}):null;if(draftsObserver)draftsObserver.observe($('drafts'),{childList:true});
 // Payment summary gate. Terms are validated before showing summary; no payment is initiated here.
-const overlay=$('boostPaymentOverlay'),summary=$('boostPaymentSummary'),boost=$('saveAd');
+const overlay=$('boostPaymentOverlay'),summary=$('boostPaymentSummary'),boost=$('saveAd');const originalSubmitHandler=boost?.onclick;
 function showSummary(){const terms=$('adTerms');if(!terms?.checked){const msg=$('adResult');if(msg){msg.textContent='Tick the box to agree first';msg.style.display='block'}terms?.scrollIntoView({behavior:'smooth',block:'center'});terms?.focus();return;}
  const total=Number($('adBudget')?.value)||0,days=Math.max(1,Number($('adDays')?.value)||1),chosen=[...countryBox.querySelectorAll('input[data-country-choice]:checked')].map(x=>x.value),places=placementWrap?[...placementWrap.querySelectorAll('input:checked')].map(x=>x.parentElement.textContent.trim()):[];
  if(!places.length){alert('Select at least one placement.');return;}
@@ -439,7 +439,7 @@ function showSummary(){const terms=$('adTerms');if(!terms?.checked){const msg=$(
 function closeSummary(){overlay.style.display='none';document.body.style.overflow='';}
 if(boost)boost.onclick=e=>{e.preventDefault();showSummary()};
 $('closeBoostPayment')?.addEventListener('click',closeSummary);overlay?.addEventListener('click',e=>{if(e.target===overlay)closeSummary()});
-$('continueBoostPayment')?.addEventListener('click',()=>{closeSummary();location.href='orders.html?tab=payments&source=boost';});
+$('continueBoostPayment')?.addEventListener('click',()=>{closeSummary();if(typeof originalSubmitHandler!=='function'){notice('adResult','The campaign submit handler is unavailable. Please reload the page and try again.');return;}originalSubmitHandler.call(boost,{preventDefault(){}});});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay?.style.display==='flex')closeSummary()});
 refreshMoney();
 });

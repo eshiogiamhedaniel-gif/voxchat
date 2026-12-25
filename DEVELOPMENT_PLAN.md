@@ -104,6 +104,20 @@ Keep the earlier exclusions **11. Split bill** and **12. Emergency SOS** unchang
 
 Difficulty is an estimate, not a promise. Payment, privacy, location and real-time communication features need extra security and device testing.
 
+## Implementation progress (25 December 2026)
+
+### Stage 0 — code changes committed; Android verification still pending
+- `page.html`: Wallet tile added under Page tools (commit `353670e13a259daf577709501008fce453e3c99c`).
+- `chats.html`: Send Money shortcut added; opens `wallet.html` with the current chat contact number prefilled (commit `367da6aa3433f48686b5aa9aa2aa30c4bf9dad29`).
+- `wallet.html`: added a clearly labelled local test wallet with test fund, sample data/airtime plan selection, test-only deductions and local history (commit `17eb52582f97935223838e0d98898e63b5ca7796`). It does not move money between users or deliver airtime/data.
+- **Still required:** sign in on Android and verify Pages → Wallet, chat → Send Money → Wallet, test balance/fund/history, and return navigation. Stage 0 is not marked complete until those device checks pass.
+
+### Voice status — first implementation committed; device test pending
+- `status.html`: added microphone recording with a 30-second automatic stop, a 5 MB audio limit, preview before posting, Firebase Storage upload using the existing status-media path, and audio playback in the status feed.
+- Existing status Firestore ownership rules and Storage audio MIME allowance are reused; no new collection or paid backend was added.
+- **Still required:** test microphone permission, recording, upload, follower playback, and 24-hour expiry on Android. This is not marked complete until those checks pass.
+- Commit: `5f2802b1abf3b641e1d7429a3a58f07d7f17b51c`.
+
 ## Completion checklist for every feature
 
 - Works on Android mobile, not only on a desktop.

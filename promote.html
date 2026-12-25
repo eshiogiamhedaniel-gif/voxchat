@@ -301,6 +301,8 @@ function prefillPromotion(d){
  document.querySelectorAll('[data-budget]').forEach(x=>x.classList.toggle('active',Number(x.dataset.budget)===budget));
  savedTargetCountries=(d.targetCountries||[]).filter(x=>x&&x!=='Worldwide');setCountrySelection(savedTargetCountries);
  reusedPromotionMediaUrl=d.mediaUrl||'';$('adMedia').value='';
+ $('adWhatsAppLink').value=d.whatsAppLink||d.messagingLinks?.whatsapp||'';$('adFacebookLink').value=d.facebookLink||d.messagingLinks?.facebook||'';$('adInstagramLink').value=d.instagramLink||d.messagingLinks?.instagram||'';
+ messagingApps.forEach(app=>{const el=$(app.id);if(el)el.checked=(d.messageDestinations||['voxchat']).includes(app.key)||(d.messageDestinations||[]).includes(app.id)});refreshMessagingApps();
  $('adTerms').checked=false;$('campaignDetailPanel').style.display='none';
  document.querySelector('[data-tab="ads"]').click();$('adName').scrollIntoView({behavior:'smooth',block:'center'});
  notice('adResult','Previous campaign details restored. Review them, choose an amount, accept the terms and pay to submit this new promotion.');

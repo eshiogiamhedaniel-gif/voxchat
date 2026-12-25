@@ -5,6 +5,50 @@
 <title>VoxChat Page</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e9edef;font:15px/1.5 Arial,sans-serif}.wrap{max-width:760px;margin:auto;padding:0 0 105px}.top{height:54px;display:flex;align-items:center;gap:14px;padding:0 15px;background:#111d24;position:sticky;top:0;z-index:8;border-bottom:1px solid #ffffff12}.top a{color:#e9edef;text-decoration:none;font-size:25px}.top strong{font-size:18px}.cover{height:190px;background:linear-gradient(130deg,#123b37,#173039 60%,#0b141a);background-size:cover;background-position:center;position:relative}.cover:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#0b141a88,transparent 55%)}.identity{padding:0 16px 15px;position:relative}.avatar{width:104px;height:104px;border-radius:50%;border:4px solid #0b141a;background:#263840;object-fit:cover;margin-top:-48px;position:relative;z-index:1}.name-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:5px}.name-row h1{font-size:23px;margin:0}.verified{color:#00c79b;font-size:18px}.muted{color:#aebdc4}.stats{display:flex;gap:18px;margin:7px 0 13px}.stats b{color:#f3f7f8}.actions{display:flex;gap:8px;flex-wrap:wrap}.btn{border:0;border-radius:10px;background:#00a884;color:#fff;padding:10px 14px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}.btn.alt{background:#263840;color:#e9edef;border:1px solid #3b5059}.btn:disabled{opacity:.5}.card{background:#17252c;border:1px solid #ffffff12;border-radius:14px;padding:14px;margin:12px 12px}.tabs{display:flex;gap:4px;overflow-x:auto;white-space:nowrap;padding:9px 10px;background:#111d24;border-top:1px solid #ffffff10;border-bottom:1px solid #ffffff10;position:sticky;top:54px;z-index:6;scrollbar-width:none}.tabs button{border:0;background:transparent;color:#aebdc4;padding:10px 12px;border-radius:9px;font-weight:700;cursor:pointer}.tabs button.active{background:#123d35;color:#51e0b6}.section-title{font-size:18px;margin:0 0 10px}.post{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;margin:10px 0}.post-media{display:block;width:calc(100% + 28px);max-width:none;margin:10px -14px 0;max-height:520px;object-fit:contain;background:#050505}.post-media.image{object-fit:cover}.post-actions{display:flex;justify-content:space-around;gap:5px;border-top:1px solid #ffffff15;padding-top:9px;margin-top:10px}.post-actions button{flex:1;background:transparent;border:0;color:#c5d3d8;padding:8px 3px;font-weight:700;cursor:pointer}.field{margin:10px 0}.field label{display:block;color:#aebdc4;font-size:13px;margin-bottom:5px}.field input,.field select,.field textarea{width:100%;background:#0e1a20;color:#e9edef;border:1px solid #40535c;border-radius:10px;padding:11px;font:inherit}.empty{padding:18px;text-align:center;color:#aebdc4}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.tile{background:#203139;border-radius:11px;padding:12px}.hidden{display:none!important}.status{color:#54d9b0;font-size:13px;margin-top:8px}.cover-empty{position:absolute;right:14px;bottom:14px;z-index:1;color:#d4e5e5;font-weight:700}.badge{display:inline-block;background:#123b35;color:#60e3ba;border-radius:20px;padding:3px 9px;font-size:12px}.footer-space{height:10px}@media(max-width:420px){.cover{height:165px}.avatar{width:92px;height:92px}.name-row h1{font-size:21px}.stats{gap:13px}.card{margin:10px 9px}}
+
+/* Facebook-inspired Page layout: wide desktop, existing dark VoxChat feel on phones. */
+.content-grid{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:16px;align-items:start;padding:0 14px}
+.main-column{min-width:0}
+.page-sidebar{min-width:0;position:sticky;top:112px}
+.page-sidebar .card{margin:12px 0}
+.page-sidebar a{color:#1877f2}
+.sidebar-row{display:flex;gap:9px;align-items:flex-start;margin:9px 0}
+.sidebar-icon{width:27px;flex:none;font-size:18px;text-align:center}
+.sidebar-value{min-width:0;overflow-wrap:anywhere}
+@media(min-width:900px){
+ body{background:#f0f2f5;color:#17212b}
+ .wrap{max-width:1440px;padding:0 0 70px}
+ .top{height:58px;padding:0 24px;background:#1877f2;color:#fff;border:0}
+ .top a,.top strong{color:#fff}
+ .top span{color:#fff!important}
+ #profile{background:#fff;border-bottom:1px solid #dfe3e8}
+ .cover{height:280px;background-color:#dbe8f7;background-image:linear-gradient(120deg,#d9e9ff,#f7fbff 55%,#d7e8ff)!important}
+ .cover:after{background:linear-gradient(0deg,#0002,transparent 50%)}
+ .cover-empty{color:#fff}
+ .identity{padding:0 28px 18px}
+ .avatar{width:150px;height:150px;border:5px solid #fff;background:#e4e6eb;margin-top:-62px}
+ .name-row h1{font-size:30px;color:#17212b}
+ .muted{color:#656d76}
+ .stats b{color:#17212b}
+ .btn{background:#1877f2;border-radius:7px}
+ .btn.alt{background:#e4e6eb;color:#25313d;border:0}
+ .tabs{padding:8px 28px;background:#fff;border-color:#e4e6eb;top:58px}
+ .tabs button{color:#606770;border-radius:7px}
+ .tabs button.active{background:#e7f3ff;color:#1877f2}
+ .content-grid{max-width:1240px;margin:0 auto;padding:0 18px;grid-template-columns:minmax(0,1fr) 340px;gap:18px}
+ .card{background:#fff;color:#17212b;border:1px solid #e4e6eb;border-radius:10px;box-shadow:0 1px 2px #0000000d}
+ .section-title{color:#17212b}
+ .post{color:#17212b}
+ .post-actions{border-color:#e4e6eb}
+ .post-actions button{color:#606770}
+ .field label{color:#606770}
+ .field input,.field select,.field textarea{background:#f5f6f7;color:#17212b;border-color:#ccd0d5}
+ .empty{color:#656d76}
+ .tile{background:#f0f2f5;color:#17212b}
+ .badge{background:#e7f3ff;color:#1877f2}
+}
+@media(max-width:899px){.content-grid{display:block;padding:0}.page-sidebar{display:none}}
+@media(max-width:420px){.cover{height:165px}.avatar{width:92px;height:92px}.name-row h1{font-size:21px}.stats{gap:13px}.card{margin:10px 9px}}
 </style>
 </head>
 <body>
@@ -14,6 +58,7 @@
 <nav class="tabs" id="pageTabs" aria-label="Page sections">
 <button class="active" data-tab="posts">Posts</button><button data-tab="about">About</button><button data-tab="photos">Photos</button><button data-tab="videos">Videos</button><button data-tab="reels">Reels</button><button data-tab="events">Events</button><button data-tab="reviews">Reviews</button><button data-tab="shop">Shop</button><button data-tab="services">Services</button><button data-tab="community">Community</button>
 </nav>
+<div class="content-grid"><div class="main-column">
 <section id="posts" class="tab-panel"><div class="card" id="postComposer"></div><div id="postList"><div class="empty">Loading posts…</div></div></section>
 <section id="about" class="tab-panel hidden"><div class="card"><h2 class="section-title">About</h2><div id="aboutContent" class="muted"></div></div><div class="card hidden" id="actionEditor"><h3 class="section-title">Page action button</h3><div class="field"><label for="ctaChoice">Button label</label><select id="ctaChoice"><option value="">No button</option><option>Call Now</option><option>WhatsApp</option><option>Learn More</option><option>Book Now</option><option>Send Message</option></select></div><div class="field"><label for="ctaTarget">Phone number or HTTPS link</label><input id="ctaTarget" placeholder="+234… or https://…"></div><button class="btn" id="saveCta">Save action button</button><p id="ctaStatus" class="status" aria-live="polite"></p></div></section>
 <section id="photos" class="tab-panel hidden"><div class="card"><h2 class="section-title">Photos</h2><div id="photoList" class="grid"></div></div></section>
@@ -24,6 +69,12 @@
 <section id="shop" class="tab-panel hidden"><div class="card"><h2 class="section-title">Shop</h2><div id="shopList"></div><a class="btn alt" id="shopManage" href="#">Manage shop</a></div></section>
 <section id="services" class="tab-panel hidden"><div class="card"><h2 class="section-title">Services</h2><div id="serviceList"></div><a class="btn alt" id="serviceManage" href="#">Manage services</a></div></section>
 <section id="community" class="tab-panel hidden"><div class="card"><h2 class="section-title">Community</h2><p class="muted">Join the conversation around this Page.</p><a class="btn" id="communityLink" href="page-feed.html">Open Page community</a></div></section>
+</div>
+<aside class="page-sidebar" id="pageSidebar">
+  <section class="card"><h2 class="section-title">Page Information</h2><div id="sidebarInfo" class="muted">Loading Page information…</div></section>
+  <section class="card"><h2 class="section-title">Services</h2><div id="sidebarServices" class="muted">Services offered by this Page.</div></section>
+  <section class="card"><h2 class="section-title">Community</h2><div id="sidebarCommunity" class="muted">Connect with this Page’s community.</div></section>
+</aside></div>
 <div class="footer-space"></div>
 </main>
 <script type="module">
@@ -54,7 +105,11 @@ async function render(u){if(!id)throw Error('Page not found.');const snap=await 
 const [followSnap,followersSnap,followingSnap,postSnap]=await Promise.all([getDoc(followRef),getDocs(query(collection(db,'pageAccountFollows'),where('pageId','==',id))),getDocs(query(collection(db,'pageAccountFollows'),where('followerUid','==',u.uid))),getDocs(query(collection(db,'pagePosts'),where('pageId','==',id),limit(60)))]);
 likedPage=localStorage.getItem('voxchat_page_like_'+id)==='1';posts=postSnap.docs.map(d=>({id:d.id,...d.data(),isPinned:(page.pinnedPostId||'')===d.id}));const own=page.ownerUid===u.uid,cover=safeUrl(page.coverPhoto),avatar=safeUrl(page.profilePhoto);
 $('profile').innerHTML='<div class="cover" style="'+(cover?'background-image:url(&quot;'+esc(cover)+'&quot;)':'')+'">'+(!cover?'<span class="cover-empty">Your Page cover</span>':'')+'</div><div class="identity"><img class="avatar" src="'+(avatar?esc(avatar):'https://www.gravatar.com/avatar/?d=mp')+'" alt="'+esc(page.name)+' profile photo"><div class="name-row"><h1>'+esc(page.name)+'</h1>'+(page.verified?'<span class="verified" title="Verified Page">✔</span>':'')+'</div><div class="muted">@'+esc(page.username)+' · '+esc(page.category||'Page')+'</div><div class="stats"><span><b>'+followersSnap.size+'</b> followers</span><span><b>'+followingSnap.size+'</b> following</span><span><b>'+posts.length+'</b> posts</span></div><div class="actions">'+(own?'<a class="btn" href="page-manage.html?id='+encodeURIComponent(id)+'">Edit Page</a>':'<button class="btn" id="followPage">'+(followSnap.exists()?'Following':'＋ Follow')+'</button>')+'<button class="btn alt" id="likePage">'+(likedPage?'♥ Liked':'♡ Like')+'</button><button class="btn alt" id="sharePage">↗ Share</button>'+(own?'<a class="btn alt" href="page-feed.html?page='+encodeURIComponent(id)+'">＋ Post</a>':'<button class="btn alt" id="messagePage">Message</button>')+'</div>'+(page.cta&&(page.cta==='Send Message'||page.ctaUrl)?'<p style="margin:12px 0 0"><a class="btn" id="pageCtaButton" href="'+esc(ctaHref(page))+'" '+(ctaHref(page).startsWith('http')?'target="_blank" rel="noopener"':'')+'>'+esc(page.cta)+'</a></p>':'')+'</div>';
-renderAbout();renderPosts();$('reviewForm').classList.toggle('hidden',own);$('actionEditor').classList.toggle('hidden',!own);$('ctaChoice').value=page.cta||'';$('ctaTarget').value=page.ctaUrl||'';await loadLists();await loadReviews();
+renderAbout();renderPosts();
+$('sidebarInfo').innerHTML=[['ℹ️',page.description||page.category||'About this Page'],['📍',page.address||page.country],['☎️',page.phone],['✉️',page.email],['🌐',page.website],['🕒',page.openingHours]].filter(x=>x[1]).map(x=>'<div class="sidebar-row"><span class="sidebar-icon">'+x[0]+'</span><span class="sidebar-value">'+esc(x[1])+'</span></div>').join('')||'<p>No public information added yet.</p>';
+$('sidebarServices').innerHTML=page.servicesSummary?esc(page.servicesSummary):'<p>Services and offers from '+esc(page.name)+'.</p><a href="#services" onclick="document.querySelector('[data-tab=services]').click();return false">See services</a>';
+$('sidebarCommunity').innerHTML='<div class="sidebar-row"><span class="sidebar-icon">👥</span><span class="sidebar-value">'+followersSnap.size.toLocaleString()+' followers</span></div><div class="sidebar-row"><span class="sidebar-icon">👍</span><span class="sidebar-value">Follow this Page to see updates.</span></div><a href="page-feed.html?page='+encodeURIComponent(id)+'">Visit Page community</a>';
+$('reviewForm').classList.toggle('hidden',own);$('actionEditor').classList.toggle('hidden',!own);$('ctaChoice').value=page.cta||'';$('ctaTarget').value=page.ctaUrl||'';await loadLists();await loadReviews();
 const followButton=$('followPage');if(followButton)followButton.addEventListener('click',async()=>{followButton.disabled=true;try{await runTransaction(db,async tx=>{const [ps,fs]=await Promise.all([tx.get(doc(db,'pageAccounts',id)),tx.get(followRef)]);if(!ps.exists()||ps.data().status!=='active')throw Error('Page is not available.');const count=Number(ps.data().followers||0);if(!Number.isSafeInteger(count)||count<0)throw Error('Follower count needs checking.');if(fs.exists()){if(count<1)throw Error('Follower count is inconsistent.');tx.delete(followRef);tx.update(doc(db,'pageAccounts',id),{followers:count-1})}else{tx.set(followRef,{pageId:id,followerUid:u.uid,createdAt:serverTimestamp()});tx.update(doc(db,'pageAccounts',id),{followers:count+1})}});await render(u)}catch(e){alert(e.message);followButton.disabled=false}});
 $('likePage').addEventListener('click',()=>{likedPage=!likedPage;localStorage.setItem('voxchat_page_like_'+id,likedPage?'1':'0');$('likePage').textContent=likedPage?'♥ Liked':'♡ Like'});
 $('sharePage').addEventListener('click',async()=>{const url=location.href;try{if(navigator.share)await navigator.share({title:page.name+' on VoxChat',url});else if(navigator.clipboard){await navigator.clipboard.writeText(url);alert('Page link copied.')}else prompt('Copy Page link:',url)}catch(e){}});

@@ -321,10 +321,28 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   const days = Number(d.days);
   const mediaUrl = text(d.mediaUrl, 1500);
   const pageIdentity = text(d.pageIdentity, 100);
-  const messageDestinations = Array.isArray(d.messageDestinations) ? [...new Set(d.messageDestinations.map(v => text(v, 30)).filter(v => ['voxchat','whatsapp'].includes(v)))].slice(0, 2) : [];
-  const whatsAppLink = text(d.whatsAppLink, 300);
-  if (whatsAppLink && !/^https:\/\/(wa\.me|api\.whatsapp\.com)\//i.test(whatsAppLink))
-    throw new HttpsError('invalid-argument', 'WhatsApp link must use https://wa.me/ or https://api.whatsapp.com/.');
+  const messageDestinations = Array.isArray(d.messageDestinations) ? [...new Set(d.messageDestinations.map(v => text(v, 30)).filter(v => ['voxchat','whatsapp','facebook','instagram'].includes(v)))].slice(0, 4) : [];
+  if (!messageDestinations.length)
+    throw new HttpsError('invalid-argument', 'Choose at least one messaging destination.');
+  const links = d.messagingLinks && typeof d.messagingLinks === 'object' ? d.messagingLinks : {};
+  const whatsAppLink = text(d.whatsAppLink || links.whatsapp, 300);
+  const facebookLink = text(d.facebookLink || links.facebook, 500);
+  const instagramLink = text(d.instagramLink || links.instagram, 300);
+  if (messageDestinations.includes('whatsapp')) {
+    const digits = whatsAppLink.replace(/[\\s()+.-]/g, '');
+    const validNumber = /^\\d{7,15}$/.test(digits);
+    const validWaLink = /^(https?:\\/\\/)?(www\\.)?wa\\.me\\/\\d{7,15}\\/?(?:\\?.*)?$/i.test(whatsAppLink) ||
+      /^(https?:\\/\\/)?(www\\.)?api\\.whatsapp\\.com\\/(?:send|message)\\?(?:[^#]*&)?phone=\\+?\\d{7,15}(?:&[^#]*)?$/i.test(whatsAppLink);
+    if (!whatsAppLink || (!validNumber && !validWaLink))
+      throw new HttpsError('invalid-argument', 'Enter a WhatsApp number or valid wa.me link.');
+  }
+  if (messageDestinations.includes('facebook') &&
+      !/^(https?:\\/\\/)?(www\\.)?(facebook\\.com|fb\\.com)\\/[A-Za-z0-9.\\-_/?=&%]+\\/?$/i.test(facebookLink))
+    throw new HttpsError('invalid-argument', 'Enter a valid Facebook Page link.');
+  if (messageDestinations.includes('instagram') &&
+      !(/^@[A-Za-z0-9._]{1,30}$/.test(instagramLink) ||
+       /^(https?:\\/\\/)?(www\\.)?instagram\\.com\\/[A-Za-z0-9._]+\\/?(?:\\?.*)?$/i.test(instagramLink)))
+    throw new HttpsError('invalid-argument', 'Enter an Instagram link or username starting with @.');
   const placements = d.placements && typeof d.placements === 'object' ? d.placements : {};
   const placementKeys = ['feed','reels','stories','search','messages','profile'];
   const savedPlacements = Object.fromEntries(placementKeys.map(key => [key, placements[key] === true]));
@@ -344,7 +362,8 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   const ref = db.collection('promotions').doc();
   const adminFree = await isAdmin(uid);
   await ref.set({
-    ownerUid: uid, name, content, goal, campaignType, destinationUrl, pageIdentity, messageDestinations, whatsAppLink, country, targetCountries,
+    ownerUid: uid, name, content, goal, campaignType, destinationUrl, pageIdentity, messageDestinations, whatsAppLink, facebookLink, instagramLink,
+    messagingLinks: {whatsapp: whatsAppLink, facebook: facebookLink, instagram: instagramLink}, country, targetCountries,
     age, ageMin, ageMax, interests, mediaUrl, mediaType: text(d.mediaType || 'image', 10),
     placements: savedPlacements,
     callToAction: text(d.callToAction || 'Learn more', 40), specialAdCategory: d.specialAdCategory === true,

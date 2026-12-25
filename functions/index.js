@@ -320,6 +320,16 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   const currency = text(d.currency || 'NGN', 3).toUpperCase();
   const days = Number(d.days);
   const mediaUrl = text(d.mediaUrl, 1500);
+  const pageIdentity = text(d.pageIdentity, 100);
+  const messageDestinations = Array.isArray(d.messageDestinations) ? [...new Set(d.messageDestinations.map(v => text(v, 30)).filter(v => ['voxchat','whatsapp'].includes(v)))].slice(0, 2) : [];
+  const whatsAppLink = text(d.whatsAppLink, 300);
+  if (whatsAppLink && !/^https:\/\/(wa\.me|api\.whatsapp\.com)\//i.test(whatsAppLink))
+    throw new HttpsError('invalid-argument', 'WhatsApp link must use https://wa.me/ or https://api.whatsapp.com/.');
+  const placements = d.placements && typeof d.placements === 'object' ? d.placements : {};
+  const placementKeys = ['feed','reels','stories','search','messages','profile'];
+  const savedPlacements = Object.fromEntries(placementKeys.map(key => [key, placements[key] === true]));
+  savedPlacements.voxchat = d.placements ? d.placements.voxchat !== false : true;
+  savedPlacements.messages = savedPlacements.messages || placements.messages === true;
   if (!Number.isSafeInteger(budget) || budget < 1800 || budget > 100000000)
     throw new HttpsError('invalid-argument', 'Choose a campaign amount from 1,800 to 100,000,000 in your selected currency.');
   if (d.termsAccepted !== true) throw new HttpsError('failed-precondition', 'Please review and accept the campaign payment terms before checkout.');
@@ -334,9 +344,9 @@ exports.submitPromotion = onCall({region: REGION, enforceAppCheck: false}, async
   const ref = db.collection('promotions').doc();
   const adminFree = await isAdmin(uid);
   await ref.set({
-    ownerUid: uid, name, content, goal, campaignType, destinationUrl, country, targetCountries,
+    ownerUid: uid, name, content, goal, campaignType, destinationUrl, pageIdentity, messageDestinations, whatsAppLink, country, targetCountries,
     age, ageMin, ageMax, interests, mediaUrl, mediaType: text(d.mediaType || 'image', 10),
-    placements: {voxchat: !d.placements || d.placements.voxchat !== false, messages: !!(d.placements && d.placements.messages)},
+    placements: savedPlacements,
     callToAction: text(d.callToAction || 'Learn more', 40), specialAdCategory: d.specialAdCategory === true,
     totalBudget: budget, dailyBudget: budget,
     currency, durationDays: days, impressions: 0, clicks: 0, spentAmount: 0,

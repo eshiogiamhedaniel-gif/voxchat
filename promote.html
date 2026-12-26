@@ -474,10 +474,22 @@ const messagingApps=[
 function validateAllMessagingApps(){
  const selected=messagingApps.filter(app=>$(app.id)?.checked);
  if(!selected.length){alert('Select at least one messaging destination.');return false;}
- for(const app of selected){if(!app.input)continue;const value=$(app.input)?.value.trim()||'';let valid=false;
-  if(app.key==='whatsapp'){const digits=value.replace(/[\\s()+.-]/g,'');valid=/^\\d{7,15}$/.test(digits)||/^(https?:\\/\\/)?(www\\.)?wa\\.me\\/\\d{7,15}\\/?(?:\\?.*)?$/i.test(value)||/^(https?:\\/\\/)?(www\\.)?api\\.whatsapp\\.com\\/(?:send|message)\\?(?:[^#]*&)?phone=\\+?\\d{7,15}(?:&[^#]*)?$/i.test(value)}
-  if(app.key==='facebook')valid=/^(https?:\\/\\/)?(www\\.)?(facebook\\.com|fb\\.com)\\/[A-Za-z0-9._\\-/?=&%]+\\/?$/i.test(value);
-  if(app.key==='instagram')valid=/^@[A-Za-z0-9._]{1,30}$/.test(value)||/^(https?:\\/\\/)?(www\\.)?instagram\\.com\\/[A-Za-z0-9._]+\\/?(?:\\?.*)?$/i.test(value);
+ for(const app of selected){
+  if(!app.input)continue;
+  const value=($(app.input)?.value||'').trim();
+  let valid=false;
+  if(app.key==='whatsapp'){
+   const digits=value.replace(/[\\s()+.-]/g,'');
+   valid=/^\\d{7,15}$/.test(digits)||value.toLowerCase().startsWith('https://wa.me/')||value.toLowerCase().startsWith('https://api.whatsapp.com/');
+  }
+  if(app.key==='facebook'){
+   const v=value.toLowerCase().replace(/^https?:\\/\\//,'').replace(/^www\\./,'');
+   valid=v.startsWith('facebook.com/')||v.startsWith('fb.com/');
+  }
+  if(app.key==='instagram'){
+   const v=value.toLowerCase().replace(/^https?:\\/\\//,'').replace(/^www\\./,'');
+   valid=/^@[a-z0-9._]{1,30}$/.test(value)||v.startsWith('instagram.com/');
+  }
   if(!valid){alert('Enter a valid '+app.name+' link or number.');$(app.input)?.focus();return false;}
  }
  return true;

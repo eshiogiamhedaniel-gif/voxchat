@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101b2b"><title>Creator Studio · VoxChat</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f2f5;color:#17212b;font:15px/1.5 Arial,sans-serif}.wrap{max-width:820px;margin:auto;padding:14px 14px 90px}.top{display:flex;align-items:center;gap:12px}.top a{font-size:25px;text-decoration:none;color:#1877f2}.hero{background:linear-gradient(125deg,#075e54,#1877f2);color:white;padding:22px;border-radius:16px;margin:14px 0}.hero h1{margin:0 0 5px;font-size:25px}.muted{color:#687482}.hero .muted{color:#e4f1ff}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card,.tile{background:white;border:1px solid #e1e5ea;border-radius:14px;padding:15px;margin:10px 0}.tile{margin:0;text-decoration:none;color:#17212b;display:block}.tile b{display:block;margin:5px 0}.tile span{font-size:23px}.number{font-size:26px;font-weight:700}.btn{display:inline-block;background:#1877f2;color:white;text-decoration:none;border:0;border-radius:9px;padding:11px 15px;font-weight:700}.error{color:#b42318}.small{font-size:12px}.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #edf0f2}.row:last-child{border:0}@media(max-width:420px){.grid{gap:7px}.tile{padding:11px}}
+</style>
+</head>
+<body><main class="wrap">
+<header class="top"><a href="page.html">‹</a><b>VoxChat</b><span class="muted">/ Creator Studio</span></header>
+<section class="hero"><h1>Creator Studio</h1><p class="muted">Manage your creator presence, understand your audience and grow your content.</p><a class="btn" href="page-videos.html">＋ Create a video post</a></section>
+<section class="card"><h2>Account overview</h2><div class="grid">
+<div><div class="muted small">Video posts</div><div class="number" id="postCount">—</div></div>
+<div><div class="muted small">Video followers</div><div class="number" id="followerCount">—</div></div>
+<div><div class="muted small">Page followers</div><div class="number" id="pageFollowerCount">—</div></div>
+<div><div class="muted small">Creator programme</div><div class="number" id="eligibility">—</div></div>
+</div><p class="muted small" id="status" aria-live="polite">Checking your VoxChat sign-in…</p></section>
+<h2>Creator tools</h2><div class="grid">
+<a class="tile" href="page-videos.html"><span>🎬</span><b>Videos & Reels</b><small class="muted">Publish and manage video content</small></a>
+<a class="tile" href="page-creator.html"><span>👤</span><b>Creator profile</b><small class="muted">View your public creator profile</small></a>
+<a class="tile" href="creator-earnings.html"><span>💰</span><b>Creator earnings</b><small class="muted">Check the 10,000-follower review threshold</small></a>
+<a class="tile" href="page.html"><span>📣</span><b>Manage Pages</b><small class="muted">Manage your public Pages and audience</small></a>
+</div>
+<section class="card"><h2>Content performance</h2><div id="contentList" class="muted">Loading your latest posts…</div><p class="muted small">Counts are read from VoxChat records. This page does not invent views, reach, earnings or engagement analytics.</p></section>
+<section class="card"><h3>Important about publishing</h3><p class="muted">The existing video publisher uses Firebase Storage for media uploads. Firebase Storage requires the Blaze plan for this project. This dashboard does not bypass that requirement. Existing public video URLs can still be listed here when Firestore access allows.</p></section>
+</main>
+<script type="module">
+import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import{getAuth,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import{getFirestore,collection,query,where,limit,getDocs,getCountFromServer}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const app=initializeApp({apiKey:'AIzaSyDrXDoTsRUPG6YDmAdUuVEWy2igDbcL29g',authDomain:'voxchat-813d2.firebaseapp.com',projectId:'voxchat-813d2',messagingSenderId:'651490842803',appId:'1:651490842803:web:5ff87d44d448ca8f1878c'});
+const auth=getAuth(app),db=getFirestore(app),$=id=>document.getElementById(id),GOAL=10000;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+onAuthStateChanged(auth,async user=>{
+ if(!user){$('status').textContent='Please sign in to VoxChat to view Creator Studio.';$('contentList').textContent='Sign in to view your content.';return}
+ $('status').textContent='Loading creator information…';
+ try{
+  const postsQ=query(collection(db,'videoPosts'),where('ownerUid','==',user.uid));
+  const followsQ=query(collection(db,'videoFollows'),where('creatorUid','==',user.uid));
+  const pagesQ=query(collection(db,'pageAccounts'),where('ownerUid','==',user.uid),limit(10));
+  const [pc,fc,pages]=await Promise.all([getCountFromServer(postsQ),getCountFromServer(followsQ),getDocs(pagesQ)]);
+  const pageCounts=await Promise.all(pages.docs.map(p=>getCountFromServer(query(collection(db,'pageAccountFollows'),where('pageId','==',p.id)))));
+  const pageFollowers=pageCounts.reduce((n,x)=>n+Number(x.data().count||0),0);
+  const videoFollowers=Number(fc.data().count||0),total=Math.max(videoFollowers,pageFollowers);
+  $('postCount').textContent=Number(pc.data().count||0).toLocaleString();
+  $('followerCount').textContent=videoFollowers.toLocaleString();
+  $('pageFollowerCount').textContent=pageFollowers.toLocaleString();
+  $('eligibility').textContent=total>=GOAL?'Review threshold reached':'Not yet eligible';
+  const latest=await getDocs(query(postsQ,limit(12)));
+  const rows=latest.docs.map(d=>({id:d.id,...d.data()}));
+  $('contentList').innerHTML=rows.length?rows.map(p=>'<div class="row"><span>'+esc((p.caption||'Video post').slice(0,100))+'</span><span>'+Number(p.views||0).toLocaleString()+' views</span></div>').join(''):'No video posts found for this account yet.';
+  $('status').textContent='Creator Studio loaded. Counts reflect records accessible to your account.';
+ }catch(e){console.error(e);$('status').innerHTML='<span class="error">Could not load Creator Studio: '+esc(e.message)+'</span>';$('contentList').textContent='Please retry when your connection is stable.'}
+});
+</script><script src="nav.js"></script></body></html>

@@ -444,12 +444,24 @@ service cloud.firestore {
     }
 
     match /videoLives/{roomId} {
-      allow read: if signedIn();
+      function canAccessLive() {
+        let live = get(/databases/$(database)/documents/videoLives/$(roomId)).data;
+        let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+        let country = ('country' in profile && profile.country is string) ? profile.country :
+          (('countryName' in profile && profile.countryName is string) ? profile.countryName : '');
+        return signedIn() && (live.hostUid == request.auth.uid ||
+          live.geoControlsEnabled != true ||
+          (country != '' && live.allowedCountries is list && country in live.allowedCountries));
+      }
+      allow get, list: if canAccessLive();
       // Peer-to-peer room metadata is client-created by the authenticated host.
-      allow create: if signedIn() && request.resource.data.keys().hasOnly(['hostUid','hostName','title','status','viewerCount','provider','createdAt'])
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['hostUid','hostName','title','status','viewerCount','provider','geoControlsEnabled','allowedCountries','createdAt'])
         && request.resource.data.hostUid == request.auth.uid && request.resource.data.hostName is string
         && request.resource.data.status == 'live' && request.resource.data.provider == 'firestore-webrtc-v1' && request.resource.data.title is string
-        && request.resource.data.title.size() <= 100 && request.resource.data.viewerCount == 0;
+        && request.resource.data.title.size() <= 100 && request.resource.data.viewerCount == 0
+        && request.resource.data.geoControlsEnabled is bool && request.resource.data.allowedCountries is list
+        && request.resource.data.allowedCountries.size() <= 250
+        && (request.resource.data.geoControlsEnabled == false || request.resource.data.allowedCountries.size() > 0);
       allow update: if signedIn() && resource.data.hostUid == request.auth.uid
         && request.resource.data.hostUid == resource.data.hostUid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewerCount','status'])
@@ -460,8 +472,8 @@ service cloud.firestore {
         function liveHost() {
           return signedIn() && get(/databases/$(database)/documents/videoLives/$(roomId)).data.hostUid == request.auth.uid;
         }
-        allow read: if liveHost() || (signedIn() && viewerUid == request.auth.uid);
-        allow create: if signedIn() && viewerUid == request.auth.uid
+        allow read: if canAccessLive() && (liveHost() || (signedIn() && viewerUid == request.auth.uid));
+        allow create: if canAccessLive() && viewerUid == request.auth.uid
           && request.resource.data.keys().hasOnly(['uid','status','offer','createdAt'])
           && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'joining'
           && request.resource.data.createdAt is int
@@ -475,21 +487,21 @@ service cloud.firestore {
             || request.resource.data.status in ['connecting','connected','disconnected','failed','closed']);
         allow delete: if signedIn() && (viewerUid == request.auth.uid || liveHost());
         match /viewerCandidates/{candidateId} {
-          allow read: if liveHost() || (signedIn() && viewerUid == request.auth.uid);
-          allow create: if signedIn() && viewerUid == request.auth.uid && validIceCandidate(request.resource.data);
+          allow read: if canAccessLive() && (liveHost() || (signedIn() && viewerUid == request.auth.uid));
+          allow create: if canAccessLive() && signedIn() && viewerUid == request.auth.uid && validIceCandidate(request.resource.data);
           allow update, delete: if false;
         }
         match /hostCandidates/{candidateId} {
-          allow read: if signedIn() && viewerUid == request.auth.uid;
+          allow read: if canAccessLive() && signedIn() && viewerUid == request.auth.uid;
           allow create: if liveHost() && validIceCandidate(request.resource.data);
           allow update, delete: if false;
         }
       }
       match /messages/{messageId} {
-        allow read: if signedIn() &&
+        allow read: if canAccessLive() && signedIn() &&
           (get(/databases/$(database)/documents/videoLives/$(roomId)).data.hostUid == request.auth.uid ||
            exists(/databases/$(database)/documents/videoLives/$(roomId)/viewers/$(request.auth.uid)));
-        allow create: if signedIn()
+        allow create: if canAccessLive() && signedIn()
           && request.resource.data.keys().hasOnly(['uid','name','text','createdAt'])
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.name is string && request.resource.data.name.size() > 0

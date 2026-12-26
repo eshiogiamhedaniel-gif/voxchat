@@ -186,7 +186,7 @@ service cloud.firestore {
       allow update: if (
         request.auth != null && resource.data.ownerUid == request.auth.uid &&
         request.resource.data.ownerUid == resource.data.ownerUid &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','category','description','country','contact','address','phone','email','openingHours','cta','ctaUrl','website','profilePhoto','coverPhoto','pinnedPostId','updatedAt'])
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','category','description','country','contact','address','phone','email','openingHours','cta','ctaUrl','website','profilePhoto','coverPhoto','preferredAudience','countryRestrictions','audienceSettingsUpdatedAt','pinnedPostId','updatedAt'])
       ) || (
         request.resource.data.ownerUid == resource.data.ownerUid &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['followers']) &&

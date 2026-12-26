@@ -479,16 +479,16 @@ function validateAllMessagingApps(){
   const value=($(app.input)?.value||'').trim();
   let valid=false;
   if(app.key==='whatsapp'){
-   const digits=value.replace(/[\\s()+.-]/g,'');
-   valid=/^\\d{7,15}$/.test(digits)||value.toLowerCase().startsWith('https://wa.me/')||value.toLowerCase().startsWith('https://api.whatsapp.com/');
+   const digits=value.replace(/[^0-9]/g,'');
+   valid=(digits.length>=7&&digits.length<=15)||value.toLowerCase().startsWith('https://wa.me/')||value.toLowerCase().startsWith('https://api.whatsapp.com/');
   }
   if(app.key==='facebook'){
-   const v=value.toLowerCase().replace(/^https?:\\/\\//,'').replace(/^www\\./,'');
+   let v=value.toLowerCase();if(v.startsWith('https://'))v=v.slice(8);else if(v.startsWith('http://'))v=v.slice(7);if(v.startsWith('www.'))v=v.slice(4);
    valid=v.startsWith('facebook.com/')||v.startsWith('fb.com/');
   }
   if(app.key==='instagram'){
-   const v=value.toLowerCase().replace(/^https?:\\/\\//,'').replace(/^www\\./,'');
-   valid=/^@[a-z0-9._]{1,30}$/.test(value)||v.startsWith('instagram.com/');
+   let v=value.toLowerCase();if(v.startsWith('https://'))v=v.slice(8);else if(v.startsWith('http://'))v=v.slice(7);if(v.startsWith('www.'))v=v.slice(4);
+   valid=(value.startsWith('@')&&value.length<=31)||v.startsWith('instagram.com/');
   }
   if(!valid){alert('Enter a valid '+app.name+' link or number.');$(app.input)?.focus();return false;}
  }

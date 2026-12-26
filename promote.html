@@ -465,6 +465,23 @@ document.addEventListener('DOMContentLoaded',function(){
 const $=id=>document.getElementById(id);
 const countryBox=$('countryList'),allToggle=$('allCountries');
 if(!countryBox||!allToggle)return;
+const messagingApps=[
+ {id:'destinationVoxMessages',key:'voxchat',name:'VoxChat Messages',input:null},
+ {id:'destinationWhatsApp',key:'whatsapp',name:'WhatsApp',input:'adWhatsAppLink'},
+ {id:'destinationFacebook',key:'facebook',name:'Facebook',input:'adFacebookLink'},
+ {id:'destinationInstagram',key:'instagram',name:'Instagram',input:'adInstagramLink'}
+];
+function validateAllMessagingApps(){
+ const selected=messagingApps.filter(app=>$(app.id)?.checked);
+ if(!selected.length){alert('Select at least one messaging destination.');return false;}
+ for(const app of selected){if(!app.input)continue;const value=$(app.input)?.value.trim()||'';let valid=false;
+  if(app.key==='whatsapp'){const digits=value.replace(/[\\s()+.-]/g,'');valid=/^\\d{7,15}$/.test(digits)||/^(https?:\\/\\/)?(www\\.)?wa\\.me\\/\\d{7,15}\\/?(?:\\?.*)?$/i.test(value)||/^(https?:\\/\\/)?(www\\.)?api\\.whatsapp\\.com\\/(?:send|message)\\?(?:[^#]*&)?phone=\\+?\\d{7,15}(?:&[^#]*)?$/i.test(value)}
+  if(app.key==='facebook')valid=/^(https?:\\/\\/)?(www\\.)?(facebook\\.com|fb\\.com)\\/[A-Za-z0-9._\\-/?=&%]+\\/?$/i.test(value);
+  if(app.key==='instagram')valid=/^@[A-Za-z0-9._]{1,30}$/.test(value)||/^(https?:\\/\\/)?(www\\.)?instagram\\.com\\/[A-Za-z0-9._]+\\/?(?:\\?.*)?$/i.test(value);
+  if(!valid){alert('Enter a valid '+app.name+' link or number.');$(app.input)?.focus();return false;}
+ }
+ return true;
+}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Make the existing ISO country list searchable without replacing the app's country data.
 const search=$('countrySearch');

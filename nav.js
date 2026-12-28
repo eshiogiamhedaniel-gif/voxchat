@@ -205,6 +205,8 @@ else window.addEventListener('load',()=>setTimeout(startVoxBackgroundListeners,1
  const style=document.createElement('style');
  style.id='vox-neon-v-theme';
  style.textContent=`
+  html,body{background-color:#020403!important;background-image:none!important}
+  body{background:#020403!important}
   nav[style*="position:fixed"]{background:#030a05!important;border-top:1px solid #00e64d66!important;box-shadow:0 -5px 22px #00e64d12}
   #voxMenuButton{background:#06120a!important;color:#00f052!important;border-color:#00e64d66!important;box-shadow:0 0 18px #00e64d44!important}
   #voxMenuPanel{background:#07130b!important;border-color:#00e64d55!important;box-shadow:0 18px 55px #000b,0 0 22px #00e64d18!important}

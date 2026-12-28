@@ -199,3 +199,18 @@ const startVoxBackgroundListeners=()=>{(async()=>{
 })();};
 if(document.readyState==='complete')setTimeout(startVoxBackgroundListeners,1800);
 else window.addEventListener('load',()=>setTimeout(startVoxBackgroundListeners,1800),{once:true});;
+
+// VoxChat neon V global navigation skin.
+(()=>{
+ const style=document.createElement('style');
+ style.id='vox-neon-v-theme';
+ style.textContent=`
+  nav[style*="position:fixed"]{background:#030a05!important;border-top:1px solid #00e64d66!important;box-shadow:0 -5px 22px #00e64d12}
+  #voxMenuButton{background:#06120a!important;color:#00f052!important;border-color:#00e64d66!important;box-shadow:0 0 18px #00e64d44!important}
+  #voxMenuPanel{background:#07130b!important;border-color:#00e64d55!important;box-shadow:0 18px 55px #000b,0 0 22px #00e64d18!important}
+  .voxMenuLink{border:1px solid transparent}
+  .voxMenuLink:hover{background:#00e64d12!important;border-color:#00e64d44!important}
+  .voxMenuLink span{filter:drop-shadow(0 0 4px #00e64d55)}
+ `;
+ document.head.appendChild(style);
+})();

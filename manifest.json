@@ -6,10 +6,18 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0b141a",
-  "theme_color": "#0b141a",
+  "background_color": "#020403",
+  "theme_color": "#020403",
   "categories": [
     "communication",
     "social"
+  ],
+  "icons": [
+    {
+      "src": "voxchat-v.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
   ]
 }

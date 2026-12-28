@@ -530,7 +530,7 @@ service cloud.firestore {
         request.resource.data.text.size() <= 5000 &&
         request.resource.data.type in ['post','story','reel','video'] &&
         request.resource.data.scheduledAt is number &&
-        request.resource.data.scheduledAt > request.time.toMillis() &&
+        request.resource.data.scheduledAt > request.time.seconds * 1000 &&
         request.resource.data.status == 'scheduled';
       allow update: if false;
       allow delete: if signedIn() &&

@@ -517,6 +517,27 @@ service cloud.firestore {
       }
     }
 
+    // Page owners can manage only their own scheduled content.
+    match /pageScheduledPosts/{scheduleId} {
+      allow get, list: if signedIn() &&
+        resource.data.ownerUid == request.auth.uid &&
+        ownsPage(resource.data.pageId);
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        ownsPage(request.resource.data.pageId) &&
+        request.resource.data.text is string &&
+        request.resource.data.text.size() > 0 &&
+        request.resource.data.text.size() <= 5000 &&
+        request.resource.data.type in ['post','story','reel','video'] &&
+        request.resource.data.scheduledAt is number &&
+        request.resource.data.scheduledAt > request.time.toMillis() &&
+        request.resource.data.status == 'scheduled';
+      allow update: if false;
+      allow delete: if signedIn() &&
+        resource.data.ownerUid == request.auth.uid &&
+        ownsPage(resource.data.pageId);
+    }
+
     match /reports/{reportId} {
       allow create: if signedIn();
       allow read, update, delete: if isAdmin();
